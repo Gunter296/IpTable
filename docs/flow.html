@@ -3,15 +3,15 @@
 <style>body{font-family:sans-serif;margin:2rem}.f{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.5rem 0}
 .b{padding:.5rem .9rem;border-radius:6px;border:2px solid #999;background:#eee;font-size:.9rem}.done{background:#c8f0c8;border-color:#3a3}
 .part{background:#fff3c0;border-color:#cb0}.a{font-size:1.3rem}small{display:block;color:#555}h2{margin-top:1.5rem}</style></head><body>
-<h1>ItableV2 — luồng chạy (cập nhật sau Engine lõi + Trace M2 và Loader M3, theo D-221…D-229, D-226…)</h1>
+<h1>ItableV2 — luồng chạy (cập nhật sau Engine DB run M4/M5, theo D-221…D-235)</h1>
 <p><span class="b done">đã có code</span> <span class="b part">một phần</span> <span class="b">chưa có</span></p>
 <div class="f">
 <div class="b done">Contracts (schemas + sections.v1.json) — fixture</div><span class="a">→</span>
 <div class="b">Ingestion (M6)</div><span class="a">→</span>
 <div class="b done">Parser (M1) — <code>parser/itable_parser</code></div><span class="a">→</span>
 <div class="b done">Loader (M3) — <code>loader/itable_loader</code></div><span class="a">→</span>
-<div class="b part">Engine (M2 lõi + Trace có code; DB run M4 chưa) — <code>engine/</code></div><span class="a">→</span>
-<div class="b done">DB — <code>db/migrations/0001_schema_v1_4.sql</code></div><span class="a">→</span>
+<div class="b done">Engine (lõi + Trace + DB run M4) — <code>engine/</code></div><span class="a">→</span>
+<div class="b done">DB — <code>db/migrations/0001_schema_v1_4.sql</code>, <code>0002_snapshot_ruleset.sql</code></div><span class="a">→</span>
 <div class="b">Web (M9)</div></div>
 <h2>Parser: file .txt → SnapshotDoc JSON</h2>
 <div class="f">
@@ -56,7 +56,7 @@
 <div class="b done">maintenance.py + assets.py<small>retention 60/90 ngày, bảo vệ snapshot mới nhất, assets load không lộ bảng rỗng, nhắc danh bạ, đĩa inbox</small></div>
 <span class="a">·</span>
 <div class="b done">CLI <code>python -m itable_loader</code><small>import, worker, reeval, requeue-failed, assets load, maintenance, migrate</small></div></div>
-<p>Loader chưa có: nạp config Ingestion (<code>config/ingest.v1.yaml</code>), Engine thật (lệnh <code>run</code> thuộc plan Engine DB run M4). Cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Loader M3).</p>
+<p>Loader chưa có: nạp config Ingestion (<code>config/ingest.v1.yaml</code>). Engine thật đã nối qua <code>SubprocessEngine</code> (D-235, mục Engine DB run). Cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Loader M3).</p>
 <h2>Engine lõi: engine-input JSON → EngineResult (M2, fixture giả)</h2>
 <div class="f">
 <div class="b done">SnapshotDoc JSON<small>đầu ra parser</small></div><span class="a">→</span>
@@ -78,6 +78,20 @@
 <div class="b done">hướng input/forward/output<small>ip_forward, địa chỉ local</small></div><span class="a">→</span>
 <div class="b done">duyệt chain có điều kiện<small>trace/match.go (Yes/No/Unknown), runner.go: ACCEPT kết thúc base chain, DROP kết thúc trace</small></div><span class="a">→</span>
 <div class="b done">Result<small>verdict, NAT, steps, confidence full/partial, reasons</small></div></div>
-<p>Engine chưa có: DbInputAdapter/DbResultWriter, ConfigRepo, các policy còn lại (feature 005-policies-*), golden 4 server thật. Việc cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Engine M2).</p>
+<p>Engine chưa có: các policy còn lại (feature 005-policies-*), golden 4 server thật. Việc cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Engine M2).</p>
+<h2>Engine DB run: snapshot trong DB → engine_run/finding/edge (M4, D-231…D-235; fixture giả)</h2>
+<div class="f">
+<div class="b done">itable-engine run --snapshot-id N<small>cmd/itable-engine/run.go; DSN ITABLE_DSN, schemas ITABLE_SCHEMAS; stdout một dòng JSON; mã thoát 0/1/2/3</small></div><span class="a">→</span>
+<div class="b done">configrepo<small>risk_config_version: active hoặc --config-version (archived ok, draft/sai schema → mã 1); sha256 canonical (D-217)</small></div><span class="a">→</span>
+<div class="b done">DbInputAdapter<small>adapter/db*.go: tầng 3 tại collected_at, ruleset từ fw_chain/fw_rule + snapshot_ruleset (D-231), RULESET_RUNTIME_&lt;family&gt;</small></div><span class="a">→</span>
+<div class="b done">input_hash + runstore<small>so run engine gần nhất (bỏ run loader); trùng → WriteReused (không finding/edge), --force bỏ qua</small></div></div>
+<div class="f">
+<div class="b done">Evaluate (lõi, không đổi)<small>cùng EngineResult như đường JSON; panic → mã 3</small></div><span class="a">→</span>
+<div class="b done">DbResultWriter<small>writer/: một transaction engine_run + finding + edge (INSERT … jsonb_to_recordset, D-232); fw_rule.eval_status chỉ khi config active</small></div><span class="a">→</span>
+<div class="b done">Loader worker<small>SubprocessEngine → vòng đời finding_state/edge_state; lần nạp 2 cùng nội dung → mọi run reused (D-235)</small></div></div>
+<div class="f"><div class="b done"><code>itable-engine config import --file config/policy.v1.yaml</code><small>bootstrap phiên bản 1 active khi bảng rỗng; trùng → không làm gì; khác → mã 1 (đổi qua Web)</small></div>
+<div class="b done">Mốc M4<small>adapter/parity_test.go: DB (4 snapshot mẫu nạp bằng Loader, testdata/sql/samples.sql) ≡ JSON testdata/engine-input: cùng Normalize và input_hash</small></div>
+<div class="b done">Tích hợp M5<small>loader/tests/test_integration_engine.py: binary thật; PUB-MGMT ×4, DUPLICATE ×1, NO-FINAL-DROP ×3, 14 cạnh, key = golden</small></div></div>
+<p>Cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Engine DB run M4/M5).</p>
 <p>Mọi module chỉ đọc snapshot, không chạy iptables/nft thật (D-001, D-002). Số mốc thật (74 file, rules=110810, golden 4 server) cần chạy lại trên <code>data/result 1111/</code> — xem <code>claude/real-data-todo.md</code>.</p>
 </body></html>
