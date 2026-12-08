@@ -13,6 +13,7 @@ import (
 	"itablev2/engine/internal/web/host"
 	"itablev2/engine/internal/web/rule"
 	"itablev2/engine/internal/web/server"
+	"itablev2/engine/internal/web/trace"
 	"itablev2/engine/internal/web/webcore"
 )
 
@@ -30,5 +31,6 @@ func Build(cfg server.Config, pool *pgxpool.Pool, now func() time.Time) *server.
 	host.Register(srv, core)
 	rule.Register(srv, core)
 	finding.Register(srv, core)
+	trace.Register(srv, core, now)
 	return srv
 }
