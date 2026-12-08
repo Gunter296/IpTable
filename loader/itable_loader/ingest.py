@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 import psycopg
 
 from .db import Database
-from .repo import Repo
+from .repo import Repo, bulk_copy
+from .tier2 import Tier2Writer
 
 
 @dataclass
@@ -31,6 +32,7 @@ class SnapshotIngestor:
 
     def __init__(self, db: Database) -> None:
         self.db = db
+        self._tier2 = Tier2Writer()
 
     # Nạp một doc; không bao giờ ném lỗi ra ngoài (trả status failed).
     def ingest(self, doc, batch_id: str, file_name: str) -> IngestResult:
@@ -116,14 +118,30 @@ class SnapshotIngestor:
             Repo.ops_event(conn, "file_failed", "error", None, None, batch_id, {"file_name": file_name, "error": msg})
         return IngestResult("failed", None, msg)
 
-    # Hook các bước sau (Task 4–6): để rỗng ở Task 3.
+    # Tầng 2: ghi section_version mới khi hash đổi (Task 4).
     def _write_tier2(self, conn, doc, server_id: int) -> dict[str, int]:
-        return {}
+        return self._tier2.write(conn, doc, server_id)
 
+    # Manifest: dùng lại manifest_id khi hash và ánh xạ section->(status, version) trùng bản gần nhất (Task 4).
     def _write_manifest(self, conn, doc, server_id: int, versions: dict[str, int]) -> int:
-        return conn.execute("INSERT INTO snapshot_manifest(server_id, manifest_hash) VALUES (%s, %s) RETURNING manifest_id",
-                            (server_id, doc.manifest_hash or "")).fetchone()[0]
+        entries = {s.code: (s.status, versions.get(s.code)) for s in doc.sections}
+        last = conn.execute("SELECT manifest_id FROM snapshot_manifest WHERE server_id = %s AND manifest_hash = %s "
+                            "ORDER BY manifest_id DESC LIMIT 1", (server_id, doc.manifest_hash or "")).fetchone()
+        if last and self._manifest_entries(conn, last[0]) == entries:
+            return last[0]
+        mid = conn.execute("INSERT INTO snapshot_manifest(server_id, manifest_hash) VALUES (%s, %s) RETURNING manifest_id",
+                           (server_id, doc.manifest_hash or "")).fetchone()[0]
+        bulk_copy(conn, "manifest_section", ("manifest_id", "section_code", "status", "version_id"),
+                  ((mid, code, st, vid) for code, (st, vid) in entries.items()))
+        return mid
 
+    # Ánh xạ section->(status, version_id) của một manifest.
+    @staticmethod
+    def _manifest_entries(conn, manifest_id: int) -> dict[str, tuple]:
+        return {r[0]: (r[1], r[2]) for r in conn.execute(
+            "SELECT section_code, status, version_id FROM manifest_section WHERE manifest_id = %s", (manifest_id,))}
+
+    # Hook tầng 3 (Task 5) và phụ (Task 6): để rỗng.
     def _write_tier3(self, conn, doc, server_id: int, collected: datetime) -> None:
         return None
 
