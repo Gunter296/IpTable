@@ -3,15 +3,15 @@
 <style>body{font-family:sans-serif;margin:2rem}.f{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.5rem 0}
 .b{padding:.5rem .9rem;border-radius:6px;border:2px solid #999;background:#eee;font-size:.9rem}.done{background:#c8f0c8;border-color:#3a3}
 .part{background:#fff3c0;border-color:#cb0}.a{font-size:1.3rem}small{display:block;color:#555}h2{margin-top:1.5rem}</style></head><body>
-<h1>ItableV2 — luồng chạy (cập nhật sau Engine lõi + Trace M2, theo D-221…D-229)</h1>
+<h1>ItableV2 — luồng chạy (cập nhật sau Engine lõi + Trace M2 và Loader M3, theo D-221…D-229, D-226…)</h1>
 <p><span class="b done">đã có code</span> <span class="b part">một phần</span> <span class="b">chưa có</span></p>
 <div class="f">
 <div class="b done">Contracts (schemas + sections.v1.json) — fixture</div><span class="a">→</span>
 <div class="b">Ingestion (M6)</div><span class="a">→</span>
 <div class="b done">Parser (M1) — <code>parser/itable_parser</code></div><span class="a">→</span>
-<div class="b">Loader (M3)</div><span class="a">→</span>
+<div class="b done">Loader (M3) — <code>loader/itable_loader</code></div><span class="a">→</span>
 <div class="b part">Engine (M2 lõi + Trace có code; DB run M4 chưa) — <code>engine/</code></div><span class="a">→</span>
-<div class="b">DB</div><span class="a">→</span>
+<div class="b done">DB — <code>db/migrations/0001_schema_v1_4.sql</code></div><span class="a">→</span>
 <div class="b">Web (M9)</div></div>
 <h2>Parser: file .txt → SnapshotDoc JSON</h2>
 <div class="f">
@@ -30,7 +30,33 @@
 <div class="b done">SectionHasher<small>hashing.py: hash dòng/bản ghi, manifest_hash</small></div><span class="a">→</span>
 <div class="b done">SnapshotAssembler<small>assembler.py + handlers.py (bảng dispatch), cảnh báo → SnapshotDoc.warnings</small></div><span class="a">→</span>
 <div class="b done">SnapshotDoc JSON<small>models.py, schemas/snapshot-doc.v1.schema.json; CLI <code>python -m itable_parser parse</code></small></div><span class="a">→</span>
-<div class="b">Loader</div></div>
+<div class="b done">Loader</div></div>
+<h2>Loader: folder snapshot → DB → vòng đời (M3, Engine giả ở test)</h2>
+<div class="f">
+<div class="b done">folder .txt<small>importer.py: đọc header, sắp theo collected_at, một lệnh import = một đợt (ingest_batch)</small></div><span class="a">→</span>
+<div class="b done">Parser<small>SnapshotAssembler → SnapshotDoc (thư viện, không DB)</small></div><span class="a">→</span>
+<div class="b done">SnapshotIngestor<small>ingest.py: một snapshot = một transaction; trùng sha → skipped_duplicate; đến trễ → rejected_stale; COLLECTION_FAILED không manifest; cảnh báo parser → ops_event</small></div></div>
+<div class="f">
+<div class="b done">Tầng 1: manifest<small>manifest_section, dùng lại manifest_id khi hash + ánh xạ section trùng</small></div>
+<span class="a">+</span>
+<div class="b done">Tầng 2: section_version<small>tier2.py: fw_chain/fw_rule/fw_set/net_interface/route/ip_rule; dùng lại version khi content_hash + parser_version trùng</small></div>
+<span class="a">+</span>
+<div class="b done">Tầng 3: valid_from/valid_to<small>tier3.py (diff thuần) + tier3_writer.py: section ok/empty đóng dòng vắng; truncated/not_available/absent không đóng (D-052)</small></div>
+<span class="a">+</span>
+<div class="b done">Phụ<small>capture_check, fw_rule_activity chỉ khi hit/zero đổi</small></div><span class="a">→</span>
+<div class="b done">eval_queue (pending)<small>ghim config_version_id active (D-217)</small></div></div>
+<div class="f">
+<div class="b done">EvalWorker<small>worker.py: advisory lock theo server, xử lý theo collected_at; COLLECTION_FAILED tự ghi engine_run(loader)</small></div><span class="a">→</span>
+<div class="b part">EngineRunner<small>engine_runner.py: SubprocessEngine (<code>itable-engine run</code>, chưa có lệnh ở Engine — M4) / FakeEngine ở test</small></div><span class="a">→</span>
+<div class="b done">Vòng đời<small>lifecycle.py (hàm thuần) + state_store.py: finding_state/edge_state; resolved chỉ khi policy ∈ E; cạnh theo family</small></div><span class="a">→</span>
+<div class="b done">ops_event<small>evaluation_incomplete, engine_failed, collection_failed, servers_absent, server_reactivated…</small></div></div>
+<div class="f">
+<div class="b done">retired.py<small>retire/unretire, tự kích hoạt lại khi có snapshot mới</small></div>
+<span class="a">·</span>
+<div class="b done">maintenance.py + assets.py<small>retention 60/90 ngày, bảo vệ snapshot mới nhất, assets load không lộ bảng rỗng, nhắc danh bạ, đĩa inbox</small></div>
+<span class="a">·</span>
+<div class="b done">CLI <code>python -m itable_loader</code><small>import, worker, reeval, requeue-failed, assets load, maintenance, migrate</small></div></div>
+<p>Loader chưa có: nạp config Ingestion (<code>config/ingest.v1.yaml</code>), Engine thật (lệnh <code>run</code> thuộc plan Engine DB run M4). Cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Loader M3).</p>
 <h2>Engine lõi: engine-input JSON → EngineResult (M2, fixture giả)</h2>
 <div class="f">
 <div class="b done">SnapshotDoc JSON<small>đầu ra parser</small></div><span class="a">→</span>

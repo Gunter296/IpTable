@@ -54,3 +54,14 @@ def empty_db():
     yield Database(dsn, search_path=schema)
     with psycopg.connect(dsn, autocommit=True) as admin:
         admin.execute(f"DROP SCHEMA {schema} CASCADE")
+
+
+# Skip test `samples` khi thiếu dữ liệu thật (data/result 1111 hoặc ITABLE_SAMPLES).
+def samples_dir() -> Path | None:
+    p = Path(os.environ.get("ITABLE_SAMPLES", ROOT / "data" / "result 1111"))
+    return p if p.is_dir() and any(p.glob("*.txt")) else None
+
+
+def pytest_runtest_setup(item):
+    if "samples" in item.keywords and samples_dir() is None:
+        pytest.skip("thiếu data/result 1111 (dữ liệu thật) - xem claude/real-data-todo.md")
