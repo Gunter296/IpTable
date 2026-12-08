@@ -8,7 +8,10 @@ import (
 
 	"itablev2/engine/internal/web/audit"
 	"itablev2/engine/internal/web/auth"
+	"itablev2/engine/internal/web/batch"
+	"itablev2/engine/internal/web/host"
 	"itablev2/engine/internal/web/server"
+	"itablev2/engine/internal/web/webcore"
 )
 
 // Build dựng Server đầy đủ; now=nil dùng time.Now.
@@ -20,5 +23,8 @@ func Build(cfg server.Config, pool *pgxpool.Pool, now func() time.Time) *server.
 	srv := server.New(cfg, server.Deps{Pool: pool, Sessions: svc, Audit: &audit.Writer{Pool: pool}, Now: now})
 	svc.Cfg = srv.Cfg
 	auth.Register(srv, svc)
+	core := &webcore.Store{Pool: pool}
+	batch.Register(srv, core)
+	host.Register(srv, core)
 	return srv
 }

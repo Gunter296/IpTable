@@ -84,3 +84,16 @@ func TestAssertShape(t *testing.T) {
 		t.Error("thiếu khoá phải lỗi")
 	}
 }
+
+// TestCompareOptionalKeys kiểm tra khoá tuỳ chọn có hậu tố "?".
+func TestCompareOptionalKeys(t *testing.T) {
+	if err := Compare([]byte(`{"a":1,"b?":2}`), []byte(`{"a":1}`)); err != nil {
+		t.Error(err)
+	}
+	if err := Compare([]byte(`{"a":1,"b?":2}`), []byte(`{"a":1,"b":3}`)); err != nil {
+		t.Error(err)
+	}
+	if err := Compare([]byte(`{"a":1,"b?":2}`), []byte(`{"a":1,"b":"x"}`)); err == nil {
+		t.Error("kiểu sai của khoá tuỳ chọn phải lỗi")
+	}
+}

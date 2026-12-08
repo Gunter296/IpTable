@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -42,7 +43,7 @@ func AssertShape(t testing.TB, endpoint string, got []byte) {
 	}
 }
 
-// Compare so hình dạng hai tài liệu JSON; mảng chỉ so phần tử đầu.
+// Compare so hình dạng hai tài liệu JSON; mảng chỉ so phần tử đầu; khoá fixture có hậu tố "?" là tuỳ chọn.
 func Compare(want, got []byte) error {
 	var w, g any
 	if err := json.Unmarshal(want, &w); err != nil {
@@ -94,17 +95,23 @@ func cmp(path string, w, g any) error {
 
 // cmpObject so tập khoá của hai object rồi đệ quy từng khoá.
 func cmpObject(path string, w, g map[string]any) error {
+	known := map[string]bool{}
 	for k, wv := range w {
-		gv, ok := g[k]
+		name, optional := strings.CutSuffix(k, "?")
+		known[name] = true
+		gv, ok := g[name]
 		if !ok {
-			return fmt.Errorf("%s: thiếu khoá %q", path, k)
+			if optional {
+				continue
+			}
+			return fmt.Errorf("%s: thiếu khoá %q", path, name)
 		}
-		if err := cmp(path+"."+k, wv, gv); err != nil {
+		if err := cmp(path+"."+name, wv, gv); err != nil {
 			return err
 		}
 	}
 	for k := range g {
-		if _, ok := w[k]; !ok {
+		if !known[k] {
 			return fmt.Errorf("%s: thừa khoá %q", path, k)
 		}
 	}
