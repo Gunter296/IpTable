@@ -1,0 +1,131 @@
+"""SnapshotIngestor: nạp một SnapshotDoc vào DB trong một transaction (spec Loader mục 6, D-055)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+import psycopg
+
+from .db import Database
+from .repo import Repo
+
+
+@dataclass
+class IngestResult:
+    """Kết quả nạp một file: status ∈ loaded|collection_failed|skipped_duplicate|rejected_stale|failed."""
+    status: str
+    snapshot_id: int | None = None
+    error: str | None = None
+
+
+class _Rejected(Exception):
+    """Dừng sớm có chủ đích (trùng, đến trễ) — transaction vẫn commit để giữ ingest_file/ops_event."""
+
+    def __init__(self, status: str) -> None:
+        super().__init__(status)
+        self.status = status
+
+
+class SnapshotIngestor:
+    """Nạp từng snapshot; lỗi bất kỳ -> rollback toàn bộ, ghi `ingest_file.failed` ở transaction riêng."""
+
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    # Nạp một doc; không bao giờ ném lỗi ra ngoài (trả status failed).
+    def ingest(self, doc, batch_id: str, file_name: str) -> IngestResult:
+        try:
+            with self.db.tx() as conn:
+                return self._ingest_in_tx(conn, doc, batch_id, file_name)
+        except Exception as exc:  # mọi lỗi -> failed, file khác vẫn nạp
+            return self._record_failure(doc, batch_id, file_name, exc)
+
+    # Toàn bộ các bước 1–10 của spec mục 6 trong một transaction.
+    def _ingest_in_tx(self, conn: psycopg.Connection, doc, batch_id: str, file_name: str) -> IngestResult:
+        Repo.ensure_batch(conn, batch_id)
+        collected = self._collected_at(doc)
+        if Repo.sha_loaded(conn, doc.meta.file_sha256):
+            Repo.insert_ingest_file(conn, batch_id, file_name, doc, "skipped_duplicate", collected)
+            return IngestResult("skipped_duplicate")
+        server_id = Repo.upsert_server(conn, doc.meta)
+        failed = doc.meta.status == "COLLECTION_FAILED"
+        if not failed and self._is_stale(conn, server_id, collected):
+            return self._reject_stale(conn, doc, batch_id, file_name, server_id, collected)
+        status = "collection_failed" if failed else "loaded"
+        snapshot_id = self._write_snapshot(conn, doc, server_id, collected, batch_id, failed)
+        self._write_warnings(conn, doc, server_id, snapshot_id, batch_id)
+        Repo.insert_ingest_file(conn, batch_id, file_name, doc, status, collected, snapshot_id)
+        Repo.enqueue_eval(conn, server_id, snapshot_id, batch_id)
+        return IngestResult(status, snapshot_id)
+
+    # Thời điểm thu thập; snapshot COLLECTION_FAILED không có -> dùng lúc nạp (D-227).
+    @staticmethod
+    def _collected_at(doc) -> datetime:
+        raw = doc.meta.collected_at
+        if not raw or doc.meta.status == "COLLECTION_FAILED":
+            return datetime.now(timezone.utc)
+        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+
+    # Đến trễ: collected_at ≤ snapshot mới nhất đã nạp của server (D-055).
+    @staticmethod
+    def _is_stale(conn: psycopg.Connection, server_id: int, collected: datetime) -> bool:
+        latest = Repo.latest_collected(conn, server_id)
+        return latest is not None and collected <= latest
+
+    # Ghi rejected_stale + ops_event; transaction vẫn commit.
+    @staticmethod
+    def _reject_stale(conn, doc, batch_id, file_name, server_id, collected) -> IngestResult:
+        Repo.insert_ingest_file(conn, batch_id, file_name, doc, "rejected_stale", collected)
+        Repo.ops_event(conn, "file_rejected_stale", "warning", server_id, None, batch_id,
+                       {"file_name": file_name, "collected_at": collected.isoformat()})
+        return IngestResult("rejected_stale")
+
+    # Ghi snapshot và (nếu không phải COLLECTION_FAILED) manifest, tầng 2, tầng 3, phụ.
+    def _write_snapshot(self, conn, doc, server_id: int, collected: datetime, batch_id: str, failed: bool) -> int:
+        if failed:
+            return Repo.insert_snapshot(conn, server_id, doc, collected, "collection_failed", batch_id, None)
+        versions = self._write_tier2(conn, doc, server_id)
+        manifest_id = self._write_manifest(conn, doc, server_id, versions)
+        snapshot_id = Repo.insert_snapshot(conn, server_id, doc, collected, "ok", batch_id, self._capture_quality(doc))
+        conn.execute("UPDATE snapshot SET manifest_id = %s WHERE snapshot_id = %s", (manifest_id, snapshot_id))
+        self._write_tier3(conn, doc, server_id, collected)
+        self._write_aux(conn, doc, server_id, snapshot_id, collected)
+        return snapshot_id
+
+    # Chất lượng capture tổng: complete nếu mọi ruleset complete; incomplete nếu có cái incomplete.
+    @staticmethod
+    def _capture_quality(doc) -> str | None:
+        states = {r["capture_quality"]["status"] for r in doc.rulesets}
+        if not states:
+            return None
+        return "incomplete" if "incomplete" in states else "complete" if states == {"complete"} else "unknown"
+
+    # Mỗi cảnh báo parser -> một ops_event cùng transaction (D-172).
+    @staticmethod
+    def _write_warnings(conn, doc, server_id: int, snapshot_id: int, batch_id: str) -> None:
+        for w in doc.warnings:
+            Repo.ops_event(conn, w.code, "warning", server_id, snapshot_id, batch_id,
+                           {"section_code": w.section_code, "detail": w.detail})
+
+    # Ghi ingest_file.failed + ops_event sau khi transaction chính đã rollback.
+    def _record_failure(self, doc, batch_id: str, file_name: str, exc: Exception) -> IngestResult:
+        msg = f"{type(exc).__name__}: {exc}"[:2000]
+        with self.db.tx() as conn:
+            Repo.ensure_batch(conn, batch_id)
+            Repo.insert_ingest_file(conn, batch_id, file_name, doc, "failed", None, error=msg, error_kind="permanent")
+            Repo.ops_event(conn, "file_failed", "error", None, None, batch_id, {"file_name": file_name, "error": msg})
+        return IngestResult("failed", None, msg)
+
+    # Hook các bước sau (Task 4–6): để rỗng ở Task 3.
+    def _write_tier2(self, conn, doc, server_id: int) -> dict[str, int]:
+        return {}
+
+    def _write_manifest(self, conn, doc, server_id: int, versions: dict[str, int]) -> int:
+        return conn.execute("INSERT INTO snapshot_manifest(server_id, manifest_hash) VALUES (%s, %s) RETURNING manifest_id",
+                            (server_id, doc.manifest_hash or "")).fetchone()[0]
+
+    def _write_tier3(self, conn, doc, server_id: int, collected: datetime) -> None:
+        return None
+
+    def _write_aux(self, conn, doc, server_id: int, snapshot_id: int, collected: datetime) -> None:
+        return None
