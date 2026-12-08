@@ -53,10 +53,12 @@ class LoadWorker:
         self.queue = queue or JobQueue(db, "ingest_file")
         self.ingestor = ingestor or SnapshotIngestor(db, parser.registry)
         self._synced = False
+        self.last_error: ErrorKind | None = None     # loại lỗi của việc vừa xử lý (None = thành công)
 
     # Xử lý một việc; False khi không có việc.
     def run_once(self) -> bool:
         job = self.queue.claim(self.worker_id)
+        self.last_error = None
         if job is None:
             return False
         self._sync_sections()
@@ -71,7 +73,8 @@ class LoadWorker:
             with self.db.tx() as conn:
                 self.ingestor.ingest_in(conn, doc, job.batch_id or "", job.file_name or "", job.job_id)
         except Exception as exc:
-            self.queue.fail(job, classify(exc, None), f"{type(exc).__name__}: {exc}")
+            self.last_error = classify(exc, None)
+            self.queue.fail(job, self.last_error, f"{type(exc).__name__}: {exc}")
 
     # Đồng bộ bảng section_def một lần mỗi tiến trình (FK của manifest_section).
     def _sync_sections(self) -> None:
@@ -87,11 +90,17 @@ class RetryingEvalWorker(EvalWorker):
     def __init__(self, db: Database, engine: EngineRunner, db_backoff: tuple[int, ...] | None = None,
                  eval_backoff: tuple[int, ...] | None = None) -> None:
         super().__init__(db, engine)
+        self.last_error: ErrorKind | None = None
         self._args = {k: v for k, v in (("db_backoff", db_backoff), ("eval_backoff", eval_backoff)) if v}
+
+    # Xử lý một việc; `last_error` được đặt lại trước mỗi việc.
+    def run_once(self) -> bool:
+        self.last_error = None
+        return super().run_once()
 
     # Engine lỗi: ghi retry (pending + next_attempt_at) hoặc failed; attempts đã tăng khi bắt đầu xử lý.
     def _engine_failed(self, conn, item: dict, outcome: EngineOutcome) -> None:
-        kind = classify(None, outcome.exit_code)
+        kind = self.last_error = classify(None, outcome.exit_code)
         failures = conn.execute("SELECT attempts FROM eval_queue WHERE queue_id = %s", (item["queue_id"],)).fetchone()[0] - 1
         Repo.ops_event(conn, "engine_failed", "error", item["server_id"], item["snapshot_id"], item["batch_id"],
                        {"exit_code": outcome.exit_code, "error": outcome.error})
@@ -103,7 +112,8 @@ class RetryingEvalWorker(EvalWorker):
             item = dict(zip(("queue_id", "batch_id", "attempts"), conn.execute(
                 "SELECT queue_id, batch_id, attempts FROM eval_queue WHERE queue_id = %s", (queue_id,)).fetchone()))
             item.update(server_id=None, snapshot_id=None)
-            self._settle(conn, item, classify(exc, None), item["attempts"], error)
+            self.last_error = classify(exc, None)
+            self._settle(conn, item, self.last_error, item["attempts"], error)
 
     # Đặt trạng thái việc theo lượt retry còn lại.
     def _settle(self, conn, item: dict, kind: ErrorKind, failures: int, error: str) -> None:

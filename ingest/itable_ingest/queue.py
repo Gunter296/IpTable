@@ -50,6 +50,15 @@ class JobQueue:
                 "RETURNING file_id, batch_id, attempts, file_name, source_path", (worker_id,)).fetchone()
         return Job(*row) if row else None
 
+    # Các việc ingest_file đang do `worker_id` giữ (để supervisor xử lý khi worker bị dừng/crash).
+    def held_by(self, worker_id: str) -> list[Job]:
+        if self.table != "ingest_file":
+            return []
+        with self.db.tx() as conn:
+            rows = conn.execute("SELECT file_id, batch_id, attempts, file_name, source_path FROM ingest_file "
+                                "WHERE status = 'processing' AND claimed_by = %s", (worker_id,)).fetchall()
+        return [Job(*r) for r in rows]
+
     # Làm mới `claimed_at` của việc đang xử lý (gọi từ thread heartbeat).
     def heartbeat(self, job_id: int) -> None:
         with self.db.tx() as conn:
