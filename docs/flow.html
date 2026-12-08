@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>ItableV2 — Luồng chạy</title>
+<style>body{font-family:sans-serif;margin:2rem}.f{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.5rem 0}
+.b{padding:.5rem .9rem;border-radius:6px;border:2px solid #999;background:#eee;font-size:.9rem}.done{background:#c8f0c8;border-color:#3a3}
+.part{background:#fff3c0;border-color:#cb0}.a{font-size:1.3rem}small{display:block;color:#555}h2{margin-top:1.5rem}</style></head><body>
+<h1>ItableV2 — luồng chạy (cập nhật sau Parser M1, theo D-221/D-222)</h1>
+<p><span class="b done">đã có code</span> <span class="b part">một phần</span> <span class="b">chưa có</span></p>
+<div class="f">
+<div class="b done">Contracts (schemas + sections.v1.json) — fixture</div><span class="a">→</span>
+<div class="b">Ingestion (M6)</div><span class="a">→</span>
+<div class="b done">Parser (M1) — <code>parser/itable_parser</code></div><span class="a">→</span>
+<div class="b">Loader (M3)</div><span class="a">→</span>
+<div class="b">Engine (M2/M4)</div><span class="a">→</span>
+<div class="b">DB</div><span class="a">→</span>
+<div class="b">Web (M9)</div></div>
+<h2>Parser: file .txt → SnapshotDoc JSON</h2>
+<div class="f">
+<div class="b done">file .txt<small>data/…</small></div><span class="a">→</span>
+<div class="b done">SnapshotReader<small>reader.py: header, cắt section, sha256, file_complete</small></div><span class="a">→</span>
+<div class="b done">SectionRegistry<small>registry.py: tiền tố dài nhất, trạng thái section; tiêu đề lạ → deferred</small></div></div>
+<div class="f">
+<div class="b done">Nhánh rule: SourceSelector<small>rules/source_selector.py: runtime v4/v6, persistent, chọn nguồn (D-006)</small></div><span class="a">→</span>
+<div class="b done">IptablesSaveAdapter / NftJsonAdapter<small>rules/iptables_adapter.py, nft_adapter.py; RuleNormalizer; ipset</small></div><span class="a">→</span>
+<div class="b done">Canonical ruleset<small>rules/canonical.py: fingerprint, origin_tag (gồm quy tắc docker trong FORWARD, D-145), hook/priority</small></div></div>
+<div class="f">
+<div class="b done">Lượt 1: parser section<small>sections/network.py (route, interface + state/kind/addrs, listen + family/v6only, flow in/out), host_system.py, accounts.py, configs.py</small></div><span class="a">→</span>
+<div class="b done">Lượt 2: KEEPALIVED<small>sections/keepalived.py nhận interface_addrs + exe process (D-045)</small></div><span class="a">→</span>
+<div class="b done">Section absent + capture theo bảng<small>assembler.py (D-034)</small></div></div>
+<div class="f">
+<div class="b done">SectionHasher<small>hashing.py: hash dòng/bản ghi, manifest_hash</small></div><span class="a">→</span>
+<div class="b done">SnapshotAssembler<small>assembler.py + handlers.py (bảng dispatch), cảnh báo → SnapshotDoc.warnings</small></div><span class="a">→</span>
+<div class="b done">SnapshotDoc JSON<small>models.py, schemas/snapshot-doc.v1.schema.json; CLI <code>python -m itable_parser parse</code></small></div><span class="a">→</span>
+<div class="b">Loader</div></div>
+<p>Mọi module chỉ đọc snapshot, không chạy iptables/nft thật (D-001, D-002). Số mốc thật (74 file, rules=110810, golden 4 server) cần chạy lại trên <code>data/result 1111/</code> — xem <code>claude/real-data-todo.md</code>.</p>
+</body></html>

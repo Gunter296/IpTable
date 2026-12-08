@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://itablev2.local/schemas/canonical-ruleset.v1.schema.json",
+  "title": "ItableV2 Canonical Ruleset v1",
+  "description": "Contract (2) Parse -> Engine. Theo D-008, D-009, D-012. Quy ước: null = tất cả (không khai báo), [] = không khớp gì, [...] = cụ thể.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "server_ip", "collected_at", "source", "capture_quality", "chains", "sets"],
+  "properties": {
+    "schema_version": { "const": "canonical-ruleset/1.0" },
+    "parser_version": { "type": "string" },
+    "server_ip": { "type": "string", "format": "ipv4" },
+    "collected_at": { "type": "string", "format": "date-time" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["backend", "origin", "section_code"],
+      "properties": {
+        "backend": { "enum": ["iptables-legacy", "iptables-nft", "nft"] },
+        "tool_version": { "type": ["string", "null"] },
+        "origin": { "enum": ["runtime", "persistent"] },
+        "section_code": { "type": "string" },
+        "family_scope": { "enum": ["ipv4", "ipv6", "both"], "default": "ipv4" }
+      }
+    },
+    "capture_quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["complete", "incomplete", "unknown"] },
+        "expected_rules": { "type": ["integer", "null"] },
+        "captured_rules": { "type": ["integer", "null"] },
+        "note": { "type": ["string", "null"] }
+      }
+    },
+    "chains": { "type": "array", "items": { "$ref": "#/$defs/chain" } },
+    "sets": { "type": "array", "items": { "$ref": "#/$defs/set" } }
+  },
+  "$defs": {
+    "cidr": {
+      "type": "string",
+      "pattern": "^([0-9]{1,3}(\\.[0-9]{1,3}){3}/[0-9]{1,2}|[0-9a-fA-F:]+/[0-9]{1,3})$"
+    },
+    "cidrList": {
+      "description": "null = tất cả; [] = không khớp gì",
+      "type": ["array", "null"],
+      "items": { "$ref": "#/$defs/cidr" }
+    },
+    "portRange": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 0, "maximum": 65535 },
+        { "type": "integer", "minimum": 0, "maximum": 65535 }
+      ],
+      "items": false,
+      "minItems": 2
+    },
+    "portList": {
+      "description": "null = tất cả port; [] = không khớp",
+      "type": ["array", "null"],
+      "items": { "$ref": "#/$defs/portRange" }
+    },
+    "originTag": { "enum": ["user", "docker", "k8s", "calico", "neutron", "cni", "ufw", "firewalld", "fail2ban", "system"] },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code"],
+      "properties": {
+        "code": {
+          "enum": ["reversed_range", "host_bits", "legacy_negation_syntax", "port_without_proto",
+                   "no_verdict", "partial_match_limit", "unresolved_address", "unknown_set",
+                   "unknown_jump_target", "any_port", "parse_error"]
+        },
+        "detail": { "type": ["string", "null"] }
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["src", "dst", "proto", "sport", "dport", "unmodeled_matches"],
+      "properties": {
+        "src": { "$ref": "#/$defs/cidrList" },
+        "dst": { "$ref": "#/$defs/cidrList" },
+        "src_neg": { "type": "boolean", "default": false },
+        "dst_neg": { "type": "boolean", "default": false },
+        "src_set": { "type": ["string", "null"] },
+        "dst_set": { "type": ["string", "null"] },
+        "src_set_neg": { "type": "boolean", "default": false },
+        "dst_set_neg": { "type": "boolean", "default": false },
+        "src_range_raw": { "type": ["string", "null"] },
+        "dst_range_raw": { "type": ["string", "null"] },
+        "proto": { "type": ["string", "null"] },
+        "proto_neg": { "type": "boolean", "default": false },
+        "sport": { "$ref": "#/$defs/portList" },
+        "dport": { "$ref": "#/$defs/portList" },
+        "any_port": { "$ref": "#/$defs/portList" },
+        "port_neg": { "type": "boolean", "default": false },
+        "icmp_type": { "type": ["string", "null"] },
+        "tcp_flags": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "mask": { "type": "array", "items": { "type": "string" } },
+            "set": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "in_if": { "type": ["string", "null"] },
+        "out_if": { "type": ["string", "null"] },
+        "in_if_neg": { "type": "boolean", "default": false },
+        "out_if_neg": { "type": "boolean", "default": false },
+        "physdev_in": { "type": ["string", "null"] },
+        "physdev_out": { "type": ["string", "null"] },
+        "physdev_is_bridged": { "type": ["boolean", "null"] },
+        "state": { "type": ["array", "null"], "items": { "enum": ["NEW", "ESTABLISHED", "RELATED", "INVALID", "UNTRACKED", "SNAT", "DNAT"] } },
+        "state_neg": { "type": "boolean", "default": false },
+        "src_type": { "type": ["string", "null"] },
+        "dst_type": { "type": ["string", "null"] },
+        "addrtype_neg": { "type": "boolean", "default": false },
+        "mac_source": { "type": ["string", "null"] },
+        "pkt_type": { "type": ["string", "null"] },
+        "limit": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": { "rate": { "type": "string" }, "burst": { "type": ["integer", "null"] } }
+        },
+        "unmodeled_matches": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["accept", "drop", "reject", "return", "jump", "goto", "log", "nat", "mark", "other", "none"] },
+        "target": { "type": ["string", "null"] },
+        "options": { "type": "object", "additionalProperties": { "type": ["string", "boolean"] } }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["position", "raw", "origin_tag", "match", "verdict", "match_precision", "effective_match", "fingerprint", "occurrence"],
+      "properties": {
+        "position": { "type": "integer", "minimum": 1, "description": "Thứ tự trong chain (seq)" },
+        "file_line": { "type": ["integer", "null"], "minimum": 1 },
+        "raw": { "type": "string", "description": "Dòng gốc, đã bỏ counter" },
+        "origin_tag": { "$ref": "#/$defs/originTag" },
+        "match": { "$ref": "#/$defs/match" },
+        "verdict": { "$ref": "#/$defs/verdict" },
+        "counters": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": { "pkts": { "type": "integer", "minimum": 0 }, "bytes": { "type": "integer", "minimum": 0 } }
+        },
+        "comment": { "type": ["string", "null"] },
+        "match_precision": { "enum": ["exact", "over_approx", "unknown"] },
+        "effective_match": { "enum": ["normal", "none", "unknown"] },
+        "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "Hash của family+table+chain+match+verdict (không gồm position, counter, comment)" },
+        "occurrence": { "type": "integer", "minimum": 1, "description": "Lần xuất hiện thứ mấy của cùng fingerprint trong chain" },
+        "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } }
+      }
+    },
+    "chain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["family", "table", "name", "builtin", "hook", "priority", "policy", "origin_tag", "rules"],
+      "properties": {
+        "family": { "enum": ["ip", "ip6", "inet", "arp", "bridge"] },
+        "table": { "type": "string" },
+        "name": { "type": "string" },
+        "builtin": { "type": "boolean", "description": "true = base chain gắn hook" },
+        "hook": { "enum": ["prerouting", "input", "forward", "output", "postrouting", "ingress", null] },
+        "priority": { "type": ["integer", "null"] },
+        "policy": { "enum": ["accept", "drop", null] },
+        "origin_tag": { "$ref": "#/$defs/originTag" },
+        "rules": { "type": "array", "items": { "$ref": "#/$defs/rule" } }
+      }
+    },
+    "set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "members"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "family": { "enum": ["inet", "inet6", null] },
+        "members": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

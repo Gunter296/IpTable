@@ -1,0 +1,1163 @@
+{
+ "schema_version": "section-seed/1.0",
+ "status_rules": {
+  "not_available": [
+   "^NOT AVAILABLE",
+   "^SKIPPED"
+  ],
+  "truncated_markers": {
+   "CT_TOTAL": "CT",
+   "CONN_TOTAL": "CONN"
+  }
+ },
+ "sections": [
+  {
+   "code": "COLLECTED_AT",
+   "title": "COLLECTED_AT",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "snapshot",
+   "tier": "snapshot",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "OS_RELEASE",
+   "title": "OS RELEASE",
+   "format": "kv",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_kv",
+   "tier": "tier3",
+   "natural_key": [
+    "key"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "KERNEL",
+   "title": "KERNEL",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_kv",
+   "tier": "tier3",
+   "natural_key": [
+    "key"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "HOSTNAME",
+   "title": "HOSTNAME",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": null,
+   "tier": "skip",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "WHOAMI",
+   "title": "WHOAMI",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": null,
+   "tier": "skip",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "UPTIME",
+   "title": "UPTIME",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": null,
+   "tier": "skip",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "FIREWALL_SERVICE_STATUS",
+   "title": "FIREWALL SERVICE STATUS",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_kv",
+   "tier": "tier3",
+   "natural_key": [
+    "key"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "BACKENDS_DETECTED",
+   "title": "BACKENDS DETECTED",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_kv",
+   "tier": "source",
+   "natural_key": [
+    "key"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "IPTABLES_BACKEND",
+   "title": "IPTABLES BACKEND",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_kv",
+   "tier": "source",
+   "natural_key": [
+    "key"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "IPTABLES_SAVE",
+   "title": "IPTABLES-SAVE",
+   "format": "rule_iptables",
+   "record_prefix": null,
+   "columns": null,
+   "target": "fw_rule",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [
+    "^# (Generated|Completed)",
+    "\\[\\d+:\\d+\\]"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "IP6TABLES_SAVE",
+   "title": "IP6TABLES",
+   "format": "rule_iptables",
+   "record_prefix": null,
+   "columns": null,
+   "target": "fw_rule",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [
+    "^# (Generated|Completed)",
+    "\\[\\d+:\\d+\\]"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "NF_TABLES_CONTAINER",
+   "title": "NF_TABLES VIA CONTAINER",
+   "format": "rule_iptables",
+   "record_prefix": null,
+   "columns": null,
+   "target": "fw_rule",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [
+    "^# (Generated|Completed)",
+    "\\[\\d+:\\d+\\]"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "NFTABLES_JSON",
+   "title": "NFTABLES",
+   "format": "rule_nft_json",
+   "record_prefix": null,
+   "columns": null,
+   "target": "fw_rule",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [
+    "\"counter\""
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "PERSISTENT_IPTABLES",
+   "title": "PERSISTENT IPTABLES",
+   "format": "multifile+rule_iptables",
+   "record_prefix": null,
+   "columns": null,
+   "target": "fw_rule",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [
+    "^# (Generated|Completed)",
+    "\\[\\d+:\\d+\\]"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "PERSISTENT_NFT",
+   "title": "PERSISTENT NFT",
+   "format": "multifile",
+   "record_prefix": null,
+   "columns": null,
+   "target": "fw_rule",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "IPTABLES_COMPLETENESS",
+   "title": "IPTABLES COMPLETENESS CHECK",
+   "format": "pipe_kv",
+   "record_prefix": "ipt",
+   "columns": null,
+   "target": "snapshot",
+   "tier": "source",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "IPSET",
+   "title": "IPSET",
+   "format": "ipset_blocks",
+   "record_prefix": null,
+   "columns": null,
+   "target": "fw_set",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [
+    "^Size in memory",
+    "^References"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "UFW_STATUS",
+   "title": "UFW STATUS",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "FIREWALLD",
+   "title": "FIREWALLD",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "EBTABLES",
+   "title": "EBTABLES",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "ARPTABLES",
+   "title": "ARPTABLES",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "FAIL2BAN",
+   "title": "FAIL2BAN",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "SHOREWALL",
+   "title": "SHOREWALL",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "TCP_WRAPPERS",
+   "title": "TCP WRAPPERS",
+   "format": "multifile",
+   "record_prefix": null,
+   "columns": null,
+   "target": "config_line",
+   "tier": "tier3",
+   "natural_key": [
+    "file",
+    "line_no"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "LISTENING_SOCKETS",
+   "title": "LISTENING SOCKETS",
+   "format": "pipe_ss",
+   "record_prefix": null,
+   "columns": null,
+   "target": "listen_seen",
+   "tier": "tier3",
+   "natural_key": [
+    "proto",
+    "family",
+    "bind_addr",
+    "port",
+    "exe"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "LISTEN_PROCESS_PATH",
+   "title": "LISTEN PROCESS PATH",
+   "format": "pipe_kv",
+   "record_prefix": "PROC",
+   "columns": null,
+   "target": "listen_seen",
+   "tier": "tier3",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "INTERFACES",
+   "title": "INTERFACES",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": null,
+   "tier": "skip",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "NET_INTERFACES",
+   "title": "NET INTERFACES",
+   "format": "pipe",
+   "record_prefix": "IF",
+   "columns": null,
+   "target": "net_interface",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "LINK_DETAIL",
+   "title": "LINK DETAIL",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "net_interface",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "IFCONFIG",
+   "title": "IFCONFIG",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": null,
+   "tier": "skip",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "ROUTES",
+   "title": "ROUTES",
+   "format": "ip_route",
+   "record_prefix": null,
+   "columns": null,
+   "target": "route",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "POLICY_ROUTING",
+   "title": "POLICY ROUTING",
+   "format": "multicmd",
+   "record_prefix": null,
+   "columns": null,
+   "target": "ip_rule",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "IPV6",
+   "title": "IPV6",
+   "format": "multicmd",
+   "record_prefix": null,
+   "columns": null,
+   "target": "route",
+   "tier": "tier2",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "ARP_NEIGHBOR",
+   "title": "ARP / NEIGHBOR",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [
+    "\\b(STALE|REACHABLE|DELAY|PROBE|FAILED|INCOMPLETE)\\b"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "SYSCTL",
+   "title": "SYSCTL",
+   "format": "kv",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_kv",
+   "tier": "tier3",
+   "natural_key": [
+    "key"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "FORWARDING",
+   "title": "FORWARDING",
+   "format": "kv",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_kv",
+   "tier": "tier3",
+   "natural_key": [
+    "key"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "CONNTRACK_SETTINGS",
+   "title": "CONNTRACK SETTINGS",
+   "format": "kv",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_kv",
+   "tier": "tier3",
+   "natural_key": [
+    "key"
+   ],
+   "hash_ignore": [
+    "nf_conntrack_count"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "MULTICAST",
+   "title": "MULTICAST",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "RAW_SOCKETS",
+   "title": "RAW/PACKET SOCKETS",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "KERNEL_INPUT_HOOKS",
+   "title": "KERNEL INPUT HOOKS",
+   "format": "pipe",
+   "record_prefix": "TCQ",
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "IPVS",
+   "title": "IPVS",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "COROSYNC",
+   "title": "COROSYNC",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "KEEPALIVED_CONFIG",
+   "title": "KEEPALIVED CONFIG",
+   "format": "blocks",
+   "record_prefix": null,
+   "columns": null,
+   "target": "vrrp_vip",
+   "tier": "tier3",
+   "natural_key": [
+    "vip",
+    "dev"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "PROCESSES",
+   "title": "PROCESSES",
+   "format": "pipe",
+   "record_prefix": "PS",
+   "columns": null,
+   "target": "process_seen",
+   "tier": "tier3",
+   "natural_key": [
+    "exe",
+    "sha256",
+    "user",
+    "cmdline"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "PROCESS_START",
+   "title": "PROCESS START",
+   "format": "pipe",
+   "record_prefix": "PSTART",
+   "columns": null,
+   "target": null,
+   "tier": "skip",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "CLUSTER_PROCESSES",
+   "title": "CLUSTER",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "CONTAINER_PROCESSES",
+   "title": "CONTAINER PROCESSES",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "CONTAINER_K8S",
+   "title": "CONTAINER / K8S",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "DOCKER_INSPECT",
+   "title": "DOCKER INSPECT",
+   "format": "pipe_multi",
+   "record_prefix": "DI",
+   "columns": null,
+   "target": "docker_container",
+   "tier": "tier3",
+   "natural_key": [
+    "container_id"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "NETNS",
+   "title": "NETNS",
+   "format": "pipe",
+   "record_prefix": "NS",
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "SSHD_EFFECTIVE",
+   "title": "SSHD EFFECTIVE",
+   "format": "kv_space",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_kv",
+   "tier": "tier3",
+   "natural_key": [
+    "key"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "SSHD_CONFIG",
+   "title": "SSHD CONFIG",
+   "format": "multifile",
+   "record_prefix": null,
+   "columns": null,
+   "target": "config_line",
+   "tier": "tier3",
+   "natural_key": [
+    "file",
+    "line_no"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "PAM_CONFIG",
+   "title": "PAM CONFIG",
+   "format": "multifile",
+   "record_prefix": null,
+   "columns": null,
+   "target": "pam_rule",
+   "tier": "tier3",
+   "natural_key": [
+    "file",
+    "line_no"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "PAM_SECURITY",
+   "title": "PAM SECURITY",
+   "format": "multifile",
+   "record_prefix": null,
+   "columns": null,
+   "target": "config_line",
+   "tier": "tier3",
+   "natural_key": [
+    "file",
+    "line_no"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "SUDOERS",
+   "title": "SUDOERS",
+   "format": "multifile",
+   "record_prefix": null,
+   "columns": null,
+   "target": "config_line",
+   "tier": "tier3",
+   "natural_key": [
+    "file",
+    "line_no"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "CRONTAB",
+   "title": "CRONTAB",
+   "format": "multifile",
+   "record_prefix": null,
+   "columns": null,
+   "target": "cron_entry",
+   "tier": "tier3",
+   "natural_key": [
+    "source_file",
+    "owner",
+    "schedule",
+    "command"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "LOGIN_DEFS",
+   "title": "LOGIN DEFS",
+   "format": "kv_space",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_kv",
+   "tier": "tier3",
+   "natural_key": [
+    "key"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "LOCAL_USERS",
+   "title": "LOCAL USERS",
+   "format": "pipe",
+   "record_prefix": "USER",
+   "columns": null,
+   "target": "local_user",
+   "tier": "tier3",
+   "natural_key": [
+    "name"
+   ],
+   "hash_ignore": [
+    "col:lastchg"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "GROUPS",
+   "title": "GROUPS",
+   "format": "pipe",
+   "record_prefix": "GRP",
+   "columns": null,
+   "target": "local_group",
+   "tier": "tier3",
+   "natural_key": [
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "SUDO_PRIVILEGES",
+   "title": "SUDO PRIVILEGES",
+   "format": "blocks",
+   "record_prefix": null,
+   "columns": null,
+   "target": "sudo_rule",
+   "tier": "tier3",
+   "natural_key": [
+    "source",
+    "principal",
+    "rule"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "SSH_KEY_FINGERPRINTS",
+   "title": "SSH KEY FINGERPRINTS",
+   "format": "pipe",
+   "record_prefix": "AK",
+   "columns": null,
+   "target": "ssh_key",
+   "tier": "tier3",
+   "natural_key": [
+    "user",
+    "file",
+    "fingerprint"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "LASTLOG",
+   "title": "LASTLOG",
+   "format": "table_text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "login_event",
+   "tier": "tier3",
+   "natural_key": [
+    "user",
+    "from_ip",
+    "tty",
+    "login_at"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "LAST_LOGINS",
+   "title": "LAST LOGINS",
+   "format": "table_text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "login_event",
+   "tier": "tier3",
+   "natural_key": [
+    "user",
+    "from_ip",
+    "tty",
+    "login_at"
+   ],
+   "hash_ignore": [
+    "^wtmp begins",
+    "still logged in"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "LAST_LOGINS_PREV",
+   "title": "LAST LOGINS PREV",
+   "format": "table_text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "login_event",
+   "tier": "tier3",
+   "natural_key": [
+    "user",
+    "from_ip",
+    "tty",
+    "login_at"
+   ],
+   "hash_ignore": [
+    "^wtmp begins",
+    "still logged in"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "LOGGED_IN_USERS",
+   "title": "LOGGED IN USERS",
+   "format": "table_text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "login_event",
+   "tier": "tier3",
+   "natural_key": [
+    "user",
+    "from_ip",
+    "tty",
+    "login_at"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "PACKAGES",
+   "title": "PACKAGES",
+   "format": "pipe",
+   "record_prefix": "PKG",
+   "columns": null,
+   "target": "package",
+   "tier": "tier3",
+   "natural_key": [
+    "name",
+    "arch",
+    "version"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "SYSTEMD_UNITS",
+   "title": "SYSTEMD UNITS",
+   "format": "pipe_multi",
+   "record_prefix": "UF",
+   "columns": null,
+   "target": "systemd_unit",
+   "tier": "tier3",
+   "natural_key": [
+    "unit"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "KERNEL_MODULES",
+   "title": "KERNEL MODULES",
+   "format": "pipe",
+   "record_prefix": "KM",
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [
+    "col:used"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "MOUNTS",
+   "title": "MOUNTS",
+   "format": "pipe",
+   "record_prefix": "MNT",
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "PERSISTENCE",
+   "title": "PERSISTENCE",
+   "format": "pipe",
+   "record_prefix": "PST",
+   "columns": null,
+   "target": "persistence_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "path",
+    "detail"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "RECENT_FILES",
+   "title": "RECENT FILES",
+   "format": "pipe",
+   "record_prefix": "RECENT",
+   "columns": null,
+   "target": "recent_file",
+   "tier": "tier3",
+   "natural_key": [
+    "path",
+    "mtime"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "ACTIVE_CONNECTIONS",
+   "title": "ACTIVE CONNECTIONS",
+   "format": "pipe_ss",
+   "record_prefix": "CONN",
+   "columns": null,
+   "target": "flow_seen",
+   "tier": "tier3",
+   "natural_key": [
+    "proto",
+    "src",
+    "dst",
+    "dport",
+    "direction"
+   ],
+   "hash_ignore": [
+    "col:sport"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "CONNTRACK_TABLE",
+   "title": "CONNTRACK TABLE",
+   "format": "pipe_ct",
+   "record_prefix": "CT",
+   "columns": null,
+   "target": "flow_seen",
+   "tier": "tier3",
+   "natural_key": [
+    "proto",
+    "src",
+    "dst",
+    "dport",
+    "direction"
+   ],
+   "hash_ignore": [
+    "col:sport",
+    "col:timeout"
+   ],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "FTP_STATUS",
+   "title": "FTP STATUS",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "FTP_CONFIG",
+   "title": "FTP CONFIG",
+   "format": "pipe",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "FTP_TRANSFER_LOG",
+   "title": "FTP TRANSFER LOG",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": "host_item",
+   "tier": "tier3",
+   "natural_key": [
+    "kind",
+    "name"
+   ],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "NFT_TEXT",
+   "title": "NFT RULESET",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": null,
+   "tier": "skip",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  },
+  {
+   "code": "END",
+   "title": "END",
+   "format": "text",
+   "record_prefix": null,
+   "columns": null,
+   "target": null,
+   "tier": "skip",
+   "natural_key": [],
+   "hash_ignore": [],
+   "note": "seed: kiểm lại với dữ liệu thật"
+  }
+ ]
+}
