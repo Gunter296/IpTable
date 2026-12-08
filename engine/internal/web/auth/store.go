@@ -179,3 +179,16 @@ func (s *Store) RecentLogins(ctx context.Context, username string, n int) ([]Log
 	}
 	return out, rows.Err()
 }
+
+// ActiveAdminsExcept đếm admin đang hoạt động (không khoá) ngoài user exceptID, khoá hàng để chống đua.
+func ActiveAdminsExcept(ctx context.Context, tx pgx.Tx, exceptID int64) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM (SELECT 1 FROM web_user WHERE role='admin' AND NOT disabled AND user_id <> $1 FOR UPDATE) x`, exceptID).Scan(&n)
+	return n, err
+}
+
+// UnlockUser xoá bộ đếm sai và thời hạn khoá tạm.
+func (s *Store) UnlockUser(ctx context.Context, id int64) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE web_user SET failed_count=0, locked_until=NULL WHERE user_id=$1`, id)
+	return err
+}
