@@ -72,16 +72,22 @@ class Repo:
             (server_id, collected_at, status, doc.meta.error, capture_quality, doc.meta.file_sha256,
              doc.meta.file_complete, batch_id)).fetchone()[0]
 
-    # Ghi dòng `ingest_file` (đúng một dòng mỗi file).
+    # Ghi dòng `ingest_file` (đúng một dòng mỗi file); có `file_id` (Ingestion, D-237) thì cập nhật dòng đã xếp hàng.
     @staticmethod
     def insert_ingest_file(conn: psycopg.Connection, batch_id: str, file_name: str, doc, status: str,
                            collected_at: datetime | None, snapshot_id: int | None = None, error: str | None = None,
-                           error_kind: str | None = None) -> int:
+                           error_kind: str | None = None, file_id: int | None = None) -> int:
+        args = (doc.meta.file_sha256, doc.meta.server_ip or None, collected_at, doc.meta.dcim_name, status,
+                snapshot_id, error, error_kind)
+        if file_id is not None:
+            conn.execute("UPDATE ingest_file SET file_sha256 = %s, server_ip = %s, collected_at = %s, header_hostname = %s, "
+                         "status = %s, snapshot_id = %s, error = %s, error_kind = %s, claimed_at = NULL, claimed_by = NULL "
+                         "WHERE file_id = %s", (*args, file_id))
+            return file_id
         return conn.execute(
             "INSERT INTO ingest_file(batch_id, file_name, file_sha256, server_ip, collected_at, header_hostname, status, "
             "snapshot_id, error, error_kind) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING file_id",
-            (batch_id, file_name, doc.meta.file_sha256, doc.meta.server_ip or None, collected_at, doc.meta.dcim_name, status,
-             snapshot_id, error, error_kind)).fetchone()[0]
+            (batch_id, file_name, *args)).fetchone()[0]
 
     # Đưa snapshot vào hàng đợi đánh giá.
     @staticmethod

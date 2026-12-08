@@ -49,21 +49,27 @@ class SnapshotIngestor:
         except Exception as exc:  # mọi lỗi -> failed, file khác vẫn nạp
             return self._record_failure(doc, batch_id, file_name, exc)
 
+    # Nạp trong transaction của người gọi (Ingestion, D-237): cập nhật dòng ingest_file `file_id` đã xếp hàng,
+    # lỗi ném ra để người gọi rollback và phân loại retry.
+    def ingest_in(self, conn: psycopg.Connection, doc, batch_id: str, file_name: str, file_id: int) -> IngestResult:
+        return self._ingest_in_tx(conn, doc, batch_id, file_name, file_id)
+
     # Toàn bộ các bước 1–10 của spec mục 6 trong một transaction.
-    def _ingest_in_tx(self, conn: psycopg.Connection, doc, batch_id: str, file_name: str) -> IngestResult:
+    def _ingest_in_tx(self, conn: psycopg.Connection, doc, batch_id: str, file_name: str,
+                      file_id: int | None = None) -> IngestResult:
         Repo.ensure_batch(conn, batch_id)
         collected = self._collected_at(doc)
         if Repo.sha_loaded(conn, doc.meta.file_sha256):
-            Repo.insert_ingest_file(conn, batch_id, file_name, doc, "skipped_duplicate", collected)
+            Repo.insert_ingest_file(conn, batch_id, file_name, doc, "skipped_duplicate", collected, file_id=file_id)
             return IngestResult("skipped_duplicate")
         server_id = Repo.upsert_server(conn, doc.meta)
         failed = doc.meta.status == "COLLECTION_FAILED"
         if not failed and self._is_stale(conn, server_id, collected):
-            return self._reject_stale(conn, doc, batch_id, file_name, server_id, collected)
+            return self._reject_stale(conn, doc, batch_id, file_name, server_id, collected, file_id)
         status = "collection_failed" if failed else "loaded"
         snapshot_id = self._write_snapshot(conn, doc, server_id, collected, batch_id, failed)
         self._write_warnings(conn, doc, server_id, snapshot_id, batch_id)
-        Repo.insert_ingest_file(conn, batch_id, file_name, doc, status, collected, snapshot_id)
+        Repo.insert_ingest_file(conn, batch_id, file_name, doc, status, collected, snapshot_id, file_id=file_id)
         Repo.enqueue_eval(conn, server_id, snapshot_id, batch_id)
         return IngestResult(status, snapshot_id)
 
@@ -83,8 +89,8 @@ class SnapshotIngestor:
 
     # Ghi rejected_stale + ops_event; transaction vẫn commit.
     @staticmethod
-    def _reject_stale(conn, doc, batch_id, file_name, server_id, collected) -> IngestResult:
-        Repo.insert_ingest_file(conn, batch_id, file_name, doc, "rejected_stale", collected)
+    def _reject_stale(conn, doc, batch_id, file_name, server_id, collected, file_id=None) -> IngestResult:
+        Repo.insert_ingest_file(conn, batch_id, file_name, doc, "rejected_stale", collected, file_id=file_id)
         Repo.ops_event(conn, "file_rejected_stale", "warning", server_id, None, batch_id,
                        {"file_name": file_name, "collected_at": collected.isoformat()})
         return IngestResult("rejected_stale")

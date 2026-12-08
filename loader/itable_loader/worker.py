@@ -47,7 +47,7 @@ class EvalWorker:
             return True
         except Exception as exc:  # lỗi ngoài Engine (bug, DB): ghi failed để không lặp vô hạn
             if item is not None:
-                self._mark_failed(item["queue_id"], f"{type(exc).__name__}: {exc}", "permanent")
+                self._mark_failed(item["queue_id"], f"{type(exc).__name__}: {exc}", "permanent", exc)
             return item is not None
 
     # Xử lý tới khi hết việc; trả số việc đã xử lý.
@@ -108,7 +108,7 @@ class EvalWorker:
                        {"exit_code": outcome.exit_code, "error": outcome.error})
 
     # Ghi failed ở transaction riêng sau lỗi bất ngờ trong worker.
-    def _mark_failed(self, queue_id: int, error: str, kind: str) -> None:
+    def _mark_failed(self, queue_id: int, error: str, kind: str, exc: BaseException | None = None) -> None:
         with self.db.tx() as conn:
             conn.execute("UPDATE eval_queue SET status = 'failed', error = %s, error_kind = %s, finished_at = now(), "
                          "attempts = attempts + 1 WHERE queue_id = %s", (error[:2000], kind, queue_id))
