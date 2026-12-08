@@ -1,0 +1,43 @@
+{
+  "schema_version": "engine-input/1.1",
+  "server": {"ip": "10.0.0.5", "dcim_name": "srv-test", "manager": "team-a", "os_name": "CentOS", "os_version": "7.9", "kernel_release": "3.10.0", "arch": "x86_64"},
+  "snapshot": {"snapshot_id": 1, "collected_at": "2026-11-11T02:10:00Z", "ruleset_version_id": 1},
+  "policy_config": {"version": "1.0", "sha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+  "section_status": {"IPTABLES_SAVE": "ok", "RULESET_RUNTIME_ip": "ok", "ROUTES": "ok", "LISTENING_SOCKETS": "ok"},
+  "rulesets": [
+    {
+      "schema_version": "canonical-ruleset/1.0",
+      "server_ip": "10.0.0.5",
+      "collected_at": "2026-11-11T02:10:00Z",
+      "source": {"backend": "iptables-legacy", "origin": "runtime", "section_code": "IPTABLES_SAVE", "family_scope": "ipv4"},
+      "capture_quality": {"status": "complete"},
+      "chains": [
+        {
+          "family": "ip", "table": "filter", "name": "INPUT", "builtin": true, "hook": "input", "priority": 0, "policy": "drop", "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1, "raw": "-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT", "origin_tag": "user",
+              "match": {"src": null, "dst": null, "proto": "tcp", "sport": null, "dport": [[22, 22]], "unmodeled_matches": []},
+              "verdict": {"kind": "accept", "target": "ACCEPT"},
+              "match_precision": "exact", "effective_match": "normal",
+              "fingerprint": "aaaaaaaaaaaaaaaa", "occurrence": 1
+            }
+          ]
+        }
+      ],
+      "sets": []
+    }
+  ],
+  "persistent_rulesets": [],
+  "context": {
+    "interfaces": [{"name": "eth0", "state": "up", "kind": null, "addrs": [{"family": "ip", "cidr": "10.0.0.5/24", "scope": "global"}]}],
+    "routes": [{"family": "ip", "table": "main", "dst": null, "gateway": "10.0.0.1", "dev": "eth0"}],
+    "ip_rules": [],
+    "listens": [{"proto": "tcp", "family": "ip", "bind_addr": "*", "port": 22, "v6only": null, "exe": "/usr/sbin/sshd", "user": "root"}],
+    "sysctl": {"ip_forward": 0, "ipv6_forward": null, "disable_ipv6": null, "bridge_nf_call_iptables": null, "bridge_nf_call_ip6tables": null},
+    "docker_publish": [],
+    "capture": [{"family": "ip", "table": "filter", "expected_rules": 1, "captured_rules": 1}],
+    "processes": [{"exe": "/usr/sbin/sshd", "user": "root"}]
+  },
+  "derived": {"k8s_node_ranges": null}
+}

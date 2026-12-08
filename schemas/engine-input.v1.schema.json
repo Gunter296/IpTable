@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://itablev2.local/schemas/engine-input.v1.schema.json",
+  "title": "ItableV2 Engine Input v1.1",
+  "description": "Đầu vào lõi Engine (D-146: 1.1, vẫn nhận 1.0 không có bridge_nf_call_*; D-217: policy_config.sha256 = SHA-256 canonical JSON của body).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "server", "snapshot", "policy_config", "section_status", "rulesets", "persistent_rulesets", "context", "derived"],
+  "properties": {
+    "schema_version": { "enum": ["engine-input/1.0", "engine-input/1.1"] },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ip"],
+      "properties": {
+        "ip": { "type": "string" },
+        "dcim_name": { "type": ["string", "null"] },
+        "manager": { "type": ["string", "null"] },
+        "os_name": { "type": ["string", "null"] },
+        "os_version": { "type": ["string", "null"] },
+        "kernel_release": { "type": ["string", "null"] },
+        "arch": { "type": ["string", "null"] }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "snapshot_id": { "type": ["integer", "null"] },
+        "collected_at": { "type": ["string", "null"] },
+        "ruleset_version_id": { "type": ["integer", "null"] }
+      }
+    },
+    "policy_config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "sha256"],
+      "properties": {
+        "version": { "type": "string" },
+        "sha256": { "type": "string" },
+        "body": {}
+      }
+    },
+    "section_status": {
+      "type": "object",
+      "additionalProperties": { "enum": ["ok", "empty", "not_available", "truncated", "parse_error", "absent"] }
+    },
+    "rulesets": { "type": "array", "items": { "$ref": "canonical-ruleset.v1.schema.json" } },
+    "persistent_rulesets": { "type": "array", "items": { "$ref": "canonical-ruleset.v1.schema.json" } },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["interfaces", "routes", "ip_rules", "listens", "sysctl", "docker_publish", "capture", "processes"],
+      "properties": {
+        "interfaces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "addrs"],
+            "properties": {
+              "name": { "type": "string" },
+              "state": { "type": ["string", "null"] },
+              "kind": { "type": ["string", "null"] },
+              "addrs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["family", "cidr"],
+                  "properties": {
+                    "family": { "enum": ["ip", "ip6"] },
+                    "cidr": { "type": "string" },
+                    "scope": { "type": ["string", "null"] }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["family", "table", "dst"],
+            "properties": {
+              "family": { "enum": ["ip", "ip6"] },
+              "table": { "type": "string" },
+              "dst": { "type": ["string", "null"], "description": "null = default route" },
+              "gateway": { "type": ["string", "null"] },
+              "dev": { "type": ["string", "null"] },
+              "proto": { "type": ["string", "null"] },
+              "scope": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "ip_rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["family", "priority"],
+            "properties": {
+              "family": { "enum": ["ip", "ip6"] },
+              "priority": { "type": "integer" },
+              "selector": { "type": ["string", "null"] },
+              "table": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "listens": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["proto", "bind_addr", "port"],
+            "properties": {
+              "proto": { "enum": ["tcp", "udp"] },
+              "family": { "enum": ["ip", "ip6", null] },
+              "bind_addr": { "type": "string" },
+              "port": { "type": "integer" },
+              "v6only": { "type": ["boolean", "null"] },
+              "exe": { "type": ["string", "null"] },
+              "user": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "sysctl": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ip_forward", "ipv6_forward", "disable_ipv6"],
+          "properties": {
+            "ip_forward": { "type": ["integer", "null"] },
+            "ipv6_forward": { "type": ["integer", "null"] },
+            "disable_ipv6": { "type": ["integer", "null"] },
+            "bridge_nf_call_iptables": { "type": ["integer", "null"] },
+            "bridge_nf_call_ip6tables": { "type": ["integer", "null"] }
+          }
+        },
+        "docker_publish": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "container_id": { "type": ["string", "null"] },
+              "container_name": { "type": ["string", "null"] },
+              "host_ip": { "type": ["string", "null"] },
+              "host_port": { "type": ["integer", "null"] },
+              "proto": { "type": ["string", "null"] },
+              "container_ip": { "type": ["string", "null"] },
+              "container_port": { "type": ["integer", "null"] }
+            }
+          }
+        },
+        "capture": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["family", "table", "expected_rules", "captured_rules"],
+            "properties": {
+              "family": { "type": "string" },
+              "table": { "type": "string" },
+              "expected_rules": { "type": ["integer", "null"] },
+              "captured_rules": { "type": ["integer", "null"] }
+            }
+          }
+        },
+        "processes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["exe"],
+            "properties": { "exe": { "type": "string" }, "user": { "type": ["string", "null"] } }
+          }
+        }
+      }
+    },
+    "derived": { "type": "object" }
+  }
+}
