@@ -3,14 +3,14 @@
 <style>body{font-family:sans-serif;margin:2rem}.f{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.5rem 0}
 .b{padding:.5rem .9rem;border-radius:6px;border:2px solid #999;background:#eee;font-size:.9rem}.done{background:#c8f0c8;border-color:#3a3}
 .part{background:#fff3c0;border-color:#cb0}.a{font-size:1.3rem}small{display:block;color:#555}h2{margin-top:1.5rem}</style></head><body>
-<h1>ItableV2 — luồng chạy (cập nhật sau Parser M1, theo D-221/D-222)</h1>
+<h1>ItableV2 — luồng chạy (cập nhật sau Engine lõi + Trace M2, theo D-221…D-229)</h1>
 <p><span class="b done">đã có code</span> <span class="b part">một phần</span> <span class="b">chưa có</span></p>
 <div class="f">
 <div class="b done">Contracts (schemas + sections.v1.json) — fixture</div><span class="a">→</span>
 <div class="b">Ingestion (M6)</div><span class="a">→</span>
 <div class="b done">Parser (M1) — <code>parser/itable_parser</code></div><span class="a">→</span>
 <div class="b">Loader (M3)</div><span class="a">→</span>
-<div class="b">Engine (M2/M4)</div><span class="a">→</span>
+<div class="b part">Engine (M2 lõi + Trace có code; DB run M4 chưa) — <code>engine/</code></div><span class="a">→</span>
 <div class="b">DB</div><span class="a">→</span>
 <div class="b">Web (M9)</div></div>
 <h2>Parser: file .txt → SnapshotDoc JSON</h2>
@@ -31,5 +31,27 @@
 <div class="b done">SnapshotAssembler<small>assembler.py + handlers.py (bảng dispatch), cảnh báo → SnapshotDoc.warnings</small></div><span class="a">→</span>
 <div class="b done">SnapshotDoc JSON<small>models.py, schemas/snapshot-doc.v1.schema.json; CLI <code>python -m itable_parser parse</code></small></div><span class="a">→</span>
 <div class="b">Loader</div></div>
+<h2>Engine lõi: engine-input JSON → EngineResult (M2, fixture giả)</h2>
+<div class="f">
+<div class="b done">SnapshotDoc JSON<small>đầu ra parser</small></div><span class="a">→</span>
+<div class="b done">tools/build_engine_input.py<small>section_status + RULESET_RUNTIME_ip/ip6, context, sysctl (D-146), policy sha256 canonical (D-217)</small></div><span class="a">→</span>
+<div class="b done">JsonInputAdapter<small>adapter/json.go: validate engine-input.v1.schema.json, nhận 1.0/1.1</small></div><span class="a">→</span>
+<div class="b done">canon + input_hash<small>canon/: canonical JSON, bỏ counters/comment/file_line/collected_at, engine_version + policy sha256</small></div></div>
+<div class="f">
+<div class="b done">walk<small>walk/: base chain theo hook/priority (inet vào cả ip và ip6, D-149), jump/goto/return, chống vòng lặp</small></div><span class="a">→</span>
+<div class="b done">policy<small>policy/: DUPLICATE, PUB-MGMT (nguồn hiệu lực theo chuỗi, D-038/D-133), NO-FINAL-DROP (D-040/D-042); thiếu section → skipped</small></div>
+<span class="a">+</span>
+<div class="b done">edges<small>edges/: cạnh input/publish, effective/partial/uncertain, netset trừ CIDR/port</small></div><span class="a">→</span>
+<div class="b done">evaluator<small>evaluator/: finding chính/phụ (D-036), evidence bản trùng (D-016), sắp theo key; CLI <code>itable-engine eval</code></small></div><span class="a">→</span>
+<div class="b done">EngineResult JSON + golden<small>testdata/golden/ (fixture tự dựng 10.9.0.x); schema engine-result/edge/finding</small></div></div>
+<h2>Engine Trace: gói tin → verdict (D-218, D-220)</h2>
+<div class="f">
+<div class="b done">Packet + EngineInput<small>trace/types.go</small></div><span class="a">→</span>
+<div class="b done">family + RULESET_RUNTIME_&lt;family&gt;<small>trace/trace.go: không ok/empty → unknown, partial</small></div><span class="a">→</span>
+<div class="b done">prerouting + NAT<small>trace/nat.go: DNAT/REDIRECT viết lại gói, SNAT/MASQUERADE chỉ ghi</small></div><span class="a">→</span>
+<div class="b done">hướng input/forward/output<small>ip_forward, địa chỉ local</small></div><span class="a">→</span>
+<div class="b done">duyệt chain có điều kiện<small>trace/match.go (Yes/No/Unknown), runner.go: ACCEPT kết thúc base chain, DROP kết thúc trace</small></div><span class="a">→</span>
+<div class="b done">Result<small>verdict, NAT, steps, confidence full/partial, reasons</small></div></div>
+<p>Engine chưa có: DbInputAdapter/DbResultWriter, ConfigRepo, các policy còn lại (feature 005-policies-*), golden 4 server thật. Việc cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Engine M2).</p>
 <p>Mọi module chỉ đọc snapshot, không chạy iptables/nft thật (D-001, D-002). Số mốc thật (74 file, rules=110810, golden 4 server) cần chạy lại trên <code>data/result 1111/</code> — xem <code>claude/real-data-todo.md</code>.</p>
 </body></html>
