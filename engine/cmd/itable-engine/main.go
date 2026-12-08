@@ -1,7 +1,8 @@
-// Command itable-engine chạy Engine trên file JSON (đường test/golden). Chỉ đọc file input/config/schema.
+// Command itable-engine: `eval` chạy trên file JSON (test/golden), `run` đọc/ghi DB, `config import` nạp cấu hình bootstrap.
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
@@ -20,13 +21,23 @@ const (
 	exitBadInput = 2
 )
 
-// main điều phối lệnh con.
+// main điều phối lệnh con: eval (JSON), run (DB), config import (bootstrap cấu hình).
 func main() {
-	if len(os.Args) < 2 || os.Args[1] != "eval" {
-		fmt.Fprintln(os.Stderr, "usage: itable-engine eval --input <file> --config <policy.yaml> --schemas <dir> --out <file>")
-		os.Exit(exitConfig)
+	ctx := context.Background()
+	if len(os.Args) >= 2 {
+		switch {
+		case os.Args[1] == "eval":
+			os.Exit(runEval(os.Args[2:]))
+		case os.Args[1] == "run":
+			os.Exit(runCmd(ctx, os.Args[2:], os.Getenv, os.Stdout, os.Stderr))
+		case len(os.Args) >= 3 && os.Args[1] == "config" && os.Args[2] == "import":
+			os.Exit(configImportCmd(ctx, os.Args[3:], os.Getenv, os.Stdout, os.Stderr))
+		}
 	}
-	os.Exit(runEval(os.Args[2:]))
+	fmt.Fprintln(os.Stderr, "usage: itable-engine eval --input <file> --config <policy.yaml> --schemas <dir> --out <file>\n"+
+		"       itable-engine run --snapshot-id <id> [--config-version <n>] [--force]\n"+
+		"       itable-engine config import --file <policy.yaml>")
+	os.Exit(exitConfig)
 }
 
 // evalArgs là tham số của lệnh eval.
