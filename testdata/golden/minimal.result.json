@@ -1,0 +1,45 @@
+{
+  "edges": [
+    {
+      "blocked_by": [],
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "23fc2294cb762be821a5648a",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "aaaaaaaaaaaaaaaa",
+        "occurrence": 1,
+        "position": 1,
+        "raw": "-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT",
+        "table": "filter"
+      },
+      "src": [
+        "0.0.0.0/0"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [],
+  "input_hash": "13ed426be8c6ebbb796b2bff12ce8dcb947d1243b5aa84418e0003508f15311e",
+  "policy_set_version": "8e03bff13d0eb6be89a7a9b116ebe25e12f58ab4e51dd948b322f8fe488bef49",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "10.0.0.5",
+  "skipped": [],
+  "snapshot_id": 1
+}

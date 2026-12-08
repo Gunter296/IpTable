@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://itablev2.local/schemas/edge.v1.schema.json",
+  "title": "ItableV2 Edge v1",
+  "description": "Cạnh đồ thị theo engine-input spec 9.2 (D-028, D-029): một rule ACCEPT có hiệu lực cho lưu lượng đi vào server.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["edge_key", "kind", "family", "src", "src_neg", "in_if", "dst", "proto", "dport", "publish_target", "effectiveness", "blocked_by", "rule", "path", "origin_tag"],
+  "properties": {
+    "edge_key": { "type": "string", "pattern": "^[0-9a-f]{24}$" },
+    "kind": { "enum": ["input", "publish"] },
+    "family": { "enum": ["ip", "ip6"] },
+    "src": { "type": ["array", "null"], "items": { "type": "string" } },
+    "src_neg": { "type": "boolean" },
+    "in_if": { "type": ["string", "null"] },
+    "dst": { "type": ["array", "null"], "items": { "type": "string" } },
+    "proto": { "type": ["string", "null"] },
+    "dport": {
+      "type": ["array", "null"],
+      "items": { "type": "array", "prefixItems": [{ "type": "integer" }, { "type": "integer" }], "items": false, "minItems": 2 }
+    },
+    "publish_target": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["container_ip", "container_port", "container_name"],
+      "properties": {
+        "container_ip": { "type": "string" },
+        "container_port": { "type": "integer" },
+        "container_name": { "type": ["string", "null"] }
+      }
+    },
+    "effectiveness": { "enum": ["effective", "partial", "uncertain"] },
+    "blocked_by": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["src_cidr", "rule"],
+        "properties": {
+          "src_cidr": { "type": "string" },
+          "rule": { "$ref": "finding.v1.schema.json#/$defs/ruleRef" }
+        }
+      }
+    },
+    "rule": { "$ref": "finding.v1.schema.json#/$defs/ruleRef" },
+    "path": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["chain", "position"],
+        "properties": { "chain": { "type": "string" }, "position": { "type": "integer", "minimum": 1 } }
+      }
+    },
+    "origin_tag": { "type": "string" }
+  }
+}
