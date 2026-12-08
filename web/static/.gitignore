@@ -1,0 +1,7 @@
+# Bản chép từ prototype và thư viện tải về: sinh bởi tools/build_static.sh, tools/vendor.sh; không commit
+/*
+!/.gitignore
+!/js/
+/js/*
+!/js/api-client.js
+!/js/api-client.test.mjs
