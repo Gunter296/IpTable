@@ -110,5 +110,20 @@
 <div class="b done">Container lập lịch<small>deploy/cron/maintenance.crontab: hằng ngày chạy <code>itable-ingest maintenance --scheduled</code> (D-097)</small></div>
 <div class="b done">Đo hiệu năng<small>ingest/bench/bench_samples.py + RESULTS.md (fixture sinh, không phải dữ liệu thật)</small></div></div>
 <p>Cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Ingestion M6).</p>
+<h2>Web backend: request → middleware → handler → DB/Engine (M9, D-212…D-217, D-237…D-244; fixture giả)</h2>
+<div class="f">
+<div class="b done">Request<small>net/http, trình duyệt gọi <code>/api/*</code> bằng <code>window.FWA_API</code> (api-client.js); static từ <code>web/static</code></small></div><span class="a">→</span>
+<div class="b done">Middleware (server.Handle)<small>phiên cookie → must_change → vai trò (viewer&lt;operator&lt;admin) → CSRF → MaxBytesReader → handler → audit_log (ok/denied/error)</small></div><span class="a">→</span>
+<div class="b done">Handler theo gói<small>auth, batch, host, rule, finding, trace, graph, ops, riskcfg, reanalyze; truy vấn người dùng qua query.Parse → SQL tham số, statement_timeout 10s</small></div><span class="a">→</span>
+<div class="b done">PostgreSQL / Engine<small>đọc bảng Loader/Engine; Forensic gọi <code>trace.Trace</code> trong tiến trình (không exec); không SSH, không chạy iptables (D-001, D-002, D-201)</small></div></div>
+<div class="f">
+<div class="b done">Phân tích lại<small><code>POST /api/hosts/reanalyze</code> (operator, chỉ đợt mới nhất, 409 latest_batch_only) → khoá 7404 → <code>eval_queue(scope='reanalyze', force=true, config_version_id=bản active)</code> + <code>host_reanalysis</code> → worker Engine xử lý, đặt <code>finished_at</code> → host object hiện reanalyzed_at</small></div><span class="a">→</span>
+<div class="b wait">Ràng buộc Ingestion/Engine (spec 9.7)<small>worker eval phải nhận scope='reanalyze', bỏ qua kiểm tái dùng khi force, ghi engine_run.config_version_id và cập nhật batch_server_summary + host_reanalysis.finished_at</small></div></div>
+<div class="f">
+<div class="b done">Bố cục toàn cảnh<small>overview đọc <code>graph_layout</code>; chưa có → ForceAtlas2 (Barnes–Hut) tính ở lần gọi đầu rồi lưu; relayout do operator, seed theo id đợt</small></div><span class="a">→</span>
+<div class="b done">Upload<small>Web chỉ ghi file + ingest_batch/ingest_file (khoá 7401,1); closer.tick của Ingestion quét header và chốt đợt</small></div><span class="a">→</span>
+<div class="b done">Cấu hình rủi ro<small>draft → apply (khoá 7402) thành <code>risk_config_version</code> active; Engine đọc theo config_version_id</small></div><span class="a">→</span>
+<div class="b wait">Đóng gói<small>deploy/web.Dockerfile (go → distroless) + service web mem_limit 512m; chưa build được image ở môi trường thiết kế (không có Docker daemon)</small></div></div>
+<p>Cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Web backend M9). Hiệu năng 20.000 host (<code>go test -tags perf</code>): summary 0,9 s, hosts 0,2 s, overview đã lưu bố cục 1,1 s (gzip 1,4 MB); lần tính bố cục đầu 10 s (D-245).</p>
 <p>Mọi module chỉ đọc snapshot, không chạy iptables/nft thật (D-001, D-002). Số mốc thật (74 file, rules=110810, golden 4 server) cần chạy lại trên <code>data/result 1111/</code> — xem <code>claude/real-data-todo.md</code>.</p>
 </body></html>

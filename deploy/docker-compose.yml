@@ -1,0 +1,20 @@
+# Compose của ItableV2 (hiện chỉ có service web; db/ingest bổ sung ở phần Ingestion/Ops).
+# Secret (DSN, mật khẩu admin đầu tiên) đặt trong .env, không đưa vào image hay kho mã (D-097…D-100).
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    mem_limit: 512m
+    restart: unless-stopped
+    environment:
+      ITABLE_WEB_DSN: ${ITABLE_WEB_DSN:?đặt ITABLE_WEB_DSN trong .env}
+      ITABLE_WEB_ADMIN_USER: ${ITABLE_WEB_ADMIN_USER:-admin}
+      # Để trống: sinh mật khẩu ngẫu nhiên, in ra log một lần và bắt đổi khi đăng nhập.
+      ITABLE_WEB_ADMIN_PASSWORD: ${ITABLE_WEB_ADMIN_PASSWORD:-}
+    ports:
+      - "8080:8080"
+    volumes:
+      - inbox:/data/inbox
+volumes:
+  inbox:
