@@ -91,17 +91,23 @@ class BatchScanner:
                                 f"AND status = 'queued' AND next_attempt_at = {NOT_SCANNED} ORDER BY file_name",
                                 (batch_id,)).fetchall()
             good = self._read_headers(conn, batch_id, rows, result)
+            self._store_headers(conn, good)
             self._fail_duplicates(conn, batch_id, good, result)
-            for file_id, h in good.items():
-                conn.execute("UPDATE ingest_file SET server_ip = %s, collected_at = %s, header_hostname = %s, "
-                             "next_attempt_at = NULL WHERE file_id = %s AND status = 'queued'",
-                             (h.ip, h.collected_at, h.hostname, file_id))
+            conn.execute(f"UPDATE ingest_file SET next_attempt_at = NULL WHERE file_id = ANY(%s) AND status = 'queued' "
+                         f"AND next_attempt_at = {NOT_SCANNED}", (list(good),))
             result.queued = conn.execute("SELECT count(*) FROM ingest_file WHERE batch_id = %s AND status = 'queued' "
                                          "AND next_attempt_at IS NULL AND file_id = ANY(%s)", (batch_id, list(good))).fetchone()[0]
             conn.execute("UPDATE ingest_batch SET files_total = (SELECT count(*) FROM ingest_file WHERE batch_id = %s) "
                          "WHERE batch_id = %s", (batch_id, batch_id))
             conn.execute("NOTIFY ingest_ready")
         return result
+
+    # Ghi IP/collected_at/hostname của các file (kể cả file sắp bị đánh dấu trùng) nhưng chưa mở khoá lấy việc.
+    @staticmethod
+    def _store_headers(conn, good: dict[int, Header]) -> None:
+        for file_id, h in good.items():
+            conn.execute("UPDATE ingest_file SET server_ip = %s, collected_at = %s, header_hostname = %s WHERE file_id = %s",
+                         (h.ip, h.collected_at, h.hostname, file_id))
 
     # Đọc header từng file; file không đọc được -> failed(header_missing). Trả {file_id: Header} của file hợp lệ.
     def _read_headers(self, conn, batch_id: str, rows, result: ScanResult) -> dict[int, Header]:
