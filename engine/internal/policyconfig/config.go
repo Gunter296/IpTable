@@ -51,6 +51,15 @@ type rawConfig struct {
 
 // Load đọc file YAML, giải mã thành JSON generic rồi validate và dựng Config.
 func Load(path, schemaPath string) (*Config, error) {
+	body, err := LoadBody(path)
+	if err != nil {
+		return nil, err
+	}
+	return Validate(body, schemaPath)
+}
+
+// LoadBody đọc file YAML và trả nội dung dạng JSON (chưa validate); dùng cho `config import`.
+func LoadBody(path string) ([]byte, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("đọc config: %w", err)
@@ -63,7 +72,7 @@ func Load(path, schemaPath string) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("chuyển YAML sang JSON: %w", err)
 	}
-	return Validate(body, schemaPath)
+	return body, nil
 }
 
 // Validate nhận body JSON thô (đường DB), validate schema, áp mặc định và tính sha256.
