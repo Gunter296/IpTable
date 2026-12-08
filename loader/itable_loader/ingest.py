@@ -8,7 +8,9 @@ import psycopg
 
 from .db import Database
 from .repo import Repo, bulk_copy
+from .parser_bridge import SectionRegistry, load_registry
 from .tier2 import Tier2Writer
+from .tier3_writer import Tier3Writer
 
 
 @dataclass
@@ -30,9 +32,10 @@ class _Rejected(Exception):
 class SnapshotIngestor:
     """Nạp từng snapshot; lỗi bất kỳ -> rollback toàn bộ, ghi `ingest_file.failed` ở transaction riêng."""
 
-    def __init__(self, db: Database) -> None:
+    def __init__(self, db: Database, registry: SectionRegistry | None = None) -> None:
         self.db = db
         self._tier2 = Tier2Writer()
+        self._tier3 = Tier3Writer(registry or load_registry())
 
     # Nạp một doc; không bao giờ ném lỗi ra ngoài (trả status failed).
     def ingest(self, doc, batch_id: str, file_name: str) -> IngestResult:
@@ -141,9 +144,10 @@ class SnapshotIngestor:
         return {r[0]: (r[1], r[2]) for r in conn.execute(
             "SELECT section_code, status, version_id FROM manifest_section WHERE manifest_id = %s", (manifest_id,))}
 
-    # Hook tầng 3 (Task 5) và phụ (Task 6): để rỗng.
+    # Tầng 3: diff theo khoá tự nhiên, đóng/chèn khoảng hiệu lực (Task 5).
     def _write_tier3(self, conn, doc, server_id: int, collected: datetime) -> None:
-        return None
+        self._tier3.write(conn, doc, server_id, collected)
 
+    # Hook phụ (Task 6): để rỗng.
     def _write_aux(self, conn, doc, server_id: int, snapshot_id: int, collected: datetime) -> None:
         return None
