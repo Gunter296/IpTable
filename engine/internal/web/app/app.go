@@ -13,6 +13,7 @@ import (
 	"itablev2/engine/internal/web/graph"
 	"itablev2/engine/internal/web/host"
 	"itablev2/engine/internal/web/ops"
+	"itablev2/engine/internal/web/reanalyze"
 	"itablev2/engine/internal/web/riskcfg"
 	"itablev2/engine/internal/web/rule"
 	"itablev2/engine/internal/web/server"
@@ -38,5 +39,6 @@ func Build(cfg server.Config, pool *pgxpool.Pool, now func() time.Time) *server.
 	graph.Register(srv, core)
 	ops.Register(srv, core, now)
 	riskcfg.Register(srv)
+	reanalyze.Register(srv, core)
 	return srv
 }
