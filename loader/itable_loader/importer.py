@@ -48,6 +48,23 @@ def peek_collected_at(path: Path) -> datetime:
     return datetime.max.replace(tzinfo=timezone.utc)
 
 
+# Server `active` có snapshot ở đợt trước nhưng không có ở đợt này -> một ops_event(servers_absent) (D-053).
+def record_absent(conn, batch: str, prev: str) -> None:
+    absent = conn.execute(
+        "SELECT s.server_id, host(s.ip) FROM server s WHERE s.status = 'active' "
+        "AND EXISTS (SELECT 1 FROM snapshot x WHERE x.server_id = s.server_id AND x.batch_id = %s) "
+        "AND NOT EXISTS (SELECT 1 FROM snapshot y WHERE y.server_id = s.server_id AND y.batch_id = %s) ORDER BY s.ip",
+        (prev, batch)).fetchall()
+    items = []
+    for sid, ip in absent:
+        at, done = conn.execute("SELECT sn.collected_at, b.finished_at FROM snapshot sn JOIN ingest_batch b USING (batch_id) "
+                                "WHERE sn.server_id = %s ORDER BY sn.collected_at DESC LIMIT 1", (sid,)).fetchone()
+        n = conn.execute("SELECT count(*) FROM ingest_batch WHERE finished_at > %s", (done,)).fetchone()[0]
+        items.append({"ip": ip, "last_snapshot_at": at.isoformat(), "batches_absent": n})
+    if items:
+        Repo.ops_event(conn, "servers_absent", "warning", None, None, batch, {"servers": items})
+
+
 class FolderImporter:
     """Đọc header, sắp theo collected_at, nạp tuần tự; `inline` gọi worker sau mỗi file."""
 
@@ -103,21 +120,4 @@ class FolderImporter:
                 "finished_at = clock_timestamp(), completed_at = clock_timestamp() WHERE batch_id = %s",
                 (s.files_total, s.loaded, s.duplicate, s.rejected_stale, s.failed, s.collection_failed, batch, batch))
             if prev is not None:
-                self._servers_absent(conn, batch, prev)
-
-    # Server `active` có snapshot ở đợt trước nhưng không có ở đợt này -> một ops_event(servers_absent) (D-053).
-    @staticmethod
-    def _servers_absent(conn, batch: str, prev: str) -> None:
-        absent = conn.execute(
-            "SELECT s.server_id, host(s.ip) FROM server s WHERE s.status = 'active' "
-            "AND EXISTS (SELECT 1 FROM snapshot x WHERE x.server_id = s.server_id AND x.batch_id = %s) "
-            "AND NOT EXISTS (SELECT 1 FROM snapshot y WHERE y.server_id = s.server_id AND y.batch_id = %s) ORDER BY s.ip",
-            (prev, batch)).fetchall()
-        items = []
-        for sid, ip in absent:
-            at, done = conn.execute("SELECT sn.collected_at, b.finished_at FROM snapshot sn JOIN ingest_batch b USING (batch_id) "
-                                    "WHERE sn.server_id = %s ORDER BY sn.collected_at DESC LIMIT 1", (sid,)).fetchone()
-            n = conn.execute("SELECT count(*) FROM ingest_batch WHERE finished_at > %s", (done,)).fetchone()[0]
-            items.append({"ip": ip, "last_snapshot_at": at.isoformat(), "batches_absent": n})
-        if items:
-            Repo.ops_event(conn, "servers_absent", "warning", None, None, batch, {"servers": items})
+                record_absent(conn, batch, prev)
