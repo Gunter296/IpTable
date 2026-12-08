@@ -1,0 +1,70 @@
+# Cấu hình policy ItableV2 (D-027). Không có khối private_ranges (D-133).
+# sha256 của cấu hình = SHA-256 canonical JSON của nội dung này (D-217), không phải byte file.
+version: "1.0"
+
+# Port quản trị/nhạy cảm (policy catalog mục 3). Cặp [thấp, cao].
+sensitive_ports:
+  tcp:
+    - [22, 22]
+    - [23, 23]
+    - [3389, 3389]
+    - [5900, 5910]
+    - [2375, 2376]
+    - [6443, 6443]
+    - [10250, 10250]
+    - [2379, 2380]
+    - [6379, 6379]
+    - [26379, 26379]
+    - [3306, 3306]
+    - [5432, 5432]
+    - [1521, 1521]
+    - [27017, 27017]
+    - [9200, 9200]
+    - [9300, 9300]
+    - [11211, 11211]
+    - [111, 111]
+    - [8500, 8500]
+    - [9092, 9092]
+    - [5601, 5601]
+    - [15672, 15672]
+    - [8080, 8080]
+    - [8443, 8443]
+  udp:
+    - [161, 162]
+    - [623, 623]
+    - [111, 111]
+
+# Thứ tự khối này chỉ để đọc; thứ tự ưu tiên khi chọn finding chính nằm trong code (policyconfig.DefaultOrder).
+policies:
+  PUB-MGMT: {enabled: true}
+  ANY-MGMT: {enabled: true}
+  PUB-WIDE: {enabled: true}
+  PUB-SVC: {enabled: true}
+  TUNNEL: {enabled: true}
+  BROAD-MGMT: {enabled: true}
+  BROAD: {enabled: true}
+  ALL-PORTS: {enabled: true}
+  MANY-PORTS: {enabled: true}
+  FAKE-PRIVATE: {enabled: true}
+  BAD-RANGE: {enabled: true}
+  NO-FINAL-DROP: {enabled: true}
+  DOCKER-EXPOSED: {enabled: true}
+  K8S-NODEPORT-EXPOSED: {enabled: true}
+  IPV6-BYPASS: {enabled: true}
+  FORWARD-OPEN: {enabled: true}
+  FORWARD-LATERAL: {enabled: true}
+  SHADOWED: {enabled: true}
+  DEAD-AFTER-DROP: {enabled: true}
+  DRIFT: {enabled: true, severity: low}
+  REDUNDANT: {enabled: true}
+  DUPLICATE: {enabled: true}
+  CAPTURE-INCOMPLETE: {enabled: true}
+  COLLECTION-FAILED: {enabled: true}
+  STALE: {enabled: false}
+  K8S-CONTROL-PLANE: {enabled: false}
+
+# Chưa dùng ở plan engine-core (D-027).
+tunnel: {}
+thresholds:
+  max_ports_per_source: 2000
+context_exceptions: {}

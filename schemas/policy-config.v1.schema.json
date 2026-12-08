@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://itablev2.local/schemas/policy-config.v1.schema.json",
+  "title": "ItableV2 Policy Config v1",
+  "description": "Nội dung cấu hình policy (D-027, D-133 bỏ private_ranges, D-217 nguồn DB/YAML dùng chung schema).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": { "type": "string", "minLength": 1 },
+    "sensitive_ports": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tcp": { "$ref": "#/$defs/portList" },
+        "udp": { "$ref": "#/$defs/portList" }
+      }
+    },
+    "policies": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z0-9-]+$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "severity": {
+            "oneOf": [
+              { "enum": ["critical", "high", "medium", "low", "info"] },
+              { "type": "object", "additionalProperties": { "enum": ["critical", "high", "medium", "low", "info"] } }
+            ]
+          }
+        }
+      }
+    },
+    "tunnel": { "type": "object" },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "max_ports_per_source": { "type": "integer", "minimum": 1 } }
+    },
+    "context_exceptions": { "type": "object" }
+  },
+  "$defs": {
+    "portList": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          { "type": "integer", "minimum": 0, "maximum": 65535 },
+          { "type": "integer", "minimum": 0, "maximum": 65535 }
+        ],
+        "items": false,
+        "minItems": 2
+      }
+    }
+  }
+}
