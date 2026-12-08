@@ -142,10 +142,21 @@ def build_processes(records: dict) -> list[dict]:
     return [{"exe": p["exe"], "user": p.get("user")} for p in records.get("PROCESSES") or [] if p.get("exe")]
 
 
+# Các `ip rule` của POLICY_ROUTING; selector = from/to/fwmark/iif nối bằng khoảng trắng (cùng quy ước Engine, D-231).
+def build_ip_rules(records: dict) -> list[dict]:
+    data = records.get("POLICY_ROUTING") or {}
+    out = []
+    for r in data.get("ip_rules", []) if isinstance(data, dict) else []:
+        parts = [f"{k} {r[k]}" for k in ("from", "to", "fwmark", "iif") if r.get(k)]
+        out.append({"family": r["family"], "priority": r.get("priority") or 0,
+                    "selector": " ".join(parts) or None, "table": r.get("table")})
+    return out
+
+
 # Dựng khối context.
 def build_context(doc: dict) -> dict:
     rec = doc.get("records") or {}
-    return {"interfaces": build_interfaces(rec), "routes": build_routes(rec), "ip_rules": [],
+    return {"interfaces": build_interfaces(rec), "routes": build_routes(rec), "ip_rules": build_ip_rules(rec),
             "listens": build_listens(rec), "sysctl": build_sysctl(rec), "docker_publish": build_docker_publish(rec),
             "capture": [{"family": c["family"], "table": c["table"], "expected_rules": c.get("expected_rules"),
                          "captured_rules": c.get("captured_rules")} for c in doc.get("capture") or []],

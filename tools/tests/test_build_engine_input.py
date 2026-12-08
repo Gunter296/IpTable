@@ -144,3 +144,14 @@ def test_parser_output_on_snapshots_validates():
         doc = json.loads(asm.build(f).model_dump_json())
         out = bei.build(doc, SECTIONS, policy_body=bei.load_policy(ROOT / "config" / "policy.v1.yaml"))
         assert list(v.iter_errors(out)) == [], f.name
+
+
+def test_ip_rules_from_policy_routing():
+    """D-231: ip_rules = bản ghi `ip rule` của POLICY_ROUTING, selector = from/to/fwmark/iif nối bằng khoảng trắng."""
+    records = {"POLICY_ROUTING": {"ip_rules": [
+        {"family": "ip", "priority": 100, "from": "10.0.0.0/8", "to": None, "fwmark": "0x1", "iif": None, "table": "100"},
+        {"family": "ip", "priority": 32766, "from": None, "to": None, "fwmark": None, "iif": None, "table": "main"}]}}
+    out = bei.build(make_doc({"POLICY_ROUTING": "ok"}, records=records), SECTIONS)
+    assert out["context"]["ip_rules"] == [
+        {"family": "ip", "priority": 100, "selector": "from 10.0.0.0/8 fwmark 0x1", "table": "100"},
+        {"family": "ip", "priority": 32766, "selector": None, "table": "main"}]
