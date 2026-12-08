@@ -44,3 +44,12 @@ def test_bad_stdout_is_failure(tmp_path):
 def test_missing_binary_is_failure(tmp_path):
     o = SubprocessEngine("x", binary=str(tmp_path / "nope")).run(1)
     assert not o.ok
+
+
+def test_schemas_env_passed(tmp_path):
+    out = tmp_path / "env.json"
+    b = stub(tmp_path, f'open({str(out)!r}, "w").write(os.environ.get("ITABLE_SCHEMAS", "-"))\nprint(json.dumps({{"run_id": 1}}))')
+    SubprocessEngine("postgresql://dsn", binary=b, schemas="/x/schemas").run(5)
+    assert out.read_text() == "/x/schemas"
+    SubprocessEngine("postgresql://dsn", binary=b).run(5)
+    assert out.read_text() in ("-", __import__("os").environ.get("ITABLE_SCHEMAS", "-"))

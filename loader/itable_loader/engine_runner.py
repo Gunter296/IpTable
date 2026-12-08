@@ -34,8 +34,8 @@ class SubprocessEngine:
     Đây là binary của dự án (không phải công cụ mạng, D-002); DSN truyền qua biến môi trường ITABLE_DSN.
     """
 
-    def __init__(self, dsn: str, binary: str = "itable-engine", timeout: int = 900) -> None:
-        self.dsn, self.binary, self.timeout = dsn, binary, timeout
+    def __init__(self, dsn: str, binary: str = "itable-engine", timeout: int = 900, schemas: str | None = None) -> None:
+        self.dsn, self.binary, self.timeout, self.schemas = dsn, binary, timeout, schemas
 
     # Chạy Engine cho một snapshot; mã thoát ≠ 0 -> ok=False kèm dòng stderr cuối.
     def run(self, snapshot_id: int, config_version: int | None = None) -> EngineOutcome:
@@ -43,13 +43,19 @@ class SubprocessEngine:
         if config_version is not None:
             cmd += ["--config-version", str(config_version)]
         try:
-            p = subprocess.run(cmd, capture_output=True, text=True, timeout=self.timeout,
-                               env={**os.environ, "ITABLE_DSN": self.dsn})
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=self.timeout, env=self._env())
         except (OSError, subprocess.TimeoutExpired) as exc:
             return EngineOutcome(ok=False, exit_code=3, error=f"{type(exc).__name__}: {exc}"[:500])
         if p.returncode != 0:
             return EngineOutcome(ok=False, exit_code=p.returncode, error=self._last_line(p.stderr))
         return self._parse(p.stdout)
+
+    # Môi trường của tiến trình con: ITABLE_DSN, và ITABLE_SCHEMAS khi chỉ định thư mục schemas.
+    def _env(self) -> dict[str, str]:
+        env = {**os.environ, "ITABLE_DSN": self.dsn}
+        if self.schemas:
+            env["ITABLE_SCHEMAS"] = self.schemas
+        return env
 
     # Dòng không rỗng cuối của stderr (rút gọn).
     @staticmethod
