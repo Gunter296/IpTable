@@ -10,6 +10,7 @@ import (
 	"itablev2/engine/internal/web/auth"
 	"itablev2/engine/internal/web/batch"
 	"itablev2/engine/internal/web/host"
+	"itablev2/engine/internal/web/rule"
 	"itablev2/engine/internal/web/server"
 	"itablev2/engine/internal/web/webcore"
 )
@@ -26,5 +27,6 @@ func Build(cfg server.Config, pool *pgxpool.Pool, now func() time.Time) *server.
 	core := &webcore.Store{Pool: pool}
 	batch.Register(srv, core)
 	host.Register(srv, core)
+	rule.Register(srv, core)
 	return srv
 }

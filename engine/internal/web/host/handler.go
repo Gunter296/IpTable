@@ -93,7 +93,7 @@ func (h *Handler) tab(w http.ResponseWriter, r *http.Request) {
 		server.WriteJSON(w, 200, map[string]any{"blocks": []Block{snapshotBlock(snaps)}})
 		return
 	}
-	si, found := forBatch(snaps, b)
+	si, found := ForBatch(snaps, b)
 	if !found {
 		server.WriteJSON(w, 200, emptyTab(tab))
 		return
@@ -166,7 +166,7 @@ func pickPair(snaps []SnapInfo, b webcore.Batch, fromID, toID string) (SnapInfo,
 	if toID != "" {
 		to, ok = find(snaps, toID)
 	} else {
-		to, ok = forBatch(snaps, b)
+		to, ok = ForBatch(snaps, b)
 	}
 	if !ok {
 		return from, to, false

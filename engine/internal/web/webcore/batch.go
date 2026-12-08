@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"itablev2/engine/internal/web/server"
@@ -34,6 +35,8 @@ type Batch struct {
 // Store là điểm vào truy vấn đọc chung.
 type Store struct {
 	Pool *pgxpool.Pool
+	// StmtTimeout là giá trị statement_timeout của truy vấn người dùng (mặc định 10s).
+	StmtTimeout string
 }
 
 const batchSQL = `
@@ -92,7 +95,7 @@ func (s *Store) BatchFromRequest(w http.ResponseWriter, r *http.Request) (Batch,
 
 // Internal ghi lỗi 500 chuẩn (không lộ chi tiết nội bộ).
 func Internal(w http.ResponseWriter, err error) {
-	if errors.Is(err, context.DeadlineExceeded) {
+	if IsTimeout(err) {
 		server.WriteError(w, http.StatusGatewayTimeout, "query_timeout", "Truy vấn quá thời gian cho phép (10 giây).")
 		return
 	}
@@ -159,4 +162,27 @@ func PGPlaceholders(start, n int) string {
 		p[i] = fmt.Sprintf("$%d", start+i)
 	}
 	return strings.Join(p, ",")
+}
+
+// ReadTx chạy fn trong giao dịch chỉ đọc với statement_timeout 10 giây (D-202).
+func (s *Store) ReadTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
+	tx, err := s.Pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	to := s.StmtTimeout
+	if to == "" {
+		to = "10s"
+	}
+	if _, err := tx.Exec(ctx, "SET LOCAL statement_timeout = '"+to+"'"); err != nil {
+		return err
+	}
+	return fn(tx)
+}
+
+// IsTimeout báo lỗi do statement_timeout hoặc ngữ cảnh quá hạn.
+func IsTimeout(err error) bool {
+	var pe *pgconn.PgError
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &pe) && pe.Code == "57014")
 }

@@ -57,8 +57,8 @@ func find(list []SnapInfo, id string) (SnapInfo, bool) {
 	return SnapInfo{}, false
 }
 
-// forBatch trả snapshot của host ứng với đợt: snapshot gắn đợt, nếu vắng thì snapshot gần nhất ≤ thời điểm hoàn tất đợt.
-func forBatch(list []SnapInfo, b webcore.Batch) (SnapInfo, bool) {
+// ForBatch trả snapshot của host ứng với đợt: snapshot gắn đợt, nếu vắng thì snapshot gần nhất ≤ thời điểm hoàn tất đợt.
+func ForBatch(list []SnapInfo, b webcore.Batch) (SnapInfo, bool) {
 	var best SnapInfo
 	found := false
 	for _, s := range list { // mới nhất trước
