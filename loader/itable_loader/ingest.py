@@ -114,6 +114,16 @@ class SnapshotIngestor:
             Repo.ops_event(conn, w.code, "warning", server_id, snapshot_id, batch_id,
                            {"section_code": w.section_code, "detail": w.detail})
 
+    # File không parse được: ghi `ingest_file.failed` + ops_event (không có doc).
+    def record_unparsable(self, batch_id: str, file_name: str, file_sha: str, error: str) -> IngestResult:
+        msg = error[:2000]
+        with self.db.tx() as conn:
+            Repo.ensure_batch(conn, batch_id)
+            conn.execute("INSERT INTO ingest_file(batch_id, file_name, file_sha256, status, error, error_kind) "
+                         "VALUES (%s, %s, %s, 'failed', %s, 'permanent')", (batch_id, file_name, file_sha, msg))
+            Repo.ops_event(conn, "file_failed", "error", None, None, batch_id, {"file_name": file_name, "error": msg})
+        return IngestResult("failed", None, msg)
+
     # Ghi ingest_file.failed + ops_event sau khi transaction chính đã rollback.
     def _record_failure(self, doc, batch_id: str, file_name: str, exc: Exception) -> IngestResult:
         msg = f"{type(exc).__name__}: {exc}"[:2000]

@@ -127,7 +127,7 @@ def test_engine_error_failed_then_requeue(db):
     assert q(db, "SELECT kind, severity FROM ops_event WHERE kind = 'engine_failed'") == [("engine_failed", "error")]
     assert q(db, "SELECT count(*) FROM snapshot") == [(1,)] and state(db) == {}
     assert w.drain() == 0                                          # failed không tự chạy lại
-    from itable_loader.worker import requeue_failed
+    from itable_loader.queue_ops import requeue_failed
     assert requeue_failed(db) == 1
     assert w.drain() == 1 and state(db) == {"k1": ("new", 0)}
     assert q(db, "SELECT status FROM eval_queue") == [("done",)]

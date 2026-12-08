@@ -86,7 +86,8 @@ class Repo:
     # Đưa snapshot vào hàng đợi đánh giá.
     @staticmethod
     def enqueue_eval(conn: psycopg.Connection, server_id: int, snapshot_id: int, batch_id: str | None) -> int:
-        return conn.execute("INSERT INTO eval_queue(server_id, snapshot_id, batch_id) VALUES (%s, %s, %s) RETURNING queue_id",
+        return conn.execute("INSERT INTO eval_queue(server_id, snapshot_id, batch_id, config_version_id) VALUES (%s, %s, %s, "
+                            "(SELECT config_version_id FROM risk_config_version WHERE status = 'active')) RETURNING queue_id",
                             (server_id, snapshot_id, batch_id)).fetchone()[0]
 
     # Ghi một ops_event.
@@ -95,3 +96,13 @@ class Repo:
                   snapshot_id: int | None = None, batch_id: str | None = None, payload: dict | None = None) -> None:
         conn.execute("INSERT INTO ops_event(kind, severity, server_id, snapshot_id, batch_id, payload) "
                      "VALUES (%s, %s, %s, %s, %s, %s)", (kind, severity, server_id, snapshot_id, batch_id, Jsonb(payload or {})))
+
+    # Đồng bộ bảng `section_def` từ registry section (bản sao của config/sections.v1.json, D-014).
+    @staticmethod
+    def sync_section_defs(conn: psycopg.Connection, registry) -> None:
+        for d in registry.defs:
+            conn.execute("INSERT INTO section_def(section_code, title_prefix, format, tier, target, natural_key, hash_ignore) "
+                         "VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (section_code) DO UPDATE SET title_prefix = EXCLUDED.title_prefix, "
+                         "format = EXCLUDED.format, tier = EXCLUDED.tier, target = EXCLUDED.target, "
+                         "natural_key = EXCLUDED.natural_key, hash_ignore = EXCLUDED.hash_ignore",
+                         (d.code, d.title, d.format, d.tier, d.target, d.natural_key, Jsonb(d.hash_ignore)))

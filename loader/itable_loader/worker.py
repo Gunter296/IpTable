@@ -27,13 +27,6 @@ def collection_failed_key(server_ip: str) -> str:
     return hashlib.sha256(f"{server_ip}|{COLLECTION_FAILED}|-".encode()).hexdigest()[:24]
 
 
-# Đưa mọi việc `failed` về `pending`; trả số dòng.
-def requeue_failed(db: Database) -> int:
-    with db.tx() as conn:
-        return conn.execute("UPDATE eval_queue SET status = 'pending', error = NULL, error_kind = NULL, next_attempt_at = NULL "
-                            "WHERE status = 'failed'").rowcount
-
-
 class EvalWorker:
     """Một worker: `run_once` xử lý một việc của một server không bị worker khác khoá."""
 
