@@ -1,0 +1,15 @@
+[project]
+name = "itable-ingest"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["psycopg[binary]>=3.1", "pydantic>=2", "jsonschema>=4", "PyYAML>=6", "psutil>=5", "itable-loader", "itable-parser"]
+
+[project.scripts]
+itable-ingest = "itable_ingest.__main__:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "../loader", "../parser", "../loader/tests"]
+markers = [
+    "db: cần PostgreSQL thật qua ITABLE_TEST_DSN (skip nếu thiếu)",
+]
