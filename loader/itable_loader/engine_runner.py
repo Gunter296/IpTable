@@ -24,6 +24,7 @@ class EngineOutcome:
 class EngineRunner(Protocol):
     """Worker chỉ phụ thuộc giao diện này; Engine giả ở test, SubprocessEngine ở vận hành."""
 
+    # Chạy Engine cho một snapshot (config_version = số phiên bản đã ghim, hoặc None = bản active).
     def run(self, snapshot_id: int, config_version: int | None = None) -> EngineOutcome: ...
 
 

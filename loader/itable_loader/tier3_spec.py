@@ -15,6 +15,7 @@ class TableSpec:
     required: tuple[str, ...] = ()
 
 
+# Chuỗi `tên[:kiểu]` cách nhau dấu cách -> tuple (tên, kiểu); kiểu mặc định text.
 def _cols(text: str) -> tuple[tuple[str, str], ...]:
     return tuple((c.split(":")[0], c.split(":")[1] if ":" in c else "text") for c in text.split())
 

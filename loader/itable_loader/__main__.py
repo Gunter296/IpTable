@@ -57,6 +57,7 @@ def _cmd_import(args, db: Database) -> int:
 
 # Lệnh `worker`: vòng lặp xử lý eval_queue (một luồng mỗi concurrency).
 def _cmd_worker(args, db: Database) -> int:
+    # Vòng lặp của một luồng worker.
     def loop() -> None:
         w = EvalWorker(db, SubprocessEngine(db.dsn, args.engine))
         while True:

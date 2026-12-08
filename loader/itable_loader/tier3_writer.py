@@ -77,6 +77,7 @@ class Tier3Writer:
         names = [c for c, _ in spec.columns if c != "section_code" or table == "host_kv"]
         kinds = dict(spec.columns)
 
+        # Giá trị cột; cột json được serialize tường minh.
         def val(row, c):
             v = row.get(c)
             return json.dumps(v) if kinds.get(c) == "json" and v is not None else v
