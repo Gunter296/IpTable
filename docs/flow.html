@@ -3,11 +3,11 @@
 <style>body{font-family:sans-serif;margin:2rem}.f{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.5rem 0}
 .b{padding:.5rem .9rem;border-radius:6px;border:2px solid #999;background:#eee;font-size:.9rem}.done{background:#c8f0c8;border-color:#3a3}
 .part{background:#fff3c0;border-color:#cb0}.a{font-size:1.3rem}small{display:block;color:#555}h2{margin-top:1.5rem}</style></head><body>
-<h1>ItableV2 — luồng chạy (cập nhật sau Engine DB run M4/M5, theo D-221…D-235)</h1>
+<h1>ItableV2 — luồng chạy (cập nhật sau Ingestion M6, theo D-221…D-235)</h1>
 <p><span class="b done">đã có code</span> <span class="b part">một phần</span> <span class="b">chưa có</span></p>
 <div class="f">
 <div class="b done">Contracts (schemas + sections.v1.json) — fixture</div><span class="a">→</span>
-<div class="b">Ingestion (M6)</div><span class="a">→</span>
+<div class="b done">Ingestion (M6) — <code>ingest/itable_ingest</code></div><span class="a">→</span>
 <div class="b done">Parser (M1) — <code>parser/itable_parser</code></div><span class="a">→</span>
 <div class="b done">Loader (M3) — <code>loader/itable_loader</code></div><span class="a">→</span>
 <div class="b done">Engine (lõi + Trace + DB run M4) — <code>engine/</code></div><span class="a">→</span>
@@ -93,5 +93,22 @@
 <div class="b done">Mốc M4<small>adapter/parity_test.go: DB (4 snapshot mẫu nạp bằng Loader, testdata/sql/samples.sql) ≡ JSON testdata/engine-input: cùng Normalize và input_hash</small></div>
 <div class="b done">Tích hợp M5<small>loader/tests/test_integration_engine.py: binary thật; PUB-MGMT ×4, DUPLICATE ×1, NO-FINAL-DROP ×3, 14 cạnh, key = golden</small></div></div>
 <p>Cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Engine DB run M4/M5).</p>
+<h2>Ingestion: nguồn → đợt → worker → chốt đợt → dọn dẹp (M6, D-062…D-085, D-097, D-098, D-216; fixture giả)</h2>
+<div class="f">
+<div class="b done">Nguồn file<small>sources.py: LocalFolderSource, WebUploadSource (nhiều file một request, D-216), PullSource (cần file ready)</small></div><span class="a">→</span>
+<div class="b done">submit<small>batches.py: tên đợt theo collected_at sớm nhất; số file khớp expected; trùng tên → gộp/mở lại; có đợt chưa completed → waiting</small></div><span class="a">→</span>
+<div class="b done">scan<small>scan.py: đọc header, trùng IP trong đợt → failed + ops_event; còn lại queued</small></div><span class="a">→</span>
+<div class="b done">load worker (process)<small>workers.py: claim SKIP LOCKED, parse ngoài tx, ingest + trạng thái file cùng một tx; retry theo policy.py</small></div><span class="a">→</span>
+<div class="b done">eval worker (process)<small>RetryingEvalWorker → <code>itable-engine run</code>; mã 2 retry DB, mã 3 một lần</small></div></div>
+<div class="f">
+<div class="b done">BatchCloser<small>closer.py: advisory lock theo đợt; ảnh đợt (3 bảng) → servers_absent → batch_completed → completed + NOTIFY; current_batch() cho Web</small></div><span class="a">→</span>
+<div class="b done">đợt waiting kế tiếp<small>chốt xong → processing + scan; đợt 2 chạy không đổi ảnh đợt 1</small></div><span class="a">→</span>
+<div class="b done">MaintenanceTrigger<small>maintenance.py: sau mỗi đợt (không bị cờ lịch chặn) và theo lịch (cờ ops_setting do Web đặt); lock → bỏ qua; kiểm đĩa inbox</small></div></div>
+<div class="f">
+<div class="b done">Supervisor<small>supervisor.py: số worker, RAM mỗi worker (giảm/tăng mức), cầu chì lỗi tạm thời, worker crash → sinh lại, ingest_restarted</small></div>
+<div class="b done">CLI <code>itable-ingest</code><small>submit, run (Supervisor + bộ chốt), status, force-close, requeue-failed, maintenance [--as-of] [--scheduled]; không có lệnh tắt/bật lịch</small></div>
+<div class="b done">Container lập lịch<small>deploy/cron/maintenance.crontab: hằng ngày chạy <code>itable-ingest maintenance --scheduled</code> (D-097)</small></div>
+<div class="b done">Đo hiệu năng<small>ingest/bench/bench_samples.py + RESULTS.md (fixture sinh, không phải dữ liệu thật)</small></div></div>
+<p>Cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Ingestion M6).</p>
 <p>Mọi module chỉ đọc snapshot, không chạy iptables/nft thật (D-001, D-002). Số mốc thật (74 file, rules=110810, golden 4 server) cần chạy lại trên <code>data/result 1111/</code> — xem <code>claude/real-data-todo.md</code>.</p>
 </body></html>
