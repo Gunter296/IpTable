@@ -152,10 +152,13 @@ class BatchCloser:
             self.scanner.scan(row[0])
         return row[0] if row else None
 
-    # Thử chốt mọi đợt đang `processing` và kích hoạt đợt kế tiếp; trả danh sách đợt vừa chốt.
+    # Thử chốt mọi đợt đang `processing`, quét file mới của đợt còn chạy và kích hoạt đợt kế tiếp; trả danh sách đợt vừa chốt.
     def tick(self) -> list[str]:
         with self.db.tx() as conn:
             ids = [r[0] for r in conn.execute("SELECT batch_id FROM ingest_batch WHERE status = 'processing' ORDER BY submitted_at")]
         closed = [b for b in ids if self.try_close(b)]
+        for b in ids:  # file Web nộp/requeue vào đợt đang chạy chưa được quét (Web không quét header, D-238)
+            if b not in closed:
+                self.scanner.scan(b)
         self.activate_next()
         return closed

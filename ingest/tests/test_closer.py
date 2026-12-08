@@ -155,3 +155,15 @@ def test_force_closed_batch_closes(db, tmp_path):
     svc.force_close(b, "admin")
     assert BatchCloser(db).try_close(b)
     assert q(db, "SELECT status, failed, force_closed_by FROM ingest_batch") == [("completed", 3, "admin")]
+
+
+def test_tick_scans_files_added_by_web(db, tmp_path, parser):
+    """File Web chèn vào đợt đang chạy (chưa quét) được tick quét và đưa vào hàng đợi (D-238)."""
+    b = BatchService(db).submit(make_folder(tmp_path / "w", 2), 2, "local", "w").batch_id
+    assert q(db, "SELECT count(*) FROM ingest_file WHERE next_attempt_at IS DISTINCT FROM 'infinity'") == [(2,)]
+    with db.tx() as conn:
+        conn.execute("INSERT INTO ingest_file(batch_id, file_name, source_path, file_sha256, status, next_attempt_at) "
+                     "SELECT %s, file_name || '.web', source_path, file_sha256 || 'x', 'queued', 'infinity' FROM ingest_file LIMIT 1", (b,))
+    assert q(db, "SELECT count(*) FROM ingest_file WHERE next_attempt_at = 'infinity'") == [(1,)]
+    BatchCloser(db).tick()
+    assert q(db, "SELECT count(*) FROM ingest_file WHERE next_attempt_at = 'infinity'") == [(0,)]

@@ -27,6 +27,9 @@ type Config struct {
 	TrustProxy     bool
 	MaxUploadFiles int
 	MaxUploadBytes int64
+	UploadDir      string // thư mục tạm cho upload Web (mỗi lần tải một thư mục con riêng)
+	InboxDir       string // thư mục nhận (chỉ đọc dung lượng đĩa)
+	MaintDailyAt   string // giờ chạy dọn dẹp hằng ngày HH:MM (hiển thị next_run)
 }
 
 // withDefaults điền giá trị mặc định cho trường bằng 0.
@@ -60,6 +63,9 @@ func ConfigFromEnv() Config {
 		TLS: os.Getenv("ITABLE_WEB_TLS") == "1", TrustProxy: os.Getenv("ITABLE_WEB_TRUST_PROXY") == "1",
 		MaxUploadFiles: num("ITABLE_WEB_MAX_UPLOAD_FILES"),
 		MaxUploadBytes: int64(num("ITABLE_WEB_MAX_UPLOAD_MB")) << 20,
+		UploadDir:      envOr("ITABLE_WEB_UPLOAD_DIR", "/data/inbox/_upload"),
+		InboxDir:       envOr("ITABLE_WEB_INBOX", "/data/inbox"),
+		MaintDailyAt:   envOr("ITABLE_WEB_MAINT_DAILY_AT", "02:00"),
 	}
 }
 

@@ -48,6 +48,7 @@ type Env struct {
 	Srv   *server.Server
 	Clock *Clock
 	Ctx   context.Context
+	Cfg   server.Config
 }
 
 // root trả thư mục gốc repo.
@@ -57,18 +58,28 @@ func root() string {
 }
 
 // New dựng Env trống (chưa có dữ liệu mẫu) với app đầy đủ.
-func New(t *testing.T) *Env {
+func New(t *testing.T) *Env { return NewCfg(t, nil) }
+
+// NewCfg như New; mut (nếu có) chỉnh cấu hình server trước khi dựng (thư mục upload/inbox mặc định là thư mục tạm của test).
+func NewCfg(t *testing.T, mut func(*server.Config)) *Env {
 	t.Helper()
 	pool := testdb.New(t)
 	clk := &Clock{t: time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC)}
-	srv := app.Build(server.Config{}, pool, clk.Now)
-	return &Env{T: t, Pool: pool, Srv: srv, Clock: clk, Ctx: context.Background()}
+	cfg := server.Config{UploadDir: filepath.Join(t.TempDir(), "_upload"), InboxDir: t.TempDir(), MaintDailyAt: "02:00"}
+	if mut != nil {
+		mut(&cfg)
+	}
+	srv := app.Build(cfg, pool, clk.Now)
+	return &Env{T: t, Pool: pool, Srv: srv, Clock: clk, Ctx: context.Background(), Cfg: cfg}
 }
 
 // NewSeeded như New, thêm 4 server mẫu (samples.sql) và dữ liệu Web (web-seed.sql).
-func NewSeeded(t *testing.T) *Env {
+func NewSeeded(t *testing.T) *Env { return NewSeededCfg(t, nil) }
+
+// NewSeededCfg như NewSeeded với cấu hình chỉnh bởi mut.
+func NewSeededCfg(t *testing.T, mut func(*server.Config)) *Env {
 	t.Helper()
-	e := New(t)
+	e := NewCfg(t, mut)
 	testdb.LoadSQL(t, e.Pool, filepath.Join(root(), "testdata", "sql", "samples.sql"))
 	testdb.LoadSQL(t, e.Pool, filepath.Join(root(), "testdata", "sql", "web-seed.sql"))
 	return e
