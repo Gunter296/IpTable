@@ -33,9 +33,10 @@ type HostObj struct {
 // HostFilter là bộ lọc danh sách host.
 type HostFilter struct {
 	Band, Group, Data, Q string
-	ServerID             int64 // >0: chỉ một server
-	OrderTop             bool  // true: sắp theo điểm giảm dần
-	PresentOnly          bool  // true: bỏ host vắng trong đợt
+	ServerID             int64   // >0: chỉ một server
+	ServerIDs            []int64 // khác nil: chỉ các server này
+	OrderTop             bool    // true: sắp theo điểm giảm dần
+	PresentOnly          bool    // true: bỏ host vắng trong đợt
 	Limit, Offset        int
 }
 
@@ -88,6 +89,9 @@ func hostWhere(f HostFilter, bands Bands, args []any) (string, []any) {
 	}
 	if f.ServerID > 0 {
 		add("server_id = ?", f.ServerID)
+	}
+	if f.ServerIDs != nil {
+		add("server_id = ANY(?)", f.ServerIDs)
 	}
 	if f.Data != "" {
 		add("data = ?", f.Data)
