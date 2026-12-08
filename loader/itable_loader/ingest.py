@@ -10,6 +10,7 @@ from .db import Database
 from .repo import Repo, bulk_copy
 from .activity import ActivityWriter
 from .parser_bridge import SectionRegistry, load_registry
+from .ruleset_meta import RulesetMetaWriter
 from .tier2 import Tier2Writer
 from .tier3_writer import Tier3Writer
 
@@ -36,6 +37,7 @@ class SnapshotIngestor:
     def __init__(self, db: Database, registry: SectionRegistry | None = None) -> None:
         self.db = db
         self._tier2 = Tier2Writer()
+        self._ruleset_meta = RulesetMetaWriter()
         self._activity = ActivityWriter()
         self._tier3 = Tier3Writer(registry or load_registry())
 
@@ -95,6 +97,7 @@ class SnapshotIngestor:
         manifest_id = self._write_manifest(conn, doc, server_id, versions)
         snapshot_id = Repo.insert_snapshot(conn, server_id, doc, collected, "ok", batch_id, self._capture_quality(doc))
         conn.execute("UPDATE snapshot SET manifest_id = %s WHERE snapshot_id = %s", (manifest_id, snapshot_id))
+        self._ruleset_meta.write(conn, doc, snapshot_id)
         self._write_tier3(conn, doc, server_id, collected)
         self._write_aux(conn, doc, server_id, snapshot_id, collected)
         return snapshot_id

@@ -15,7 +15,7 @@ effective_allow host_kv package systemd_unit local_user local_group ssh_key sudo
 persistence_item docker_container host_item process_seen listen_seen flow_seen login_event recent_file vrrp_vip
 policy_def engine_run finding finding_state edge edge_state eval_queue ops_event ops_setting batch_server_summary
 batch_open_finding batch_open_edge asset_service web_user web_session audit_log finding_exception
-risk_config_version host_reanalysis graph_layout schema_migration
+risk_config_version host_reanalysis graph_layout schema_migration snapshot_ruleset
 """.split()
 
 # Cột inventory theo schema v1.4 (ngoài server_id, valid_from, valid_to, row_id, section_code).
@@ -86,7 +86,7 @@ def test_flow_direction_check_and_null_dport(db):
 
 def test_migrate_idempotent(empty_db):
     first = empty_db.migrate(MIGRATIONS)
-    assert first == ["0001_schema_v1_4.sql"]
+    assert first == ["0001_schema_v1_4.sql", "0002_snapshot_ruleset.sql"]
     assert empty_db.migrate(MIGRATIONS) == []
 
 

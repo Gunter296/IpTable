@@ -1,4 +1,4 @@
-"""Theo D-231. Sinh dữ liệu GIẢ (synthetic) thay cho `data/result 1111/` khi không có dữ liệu thật.
+"""Theo D-221. Sinh dữ liệu GIẢ (synthetic) thay cho `data/result 1111/` khi không có dữ liệu thật.
 
 Mỗi file .txt chứa mọi tiêu đề `===== <title> =====` từ seed (cộng vài biến thể tiêu đề),
 đủ để chạy `build_section_contract.py`. KHÔNG phải dữ liệu thật: số rule/host không khớp

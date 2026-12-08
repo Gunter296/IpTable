@@ -100,3 +100,21 @@ def test_parse_deferred_with_section_version(db):
     doc.deferred = [Deferred(section_code="IPTABLES_SAVE", title="IPTABLES-SAVE", file_line=7, reason="syntax_error", raw="-A X --bad")]
     SnapshotIngestor(db).ingest(doc, "b", "1.txt")
     assert q(db, "SELECT section_code, file_line, reason, raw FROM parse_deferred") == [("IPTABLES_SAVE", 7, "syntax_error", "-A X --bad")]
+
+
+def test_snapshot_ruleset_meta_written(db):
+    """D-231: nguồn + capture_quality của ruleset lưu theo snapshot (cần cho DbInputAdapter của Engine)."""
+    rs = ruleset([rule(1)])
+    rs["capture_quality"] = {"status": "incomplete", "expected_rules": 3, "captured_rules": 1, "note": None}
+    r = SnapshotIngestor(db).ingest(make_doc(rulesets=[rs]), "b", "1.txt")
+    rows = q(db, "SELECT ord, section_code, origin, source->>'backend', source->>'family_scope', "
+                 "capture_quality->>'status', (capture_quality->>'captured_rules')::int, sets_section "
+                 "FROM snapshot_ruleset WHERE snapshot_id = %s", r.snapshot_id)
+    assert rows == [(0, "IPTABLES_SAVE", "runtime", "iptables-legacy", "ipv4", "incomplete", 1, None)]
+
+
+def test_snapshot_ruleset_sets_section(db):
+    """Set của iptables nằm ở section IPSET; ruleset nft mang set riêng."""
+    rs = ruleset([rule(1)], sets=[{"name": "s1", "type": "hash:ip", "family": "ip", "members": ["1.1.1.1"]}])
+    r = SnapshotIngestor(db).ingest(make_doc(rulesets=[rs], statuses={"IPSET": "ok"}, records={"IPSET": []}), "b", "1.txt")
+    assert q(db, "SELECT sets_section FROM snapshot_ruleset WHERE snapshot_id = %s", r.snapshot_id) == [("IPSET",)]
