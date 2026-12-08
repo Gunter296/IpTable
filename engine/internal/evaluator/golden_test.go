@@ -174,3 +174,29 @@ func TestEvaluate_LargeRuleset(t *testing.T) {
 		t.Fatalf("kỳ vọng ≥ 300 DUPLICATE, có %d findings", len(res.Findings))
 	}
 }
+
+// TestFixtures_PolicyShaParity kiểm sha256 do tools/build_engine_input.py ghi khớp công thức của Engine (D-217).
+func TestFixtures_PolicyShaParity(t *testing.T) {
+	checked := 0
+	for _, f := range fixtures(t) {
+		in, err := adapter.NewJsonInputAdapter(f, inputSchema).Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if in.PolicyConfig.Body == nil {
+			continue
+		}
+		body, _ := json.Marshal(in.PolicyConfig.Body)
+		cfg, err := policyconfig.Validate(body, cfgSchemaGo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.SHA256 != in.PolicyConfig.SHA256 {
+			t.Errorf("%s: sha256 fixture %s != Engine %s", f, in.PolicyConfig.SHA256, cfg.SHA256)
+		}
+		checked++
+	}
+	if checked == 0 {
+		t.Fatal("không fixture nào có policy_config.body")
+	}
+}
