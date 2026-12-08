@@ -93,9 +93,11 @@ class Repo:
     # Ghi một ops_event.
     @staticmethod
     def ops_event(conn: psycopg.Connection, kind: str, severity: str = "info", server_id: int | None = None,
-                  snapshot_id: int | None = None, batch_id: str | None = None, payload: dict | None = None) -> None:
-        conn.execute("INSERT INTO ops_event(kind, severity, server_id, snapshot_id, batch_id, payload) "
-                     "VALUES (%s, %s, %s, %s, %s, %s)", (kind, severity, server_id, snapshot_id, batch_id, Jsonb(payload or {})))
+                  snapshot_id: int | None = None, batch_id: str | None = None, payload: dict | None = None,
+                  created_at: datetime | None = None) -> None:
+        conn.execute("INSERT INTO ops_event(kind, severity, server_id, snapshot_id, batch_id, payload, created_at) "
+                     "VALUES (%s, %s, %s, %s, %s, %s, COALESCE(%s, now()))",
+                     (kind, severity, server_id, snapshot_id, batch_id, Jsonb(payload or {}), created_at))
 
     # Đồng bộ bảng `section_def` từ registry section (bản sao của config/sections.v1.json, D-014).
     @staticmethod
