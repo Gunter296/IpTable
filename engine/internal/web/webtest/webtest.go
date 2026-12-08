@@ -65,7 +65,8 @@ func NewCfg(t *testing.T, mut func(*server.Config)) *Env {
 	t.Helper()
 	pool := testdb.New(t)
 	clk := &Clock{t: time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC)}
-	cfg := server.Config{UploadDir: filepath.Join(t.TempDir(), "_upload"), InboxDir: t.TempDir(), MaintDailyAt: "02:00"}
+	cfg := server.Config{UploadDir: filepath.Join(t.TempDir(), "_upload"), InboxDir: t.TempDir(), MaintDailyAt: "02:00",
+		SchemasDir: filepath.Join(root(), "schemas"), PolicyYAML: filepath.Join(root(), "config", "policy.v1.yaml")}
 	if mut != nil {
 		mut(&cfg)
 	}

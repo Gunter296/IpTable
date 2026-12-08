@@ -30,6 +30,8 @@ type Config struct {
 	UploadDir      string // thư mục tạm cho upload Web (mỗi lần tải một thư mục con riêng)
 	InboxDir       string // thư mục nhận (chỉ đọc dung lượng đĩa)
 	MaintDailyAt   string // giờ chạy dọn dẹp hằng ngày HH:MM (hiển thị next_run)
+	SchemasDir     string // thư mục schemas (kiểm tra cấu hình rủi ro)
+	PolicyYAML     string // policy.v1.yaml dùng khởi tạo phiên bản cấu hình đầu tiên
 }
 
 // withDefaults điền giá trị mặc định cho trường bằng 0.
@@ -66,6 +68,8 @@ func ConfigFromEnv() Config {
 		UploadDir:      envOr("ITABLE_WEB_UPLOAD_DIR", "/data/inbox/_upload"),
 		InboxDir:       envOr("ITABLE_WEB_INBOX", "/data/inbox"),
 		MaintDailyAt:   envOr("ITABLE_WEB_MAINT_DAILY_AT", "02:00"),
+		SchemasDir:     envOr("ITABLE_SCHEMAS", "schemas"),
+		PolicyYAML:     envOr("ITABLE_POLICY_YAML", "config/policy.v1.yaml"),
 	}
 }
 

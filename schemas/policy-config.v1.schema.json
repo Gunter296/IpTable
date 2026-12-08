@@ -37,9 +37,42 @@
     "thresholds": {
       "type": "object",
       "additionalProperties": false,
-      "properties": { "max_ports_per_source": { "type": "integer", "minimum": 1 } }
+      "properties": {
+        "max_ports_per_source": { "type": "integer", "minimum": 1 },
+        "broad_ipv4_hosts": { "type": "integer", "minimum": 1 },
+        "broad_ipv6_prefix": { "type": "integer", "minimum": 1, "maximum": 128 },
+        "wide_port_span": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "stale_snapshot_hours": { "type": "integer", "minimum": 1 }
+      }
     },
-    "context_exceptions": { "type": "object" }
+    "context_exceptions": { "type": "object" },
+    "scoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Điểm server theo D-141; chỉ Web dùng (D-204, D-237).",
+      "properties": {
+        "weights": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "Critical": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "High": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "Medium": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "Low": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "Info": { "type": "integer", "minimum": 0, "maximum": 1000 }
+          }
+        },
+        "bands": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "medium_min": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "high_min": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "critical_min": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
+        }
+      }
+    }
   },
   "$defs": {
     "portList": {
