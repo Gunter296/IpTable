@@ -8,6 +8,7 @@ import psycopg
 
 from .db import Database
 from .repo import Repo, bulk_copy
+from .activity import ActivityWriter
 from .parser_bridge import SectionRegistry, load_registry
 from .tier2 import Tier2Writer
 from .tier3_writer import Tier3Writer
@@ -35,6 +36,7 @@ class SnapshotIngestor:
     def __init__(self, db: Database, registry: SectionRegistry | None = None) -> None:
         self.db = db
         self._tier2 = Tier2Writer()
+        self._activity = ActivityWriter()
         self._tier3 = Tier3Writer(registry or load_registry())
 
     # Nạp một doc; không bao giờ ném lỗi ra ngoài (trả status failed).
@@ -148,6 +150,9 @@ class SnapshotIngestor:
     def _write_tier3(self, conn, doc, server_id: int, collected: datetime) -> None:
         self._tier3.write(conn, doc, server_id, collected)
 
-    # Hook phụ (Task 6): để rỗng.
+    # Phụ: capture_check theo (family, table) và fw_rule_activity khi hit/zero đổi (Task 6).
     def _write_aux(self, conn, doc, server_id: int, snapshot_id: int, collected: datetime) -> None:
-        return None
+        checks = {(c.family, c.table): c for c in doc.capture}
+        bulk_copy(conn, "capture_check", ("snapshot_id", "family", "table_name", "expected_rules", "captured_rules"),
+                  ((snapshot_id, f, t, c.expected_rules, c.captured_rules) for (f, t), c in checks.items()))
+        self._activity.write(conn, doc, server_id, collected)
