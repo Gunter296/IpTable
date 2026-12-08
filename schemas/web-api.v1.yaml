@@ -1,0 +1,504 @@
+openapi: 3.1.0
+info:
+  title: ItableV2 Web API
+  version: 1.0.0
+  description: Suy ra từ plan web-backend + mockup test3.1 (D-237); hợp đồng gốc mock-api.js không có trong repo.
+paths:
+  "/api/login":
+    post:
+      operationId: post_api_login
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/logout":
+    post:
+      operationId: post_api_logout
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/me":
+    get:
+      operationId: get_api_me
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/me/password":
+    post:
+      operationId: post_api_me_password
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/batches":
+    get:
+      operationId: get_api_batches
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {type: object}
+  "/api/batches/{id}/summary":
+    get:
+      operationId: get_api_batches_id_summary
+      parameters:
+        - name: id}
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/hosts":
+    get:
+      operationId: get_api_hosts
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/hosts/{h}":
+    get:
+      operationId: get_api_hosts_h
+      parameters:
+        - name: h
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/hosts/{h}/tab/{tab}":
+    get:
+      operationId: get_api_hosts_h_tab_tab
+      parameters:
+        - name: h}
+          in: path
+          required: true
+          schema: {type: string}
+        - name: tab
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/hosts/{h}/reveal":
+    post:
+      operationId: post_api_hosts_h_reveal
+      parameters:
+        - name: h}
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/hosts/{h}/diff":
+    get:
+      operationId: get_api_hosts_h_diff
+      parameters:
+        - name: h}
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/hosts/{h}/rules/{fp}":
+    get:
+      operationId: get_api_hosts_h_rules_fp
+      parameters:
+        - name: h}
+          in: path
+          required: true
+          schema: {type: string}
+        - name: fp
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/hosts/reanalyze":
+    post:
+      operationId: post_api_hosts_reanalyze
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/rules/search":
+    get:
+      operationId: get_api_rules_search
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/findings":
+    get:
+      operationId: get_api_findings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/anomalies/by-shadower":
+    get:
+      operationId: get_api_anomalies_by_shadower
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/exceptions":
+    get:
+      operationId: get_api_exceptions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: post_api_exceptions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/exceptions/{id}/revoke":
+    post:
+      operationId: post_api_exceptions_id_revoke
+      parameters:
+        - name: id}
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/trace":
+    post:
+      operationId: post_api_trace
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/graph/neighborhood":
+    get:
+      operationId: get_api_graph_neighborhood
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/graph/overview":
+    get:
+      operationId: get_api_graph_overview
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/graph/overview/relayout":
+    post:
+      operationId: post_api_graph_overview_relayout
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/uploads":
+    post:
+      operationId: post_api_uploads
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/batches/{id}/files":
+    get:
+      operationId: get_api_batches_id_files
+      parameters:
+        - name: id}
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/batches/{id}/requeue":
+    post:
+      operationId: post_api_batches_id_requeue
+      parameters:
+        - name: id}
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/batches/{id}/force-close":
+    post:
+      operationId: post_api_batches_id_force_close
+      parameters:
+        - name: id}
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/collect-script":
+    post:
+      operationId: post_api_collect_script
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/ops/events":
+    get:
+      operationId: get_api_ops_events
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/ops/events/{id}/ack":
+    post:
+      operationId: post_api_ops_events_id_ack
+      parameters:
+        - name: id}
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/ops/status":
+    get:
+      operationId: get_api_ops_status
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/ops/cleanup-toggle":
+    post:
+      operationId: post_api_ops_cleanup_toggle
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/risk-config":
+    get:
+      operationId: get_api_risk_config
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/risk-config/draft":
+    put:
+      operationId: put_api_risk_config_draft
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/risk-config/apply":
+    post:
+      operationId: post_api_risk_config_apply
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/users":
+    get:
+      operationId: get_api_users
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {type: object}
+    post:
+      operationId: post_api_users
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/users/{id}":
+    patch:
+      operationId: patch_api_users_id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/users/{id}/reset-password":
+    post:
+      operationId: post_api_users_id_reset_password
+      parameters:
+        - name: id}
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/users/{id}/unlock":
+    post:
+      operationId: post_api_users_id_unlock
+      parameters:
+        - name: id}
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/audit":
+    get:
+      operationId: get_api_audit
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/audit/export":
+    post:
+      operationId: post_api_audit_export
+      responses:
+        '200':
+          description: OK
+          content:
+            text/csv:
+              schema:
+                type: string

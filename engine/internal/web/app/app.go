@@ -1,0 +1,24 @@
+// Package app nối dây toàn bộ handler Web vào một server.Server.
+package app
+
+import (
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"itablev2/engine/internal/web/audit"
+	"itablev2/engine/internal/web/auth"
+	"itablev2/engine/internal/web/server"
+)
+
+// Build dựng Server đầy đủ; now=nil dùng time.Now.
+func Build(cfg server.Config, pool *pgxpool.Pool, now func() time.Time) *server.Server {
+	if now == nil {
+		now = time.Now
+	}
+	svc := &auth.Service{Store: &auth.Store{Pool: pool}, Now: now}
+	srv := server.New(cfg, server.Deps{Pool: pool, Sessions: svc, Audit: &audit.Writer{Pool: pool}, Now: now})
+	svc.Cfg = srv.Cfg
+	auth.Register(srv, svc)
+	return srv
+}
