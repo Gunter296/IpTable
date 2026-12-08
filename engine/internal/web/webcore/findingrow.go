@@ -75,12 +75,12 @@ func (f FindingRow) SubjectRule() (fp string, occ int, ok bool) {
 	return fp, occ, fp != ""
 }
 
-// CoverRules trả fingerprint các rule che (evidence role primary_cover/shadowed_by/duplicate_of...).
+// CoverRules trả các rule che (evidence role primary_cover/shadowed_by/redundant_by; DUPLICATE không tính, D-112).
 func (f FindingRow) CoverRules() []map[string]any {
 	var out []map[string]any
 	for _, e := range f.Evidence {
 		role, _ := e["role"].(string)
-		if role == "primary_cover" || role == "shadowed_by" || role == "duplicate_of" || role == "redundant_by" {
+		if role == "primary_cover" || role == "shadowed_by" || role == "redundant_by" {
 			if r, ok := e["rule"].(map[string]any); ok {
 				out = append(out, r)
 			}

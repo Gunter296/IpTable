@@ -9,6 +9,7 @@ import (
 	"itablev2/engine/internal/web/audit"
 	"itablev2/engine/internal/web/auth"
 	"itablev2/engine/internal/web/batch"
+	"itablev2/engine/internal/web/finding"
 	"itablev2/engine/internal/web/host"
 	"itablev2/engine/internal/web/rule"
 	"itablev2/engine/internal/web/server"
@@ -28,5 +29,6 @@ func Build(cfg server.Config, pool *pgxpool.Pool, now func() time.Time) *server.
 	batch.Register(srv, core)
 	host.Register(srv, core)
 	rule.Register(srv, core)
+	finding.Register(srv, core)
 	return srv
 }

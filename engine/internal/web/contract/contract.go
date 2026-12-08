@@ -95,6 +95,9 @@ func cmp(path string, w, g any) error {
 
 // cmpObject so tập khoá của hai object rồi đệ quy từng khoá.
 func cmpObject(path string, w, g map[string]any) error {
+	if len(w) == 0 { // object rỗng trong fixture = nội dung tự do (vd evidence.data)
+		return nil
+	}
 	known := map[string]bool{}
 	for k, wv := range w {
 		name, optional := strings.CutSuffix(k, "?")
