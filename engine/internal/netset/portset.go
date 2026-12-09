@@ -98,3 +98,15 @@ func mergeRanges(in [][2]int) [][2]int {
 
 // Covers cho biết s chứa trọn o.
 func (s PortSet) Covers(o PortSet) bool { return o.Subtract(s).Empty() }
+
+// Overlaps cho biết hai tập port có giao nhau (không cấp phát).
+func (s PortSet) Overlaps(o PortSet) bool {
+	for _, a := range s.r {
+		for _, b := range o.r {
+			if max(a[0], b[0]) <= min(a[1], b[1]) {
+				return true
+			}
+		}
+	}
+	return false
+}

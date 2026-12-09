@@ -233,3 +233,18 @@ func mergeSiblings(ps []netip.Prefix) ([]netip.Prefix, bool) {
 	}
 	return out, changed
 }
+
+// Overlaps cho biết hai tập có giao nhau (không cấp phát).
+func (s PrefixSet) Overlaps(o PrefixSet) bool {
+	if s.any || o.any {
+		return !s.Empty() && !o.Empty()
+	}
+	for _, a := range s.p {
+		for _, b := range o.p {
+			if a.Overlaps(b) {
+				return true
+			}
+		}
+	}
+	return false
+}

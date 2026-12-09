@@ -99,3 +99,16 @@ func TestContains(t *testing.T) {
 		t.Fatal("Contains sai")
 	}
 }
+
+func TestOverlaps(t *testing.T) {
+	a, _ := FromStrings([]string{"10.0.0.0/24"})
+	b, _ := FromStrings([]string{"10.0.0.128/25"})
+	c, _ := FromStrings([]string{"10.0.1.0/24"})
+	if !a.Overlaps(b) || a.Overlaps(c) || !AnySet().Overlaps(a) {
+		t.Fatal("PrefixSet.Overlaps sai")
+	}
+	if !NewPortSet([][2]int{{1, 10}}).Overlaps(NewPortSet([][2]int{{10, 20}})) ||
+		NewPortSet([][2]int{{1, 9}}).Overlaps(NewPortSet([][2]int{{10, 20}})) {
+		t.Fatal("PortSet.Overlaps sai")
+	}
+}
