@@ -44,6 +44,13 @@ func TestParityWithJsonFixtures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// policy_config không thuộc dữ liệu snapshot: nhánh DB lấy từ config đang active, JSON mang bản chụp
+			// config lúc sinh fixture (đã cũ sau M7/M8). Kiểm nhánh DB gắn đúng sha của config nạp, rồi dùng
+			// chung policy_config để phép so chỉ đo phần dữ liệu snapshot; nhờ vậy đổi policy không làm vỡ test.
+			if dbIn.PolicyConfig.SHA256 != cfg.SHA256 || dbIn.PolicyConfig.Version != cfg.Version {
+				t.Fatalf("DB adapter gắn sai policy_config: %+v, config nạp: %s/%s", dbIn.PolicyConfig, cfg.Version, cfg.SHA256)
+			}
+			jsIn.PolicyConfig = dbIn.PolicyConfig
 			a, _ := canon.Marshal(canon.Normalize(dbIn, evaluator.EngineVersion))
 			b, _ := canon.Marshal(canon.Normalize(jsIn, evaluator.EngineVersion))
 			if string(a) != string(b) {

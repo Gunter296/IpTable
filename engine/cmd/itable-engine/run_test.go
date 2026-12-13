@@ -175,21 +175,30 @@ func TestDbDownExit2(t *testing.T) {
 	}
 }
 
-// TestRoutesTruncatedSkips: ROUTES truncated -> PUB-MGMT nằm trong skipped, không nằm trong evaluated_policies.
+// TestRoutesTruncatedSkips: ROUTES truncated -> FAKE-PRIVATE (cần ROUTES) nằm trong skipped, không nằm trong evaluated_policies;
+// PUB-MGMT vẫn chạy (gắn partial) nên nằm trong evaluated_policies và không nằm trong skipped (spec exposure 5.6, D-249).
 func TestRoutesTruncatedSkips(t *testing.T) {
 	pool, dsn := fixture(t)
 	sql(t, pool, "INSERT INTO manifest_section(manifest_id, section_code, status) VALUES (2, 'ROUTES', 'truncated')")
 	_, r, e := invoke(t, dsn, "--snapshot-id", "2")
-	found := false
+	skipped := map[string]bool{}
 	for _, s := range r.Skipped {
-		found = found || s.PolicyCode == "PUB-MGMT"
+		skipped[s.PolicyCode] = true
 	}
-	if !found {
-		t.Fatalf("skipped=%+v err=%s", r.Skipped, e)
+	if !skipped["FAKE-PRIVATE"] {
+		t.Fatalf("FAKE-PRIVATE phải skipped: skipped=%+v err=%s", r.Skipped, e)
 	}
+	if skipped["PUB-MGMT"] {
+		t.Fatalf("PUB-MGMT vẫn chạy khi thiếu ROUTES, không được skipped: %+v", r.Skipped)
+	}
+	evaluated := map[string]bool{}
 	for _, p := range r.Evaluated {
-		if p == "PUB-MGMT" {
-			t.Fatal("evaluated_policies có PUB-MGMT")
-		}
+		evaluated[p] = true
+	}
+	if evaluated["FAKE-PRIVATE"] {
+		t.Fatal("evaluated_policies có FAKE-PRIVATE")
+	}
+	if !evaluated["PUB-MGMT"] {
+		t.Fatalf("evaluated_policies thiếu PUB-MGMT: %v", r.Evaluated)
 	}
 }

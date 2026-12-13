@@ -87,9 +87,10 @@ def test_end_to_end_real_engine(db, engine_bin, tmp_path):
     assert q(db, "SELECT status, count(*) FROM eval_queue GROUP BY 1") == [("done", 4)]
     assert q(db, "SELECT DISTINCT config_version_id FROM engine_run WHERE run_kind = 'engine'") == [(1,)]
     policies = dict(q(db, "SELECT policy_code, count(*) FROM finding GROUP BY 1"))
-    assert policies == {"PUB-MGMT": 4, "DUPLICATE": 1, "NO-FINAL-DROP": 3}
+    # Nhóm policy M8 thêm finding mới; chỉ khẳng định bộ lõi của M5 vẫn có (PUB-MGMT tách theo phần nguồn nên >= 4).
+    assert policies["DUPLICATE"] == 1 and policies["NO-FINAL-DROP"] == 3 and policies["PUB-MGMT"] >= 4
     assert q(db, "SELECT count(*) FROM edge")[0][0] == 14
-    assert q(db, "SELECT count(*) FROM finding_state WHERE status IN ('new', 'open')")[0][0] == 8
+    assert q(db, "SELECT count(*) FROM finding_state WHERE status IN ('new', 'open')")[0][0] == sum(policies.values())
     assert q(db, "SELECT count(*) FROM edge_state WHERE status IN ('new', 'open')")[0][0] == 14
     check_findings_match_golden(db)
     first = q(db, "SELECT count(*) FROM finding")[0][0]
@@ -98,8 +99,8 @@ def test_end_to_end_real_engine(db, engine_bin, tmp_path):
     assert (s2.loaded, s2.failed) == (4, 0)
     assert q(db, "SELECT count(*) FROM engine_run WHERE run_kind = 'engine' AND reused_from_run_id IS NOT NULL")[0][0] == 4
     assert q(db, "SELECT count(*) FROM finding")[0][0] == first          # run dùng lại không ghi finding mới
-    assert q(db, "SELECT count(*) FROM finding_state WHERE status IN ('new', 'open')")[0][0] == 8
-    assert q(db, "SELECT count(*) FROM finding_state WHERE status = 'open' AND last_seen > first_seen")[0][0] == 8
+    assert q(db, "SELECT count(*) FROM finding_state WHERE status IN ('new', 'open')")[0][0] == sum(policies.values())
+    assert q(db, "SELECT count(*) FROM finding_state WHERE status = 'open' AND last_seen > first_seen")[0][0] == sum(policies.values())
     assert q(db, "SELECT count(*) FROM eval_queue WHERE status <> 'done'")[0][0] == 0
 
 

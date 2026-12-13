@@ -44,9 +44,10 @@ Dùng DSN dạng **URL** (test Go gắn thêm `search_path` vào query). Khi kh�
 
 Test tích hợp của `loader` dùng binary Engine: đặt `ITABLE_ENGINE_BIN=/đường/dẫn/itable-engine` hoặc để test tự `go build` khi có Go.
 
-## Test đang đỏ đã biết
+## Lưu ý khi chạy test với PostgreSQL
 
-Khi chạy với PostgreSQL thật trên nhánh main (kiểm lúc viết tài liệu), các test sau đỏ và không liên quan tới tài liệu: `TestRoutesTruncatedSkips` (`engine/cmd/itable-engine`), `TestParityWithJsonFixtures` (`engine/internal/adapter`, lệch `policy_sha256` giữa nhánh DB và JSON) và `test_end_to_end_real_engine` (`loader`). Ngoài ra vài test trong `ingest/tests` dùng fixture DB nhưng không gắn marker `db`, nên báo lỗi `KeyError: 'ITABLE_TEST_DSN'` thay vì skip khi thiếu DSN. Cần điều tra riêng.
+- DSN test của Go và `loader` phải ở dạng URL (`postgres://user@host:port/db?sslmode=disable`); dạng `key=value` không chạy được.
+- Test cố định số lượng finding (ví dụ `loader/tests/test_integration_engine.py`) chỉ khẳng định bộ policy lõi; khi thêm policy mới, finding tổng sẽ tăng.
 
 ## Quy ước code
 

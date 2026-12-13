@@ -56,6 +56,7 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+@pytest.mark.db
 def test_as_of_plus_61_days_purges(two_batches):
     db = two_batches
     assert q(db, "SELECT count(*) FROM snapshot") == [(3,)]
@@ -69,6 +70,7 @@ def test_as_of_plus_61_days_purges(two_batches):
     assert q(db, "SELECT count(*) FROM ops_event WHERE kind = 'maintenance_done'") == [(1,)]
 
 
+@pytest.mark.db
 def test_as_of_past_deletes_nothing(two_batches):
     db = two_batches
     before = q(db, "SELECT (SELECT count(*) FROM snapshot), (SELECT count(*) FROM batch_server_summary), "
@@ -79,6 +81,7 @@ def test_as_of_past_deletes_nothing(two_batches):
                  "(SELECT count(*) FROM ingest_file)") == before
 
 
+@pytest.mark.db
 def test_schedule_paused_skips_scheduled_only(two_batches):
     db = two_batches
     set_schedule_enabled(db, False, "admin")
@@ -95,6 +98,7 @@ def test_schedule_paused_skips_scheduled_only(two_batches):
     assert trig.scheduled(later).skipped is None
 
 
+@pytest.mark.db
 def test_concurrent_run_skipped(db):
     trig = MaintenanceTrigger(db, CFG)
     holder = db.connect()
@@ -107,6 +111,7 @@ def test_concurrent_run_skipped(db):
     assert trig.after_batch(now()).skipped is None
 
 
+@pytest.mark.db
 def test_inbox_disk_warning(db, tmp_path):
     assert check_inbox_disk(tmp_path, 0) is True
     assert check_inbox_disk(tmp_path, 101) is False
@@ -117,6 +122,7 @@ def test_inbox_disk_warning(db, tmp_path):
     assert q(db, "SELECT count(*) FROM ops_event WHERE kind = 'inbox_disk_high'") == [(1,)]
 
 
+@pytest.mark.db
 def test_inbox_files_untouched(db, tmp_path):
     inbox = make_folder(tmp_path / "inbox", 3)
     names = sorted(p.name for p in inbox.iterdir())
