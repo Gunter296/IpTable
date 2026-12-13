@@ -26,7 +26,7 @@ Tổng giới hạn không kể proxy khoảng 6,4 GiB; nên dùng VM từ 8 GiB
 ITABLE_TAG=demo deploy/scripts/build.sh
 ```
 
-Script yêu cầu `web/static/index.html` đã có (dựng bằng `tools/build_static.sh` (nguồn mặc định `web/frontend`, D-253)); thiếu `web/static/vendor/` thì tự gọi `tools/vendor.sh` để tải thư viện frontend đã ghim. Sau đó chạy `docker compose -f docker-compose.yml -f docker-compose.build.yml build` trong `deploy/`.
+Frontend được dựng ngay trong `deploy/web.Dockerfile` (stage `static`: `tools/vendor.sh` + `tools/build_static.sh` từ `web/frontend`, D-257), nên máy build chỉ cần mạng, không phải dựng `web/static` bằng tay. Sau đó chạy `docker compose -f docker-compose.yml -f docker-compose.build.yml build` trong `deploy/`.
 
 ## Bước 2: đóng gói
 
@@ -109,7 +109,7 @@ Rồi: `docker compose --env-file .env -f docker-compose.yml --profile proxy up 
 | Container bị OOM-kill | Vượt `mem_limit` | Xem `docker stats`; giảm số worker (`config/ingest.v1.yaml`) hoặc tăng RAM VM. |
 | Web trả 404 ở đường dẫn gốc | Đang đặt `ITABLE_WEB_BASE_PATH` | Truy cập `http://host:8080/<base_path>/`. |
 | Build lỗi `unexpected EOF` / timeout ở `supercronic` hoặc kéo `gcr.io/distroless` đứng ở 0B | Mạng tới github.com / gcr.io bị ngắt (DNS, VPN, Docker Desktop), hoặc build song song nhiều target | Xem mục "Build lỗi do mạng" dưới đây. |
-| Trang trắng | `web/static` thiếu khi build | Dựng static bằng `tools/build_static.sh` rồi build lại. |
+| Trang trắng | Bản build cũ hoặc cache trình duyệt | `git pull`, `up -d --build`, rồi Ctrl+Shift+R. |
 
 ## Build lỗi do mạng (Docker Desktop / WSL)
 
