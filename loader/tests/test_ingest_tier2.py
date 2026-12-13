@@ -95,6 +95,15 @@ def test_network_rows(db):
     assert q(db, "SELECT family, priority, from_cidr, table_name FROM ip_rule") == [("ip", 100, "10.0.0.0/8", "main")]
 
 
+# Tái hiện lỗi D-258: metric route uint32 max (4294967295) từng làm COPY tràn kiểu integer.
+def test_route_metric_uint32_max(db):
+    recs = {"ROUTES": [{"family": "ip", "table": "main", "type": "unreachable", "dst": "10.9.9.0/24",
+                        "gateway": None, "dev": None, "metric": 4294967295, "proto": None, "scope": None,
+                        "src": None}]}
+    SnapshotIngestor(db).ingest(make_doc(records=recs), "b", "1.txt")
+    assert q(db, "SELECT metric FROM route") == [(4294967295,)]
+
+
 def test_parse_deferred_with_section_version(db):
     doc = make_doc(rulesets=[ruleset([rule(1)])])
     doc.deferred = [Deferred(section_code="IPTABLES_SAVE", title="IPTABLES-SAVE", file_line=7, reason="syntax_error", raw="-A X --bad")]

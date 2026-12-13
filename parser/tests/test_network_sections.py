@@ -79,3 +79,9 @@ def test_interface_addrs_unchanged():
     assert interface_addrs(ifs) == {"10.254.146.131", "fe80::1"}
 
 
+
+
+# D-258: metric uint32 max phải giữ nguyên là số nguyên, không bị cắt hay đổi dấu.
+def test_route_metric_uint32_max():
+    r = parse_routes(["unreachable 10.9.9.0/24 metric 4294967295"])
+    assert r[0]["metric"] == 4294967295
