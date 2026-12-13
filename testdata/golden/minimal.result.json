@@ -35,7 +35,41 @@
     }
   ],
   "engine_version": "0.1.0",
-  "findings": [],
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "0.0.0.0/0"
+            ],
+            "part": "all"
+          },
+          "detail": "nguồn: 0.0.0.0/0",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "9070a4869cf9cfe7f6157fe4",
+      "message": "Mọi nguồn được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "ANY-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "aaaaaaaaaaaaaaaa",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    }
+  ],
   "input_hash": "e51ee4e74091b34ae2fd2859263c574769dc0bd852a4f564f6b852cb1eba039d",
   "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
   "ruleset_version_id": 1,

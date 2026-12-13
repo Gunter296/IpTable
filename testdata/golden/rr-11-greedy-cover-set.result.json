@@ -32,6 +32,114 @@
   "engine_version": "0.1.0",
   "findings": [
     {
+      "confidence": "partial",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "198.51.100.0/24"
+            ]
+          },
+          "detail": "CIDR public: 198.51.100.0/24",
+          "kind": "address"
+        },
+        {
+          "detail": "thiếu ROUTES: chưa tách route nội bộ",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "0561e809647b8b4eba943cde",
+      "message": "Khối public rộng hoặc không giới hạn port được ACCEPT",
+      "policy_code": "PUB-WIDE",
+      "primary": false,
+      "primary_key": "8a391265d4fb1597a30be538",
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "5ddd21043259ba1d",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT #2 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "partial",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "198.51.100.0/24"
+            ]
+          },
+          "detail": "CIDR public: 198.51.100.0/24",
+          "kind": "address"
+        },
+        {
+          "detail": "thiếu ROUTES: chưa tách route nội bộ",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "8465d214b23e2594712cf62e",
+      "message": "IP public được ACCEPT vào mọi port",
+      "policy_code": "ALL-PORTS",
+      "primary": false,
+      "primary_key": "8a391265d4fb1597a30be538",
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "5ddd21043259ba1d",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT #2 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "partial",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "198.51.100.0/24"
+            ]
+          },
+          "detail": "CIDR public: 198.51.100.0/24",
+          "kind": "address"
+        },
+        {
+          "detail": "thiếu ROUTES: chưa tách route nội bộ",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "8a391265d4fb1597a30be538",
+      "message": "IP public được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "PUB-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "5ddd21043259ba1d",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT #2 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
       "confidence": "full",
       "evidence": [
         {
@@ -137,6 +245,16 @@
     {
       "missing_sections": [
         {
+          "code": "ROUTES",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "FAKE-PRIVATE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
           "code": "LISTENING_SOCKETS",
           "status": "absent"
         },
@@ -150,16 +268,6 @@
         }
       ],
       "policy_code": "IPV6-BYPASS",
-      "reason": "required_section_unavailable"
-    },
-    {
-      "missing_sections": [
-        {
-          "code": "ROUTES",
-          "status": "absent"
-        }
-      ],
-      "policy_code": "PUB-MGMT",
       "reason": "required_section_unavailable"
     }
   ],

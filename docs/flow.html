@@ -76,6 +76,9 @@
 <div class="f">
 <div class="b done">Policy vận hành<small>DRIFT (so chain user runtime ↔ persistent theo (family, table, chain): rule thêm/mất, policy lỏng hơn → Medium, đổi chỗ chỉ khi có ý nghĩa D-153; persistent không ok/empty → skipped qua interface Skipper), CAPTURE-INCOMPLETE (Info, mỗi family/table thu thiếu)</small></div><span class="a">→</span>
 <div class="b done">markPartial<small>evaluator/partial.go sau policy: policy cấu trúc partial khi đúng family/table thiếu, policy tới được (ReachAware) khi bất kỳ table nào của family thiếu; cạnh mang confidence (edge/1.1, D-249 H4)</small></div></div>
+<div class="f">
+<div class="b done">Bộ phân loại nguồn<small>policy/srcclass.go + routes.go: nguồn hiệu lực = reach (che cộng dồn + giao jump) chiếu xuống src ∩ iprange; phủ định → phần bù (D-156); tách Priv/Pub/Fake (route nội bộ phủ một phần D-155, policy routing from/to D-157)/Tun</small></div><span class="a">→</span>
+<div class="b done">Bảng chấm phơi lộ<small>exposure.go: ANY-MGMT, ALL-PORTS, PUB-MGMT/WIDE/SVC, FAKE-PRIVATE, BROAD-MGMT, BROAD (ngoại lệ KUBE-*, cali-*, DOCKER*, CNI-*); tunnel.go: TUNNEL (hạ một bậc VPN kiểm soát); badrange.go: BAD-RANGE; mỗi phần nguồn một finding (finding_key kèm part với ALL-PORTS/TUNNEL)</small></div></div>
 <h2>Engine Trace: gói tin → verdict (D-218, D-220)</h2>
 <div class="f">
 <div class="b done">Packet + EngineInput<small>trace/types.go</small></div><span class="a">→</span>

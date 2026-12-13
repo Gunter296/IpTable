@@ -49,6 +49,9 @@ func FromPrefixes(ps []netip.Prefix) PrefixSet {
 	return PrefixSet{p: normalize(cp)}
 }
 
+// FromPrefixesOne dựng tập từ đúng một prefix.
+func FromPrefixesOne(p netip.Prefix) PrefixSet { return FromPrefixes([]netip.Prefix{p}) }
+
 // parsePrefix đọc CIDR hoặc IP trần (coi là /32 hoặc /128).
 func parsePrefix(s string) (netip.Prefix, error) {
 	if p, err := netip.ParsePrefix(s); err == nil {

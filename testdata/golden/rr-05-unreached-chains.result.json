@@ -67,6 +67,39 @@
       "evidence": [
         {
           "data": {
+            "cidrs": [
+              "0.0.0.0/0"
+            ],
+            "part": "all"
+          },
+          "detail": "nguồn: 0.0.0.0/0",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "1b80ff63446cce9c9e422fde",
+      "message": "Mọi nguồn được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "ANY-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "48040acbe4d28f41",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A INPUT #1 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
             "rule_count": 1,
             "via": 1
           },
@@ -239,6 +272,16 @@
     {
       "missing_sections": [
         {
+          "code": "ROUTES",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "FAKE-PRIVATE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
           "code": "LISTENING_SOCKETS",
           "status": "absent"
         },
@@ -252,16 +295,6 @@
         }
       ],
       "policy_code": "IPV6-BYPASS",
-      "reason": "required_section_unavailable"
-    },
-    {
-      "missing_sections": [
-        {
-          "code": "ROUTES",
-          "status": "absent"
-        }
-      ],
-      "policy_code": "PUB-MGMT",
       "reason": "required_section_unavailable"
     }
   ],

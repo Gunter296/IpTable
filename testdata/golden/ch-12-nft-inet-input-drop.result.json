@@ -39,7 +39,7 @@
           "status": "absent"
         }
       ],
-      "policy_code": "PUB-MGMT",
+      "policy_code": "FAKE-PRIVATE",
       "reason": "required_section_unavailable"
     }
   ],

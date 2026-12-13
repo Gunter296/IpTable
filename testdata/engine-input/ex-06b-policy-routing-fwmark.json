@@ -1,0 +1,119 @@
+{
+  "schema_version": "engine-input/1.1",
+  "server": {
+    "ip": "198.51.100.10"
+  },
+  "snapshot": {
+    "snapshot_id": 1,
+    "collected_at": "2026-12-09T00:00:00Z",
+    "ruleset_version_id": 1
+  },
+  "policy_config": {
+    "version": "1.1",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "section_status": {
+    "ROUTES": "ok",
+    "RULESET_RUNTIME_ip": "ok"
+  },
+  "rulesets": [
+    {
+      "schema_version": "canonical-ruleset/1.0",
+      "server_ip": "198.51.100.10",
+      "collected_at": "2026-12-09T00:00:00Z",
+      "source": {
+        "backend": "iptables-legacy",
+        "origin": "runtime",
+        "section_code": "IPTABLES_SAVE"
+      },
+      "capture_quality": {
+        "status": "complete"
+      },
+      "chains": [
+        {
+          "family": "ip",
+          "table": "filter",
+          "name": "INPUT",
+          "builtin": true,
+          "hook": "input",
+          "priority": 0,
+          "policy": "drop",
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A INPUT #1 -j accept",
+              "origin_tag": "user",
+              "match": {
+                "src": [
+                  "203.0.113.0/24"
+                ],
+                "dst": null,
+                "proto": "tcp",
+                "sport": null,
+                "dport": [
+                  [
+                    3306,
+                    3306
+                  ]
+                ],
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "accept"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "e5c788bde922c5ad",
+              "occurrence": 1
+            }
+          ]
+        }
+      ],
+      "sets": []
+    }
+  ],
+  "persistent_rulesets": [],
+  "context": {
+    "interfaces": [
+      {
+        "name": "eth0",
+        "addrs": [
+          {
+            "family": "ip",
+            "cidr": "198.51.100.10/24"
+          }
+        ]
+      }
+    ],
+    "routes": [
+      {
+        "family": "ip",
+        "table": "100",
+        "dst": "203.0.113.0/25"
+      }
+    ],
+    "ip_rules": [
+      {
+        "family": "ip",
+        "priority": 100,
+        "selector": "fwmark 0x1",
+        "table": "100"
+      }
+    ],
+    "listens": [],
+    "sysctl": {
+      "ip_forward": null,
+      "ipv6_forward": null,
+      "disable_ipv6": null,
+      "bridge_nf_call_iptables": null,
+      "bridge_nf_call_ip6tables": null
+    },
+    "docker_publish": [],
+    "capture": [],
+    "processes": []
+  },
+  "derived": {
+    "k8s_node_ranges": null
+  }
+}

@@ -19,6 +19,9 @@ type Context struct {
 	rel   *relations
 	// fwd là cache kết quả reach của hook forward theo family (xem ForwardResults).
 	fwd map[string][]reach.VisitResult
+	// inAcc là cache các Visit ACCEPT tới được của hook input (xem inputAccepts); expo là kết quả chấm phơi lộ.
+	inAcc map[string][]reach.VisitResult
+	expo  *exposureSet
 }
 
 // Policy là một policy đánh giá; Required là các section bắt buộc (mục 8 spec).
@@ -31,7 +34,8 @@ type Policy interface {
 
 // Registry trả các policy đã cài, theo thứ tự cấu hình mặc định.
 func Registry() []Policy {
-	return []Policy{&PubMgmt{}, &NoFinalDrop{}, &Ipv6Bypass{}, &ForwardOpen{}, &ForwardLateral{}, &Duplicate{}, &CaptureIncomplete{}, &Drift{}, &Shadowed{}, &DeadAfterDrop{}, &Redundant{}}
+	return []Policy{&PubMgmt{}, newExposurePolicy("ANY-MGMT"), newExposurePolicy("ALL-PORTS"), newExposurePolicy("PUB-WIDE"),
+		newExposurePolicy("PUB-SVC"), newExposurePolicy("BROAD-MGMT"), newExposurePolicy("BROAD"), newExposurePolicy("FAKE-PRIVATE"), &Tunnel{}, &BadRange{}, &NoFinalDrop{}, &Ipv6Bypass{}, &ForwardOpen{}, &ForwardLateral{}, &Duplicate{}, &CaptureIncomplete{}, &Drift{}, &Shadowed{}, &DeadAfterDrop{}, &Redundant{}}
 }
 
 // InScope cho biết origin_tag nằm trong phạm vi của policy (nil = mọi tag).

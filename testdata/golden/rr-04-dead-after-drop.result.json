@@ -142,6 +142,16 @@
     {
       "missing_sections": [
         {
+          "code": "ROUTES",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "FAKE-PRIVATE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
           "code": "LISTENING_SOCKETS",
           "status": "absent"
         },
@@ -155,16 +165,6 @@
         }
       ],
       "policy_code": "IPV6-BYPASS",
-      "reason": "required_section_unavailable"
-    },
-    {
-      "missing_sections": [
-        {
-          "code": "ROUTES",
-          "status": "absent"
-        }
-      ],
-      "policy_code": "PUB-MGMT",
       "reason": "required_section_unavailable"
     }
   ],

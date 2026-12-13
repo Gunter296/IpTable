@@ -72,6 +72,114 @@
   "engine_version": "0.1.0",
   "findings": [
     {
+      "confidence": "partial",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "0.0.0.0/0"
+            ],
+            "part": "all"
+          },
+          "detail": "nguồn: 0.0.0.0/0",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "0920a4074496ff9c2783113d",
+      "message": "Mọi nguồn được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "ANY-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "file_line": 23,
+          "fingerprint": "34958dd1ac31ab16",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "partial",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "203.0.113.0/24"
+            ]
+          },
+          "detail": "CIDR public: 203.0.113.0/24",
+          "kind": "address"
+        },
+        {
+          "detail": "thiếu ROUTES: chưa tách route nội bộ",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "896e7ab37ff12550f18ce918",
+      "message": "IP public được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "PUB-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "file_line": 22,
+          "fingerprint": "62a2a8c7c199aeac",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A INPUT -s 203.0.113.0/24 -p tcp -m tcp --dport 3306 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "partial",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "203.0.113.0/24"
+            ]
+          },
+          "detail": "CIDR public: 203.0.113.0/24",
+          "kind": "address"
+        },
+        {
+          "detail": "thiếu ROUTES: chưa tách route nội bộ",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "9f0812cc198361008f5e8f91",
+      "message": "Khối public rộng hoặc không giới hạn port được ACCEPT",
+      "policy_code": "PUB-WIDE",
+      "primary": false,
+      "primary_key": "896e7ab37ff12550f18ce918",
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "file_line": 22,
+          "fingerprint": "62a2a8c7c199aeac",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A INPUT -s 203.0.113.0/24 -p tcp -m tcp --dport 3306 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
       "confidence": "full",
       "evidence": [
         {
@@ -123,21 +231,21 @@
     {
       "missing_sections": [
         {
-          "code": "RULESET_RUNTIME_ip6",
-          "status": "absent"
+          "code": "ROUTES",
+          "status": "not_available"
         }
       ],
-      "policy_code": "IPV6-BYPASS",
+      "policy_code": "FAKE-PRIVATE",
       "reason": "required_section_unavailable"
     },
     {
       "missing_sections": [
         {
-          "code": "ROUTES",
-          "status": "not_available"
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
         }
       ],
-      "policy_code": "PUB-MGMT",
+      "policy_code": "IPV6-BYPASS",
       "reason": "required_section_unavailable"
     }
   ],

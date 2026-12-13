@@ -112,7 +112,7 @@ func TestPubMgmt_JumpIntersectsDisjoint(t *testing.T) {
 
 func TestPubMgmt_Required(t *testing.T) {
 	p := &PubMgmt{}
-	if p.Code() != "PUB-MGMT" || len(p.Required()) != 2 || p.OriginScope() != nil {
+	if p.Code() != "PUB-MGMT" || len(p.Required()) != 1 || p.OriginScope() != nil {
 		t.Fatal("metadata sai")
 	}
 }

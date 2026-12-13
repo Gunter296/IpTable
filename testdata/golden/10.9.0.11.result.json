@@ -330,6 +330,63 @@
           "kind": "count"
         }
       ],
+      "finding_key": "8f222acd1b02473585fb7a5a",
+      "message": "Khối public rộng hoặc không giới hạn port được ACCEPT",
+      "policy_code": "PUB-WIDE",
+      "primary": false,
+      "primary_key": "99d8506fa1566ce3c99065bf",
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "USER-IN",
+          "family": "ip",
+          "file_line": 38,
+          "fingerprint": "f868855987696d5b",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A USER-IN -s 192.0.2.0/24 -p tcp -m tcp --dport 6379 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "192.0.2.0/24"
+            ]
+          },
+          "detail": "CIDR public: 192.0.2.0/24",
+          "kind": "address"
+        },
+        {
+          "detail": "lệnh jump trên đường đi",
+          "kind": "related_rule",
+          "role": "via_jump",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "file_line": 37,
+            "fingerprint": "a3d3b56a26b1943e",
+            "occurrence": 1,
+            "position": 6,
+            "raw": "-A INPUT -j USER-IN",
+            "table": "filter"
+          }
+        },
+        {
+          "data": {
+            "positions": [
+              2
+            ]
+          },
+          "detail": "rule có bản trùng",
+          "kind": "count"
+        }
+      ],
       "finding_key": "99d8506fa1566ce3c99065bf",
       "message": "IP public được ACCEPT vào port quản trị/nhạy cảm",
       "policy_code": "PUB-MGMT",
@@ -345,6 +402,107 @@
           "occurrence": 1,
           "position": 1,
           "raw": "-A USER-IN -s 192.0.2.0/24 -p tcp -m tcp --dport 6379 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "203.0.113.7/32"
+            ]
+          },
+          "detail": "CIDR public: 203.0.113.7/32",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "b7a5934896e9a66dbd8b48eb",
+      "message": "Khối public hẹp được ACCEPT vào dịch vụ",
+      "policy_code": "PUB-SVC",
+      "primary": false,
+      "primary_key": "24eae492e1e58e45108d79f4",
+      "severity": "medium",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "file_line": 36,
+          "fingerprint": "714b3a677aba3189",
+          "occurrence": 1,
+          "position": 5,
+          "raw": "-A INPUT -s 203.0.113.7/32 -p tcp -m tcp --dport 22 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "0.0.0.0/0"
+            ],
+            "part": "all"
+          },
+          "detail": "nguồn: 0.0.0.0/0",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "bfb0c230e5ca880fe2057bcc",
+      "message": "Mọi nguồn được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "ANY-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "file_line": 33,
+          "fingerprint": "f5542acfd90c0ab4",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT -i lo -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "0.0.0.0/0"
+            ],
+            "part": "all"
+          },
+          "detail": "nguồn: 0.0.0.0/0",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "ee7fce469e74b710459b2774",
+      "message": "Mọi nguồn được ACCEPT vào mọi port",
+      "policy_code": "ALL-PORTS",
+      "primary": false,
+      "primary_key": "bfb0c230e5ca880fe2057bcc",
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "file_line": 33,
+          "fingerprint": "f5542acfd90c0ab4",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT -i lo -j ACCEPT",
           "table": "filter"
         },
         "scope": "rule"

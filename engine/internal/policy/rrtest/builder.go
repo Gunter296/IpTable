@@ -139,3 +139,6 @@ func OutIf(i string) Opt { return func(r *model.Rule) { r.Match.OutIf = &i } }
 
 // State đặt state (conntrack).
 func State(s ...string) Opt { return func(r *model.Rule) { r.Match.State = s } }
+
+// SrcRange đặt dải nguồn `-m iprange --src-range` (chuỗi thô).
+func SrcRange(raw string) Opt { return func(r *model.Rule) { r.Match.SrcRangeRaw = &raw } }

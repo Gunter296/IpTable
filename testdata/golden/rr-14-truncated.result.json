@@ -11,6 +11,56 @@
     {
       "missing_sections": [
         {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "ALL-PORTS",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "ANY-MGMT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "BAD-RANGE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "BROAD",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "BROAD-MGMT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
           "code": "IPTABLES_COMPLETENESS",
           "status": "absent"
         }
@@ -46,6 +96,20 @@
         }
       ],
       "policy_code": "DUPLICATE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "ROUTES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "FAKE-PRIVATE",
       "reason": "required_section_unavailable"
     },
     {
@@ -99,15 +163,31 @@
     {
       "missing_sections": [
         {
-          "code": "ROUTES",
-          "status": "absent"
-        },
-        {
           "code": "RULESET_RUNTIME_ip",
           "status": "truncated"
         }
       ],
       "policy_code": "PUB-MGMT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "PUB-SVC",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "PUB-WIDE",
       "reason": "required_section_unavailable"
     },
     {
@@ -128,6 +208,16 @@
         }
       ],
       "policy_code": "SHADOWED",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "TUNNEL",
       "reason": "required_section_unavailable"
     }
   ],
