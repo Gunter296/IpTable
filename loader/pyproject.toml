@@ -1,0 +1,16 @@
+[project]
+name = "itable-loader"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["psycopg[binary]>=3.1", "pydantic>=2", "itable-parser"]
+
+[project.scripts]
+itable-loader = "itable_loader.__main__:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "../parser"]
+markers = [
+    "db: cần PostgreSQL thật qua ITABLE_TEST_DSN (skip nếu thiếu)",
+    "samples: cần dữ liệu thật data/result 1111 (skip nếu thiếu)",
+]

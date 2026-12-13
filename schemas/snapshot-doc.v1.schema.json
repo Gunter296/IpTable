@@ -1,0 +1,429 @@
+{
+  "$defs": {
+    "CaptureCheck": {
+      "description": "Completeness theo (family, table): số rule kỳ vọng và thực có (D-034, D-047).",
+      "properties": {
+        "family": {
+          "title": "Family",
+          "type": "string"
+        },
+        "table": {
+          "title": "Table",
+          "type": "string"
+        },
+        "expected_rules": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Rules"
+        },
+        "captured_rules": {
+          "title": "Captured Rules",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "family",
+        "table",
+        "captured_rules"
+      ],
+      "title": "CaptureCheck",
+      "type": "object"
+    },
+    "Deferred": {
+      "description": "Mục không parse được (unknown_section, parse_error...).",
+      "properties": {
+        "section_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Section Code"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "file_line": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "File Line"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "raw": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw"
+        }
+      },
+      "required": [
+        "title",
+        "reason"
+      ],
+      "title": "Deferred",
+      "type": "object"
+    },
+    "Meta": {
+      "description": "Thông tin file/server.",
+      "properties": {
+        "server_ip": {
+          "title": "Server Ip",
+          "type": "string"
+        },
+        "dcim_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dcim Name"
+        },
+        "manager": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Manager"
+        },
+        "os_dcim": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Os Dcim"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "collected_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Collected At"
+        },
+        "file_sha256": {
+          "title": "File Sha256",
+          "type": "string"
+        },
+        "file_complete": {
+          "title": "File Complete",
+          "type": "boolean"
+        },
+        "os_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Os Name"
+        },
+        "os_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Os Version"
+        },
+        "kernel_release": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kernel Release"
+        },
+        "arch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Arch"
+        }
+      },
+      "required": [
+        "server_ip",
+        "status",
+        "file_sha256",
+        "file_complete"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "ParseWarning": {
+      "description": "Cảnh báo dữ liệu thiếu; Loader đổi thành ops_event (listen_process_missing, os_from_header, timezone_assumed_utc).",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "section_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Section Code"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "ParseWarning",
+      "type": "object"
+    },
+    "SectionInfo": {
+      "description": "Trạng thái và hash của một section.",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "tier": {
+          "title": "Tier",
+          "type": "string"
+        },
+        "line_start": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line Start"
+        },
+        "line_end": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line End"
+        },
+        "content_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Hash"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "code",
+        "status",
+        "tier"
+      ],
+      "title": "SectionInfo",
+      "type": "object"
+    }
+  },
+  "description": "Kết quả parse một file snapshot.",
+  "properties": {
+    "schema_version": {
+      "const": "snapshot-doc/1.0",
+      "default": "snapshot-doc/1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "parser_version": {
+      "default": "0.3.0",
+      "title": "Parser Version",
+      "type": "string"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "manifest_hash": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Manifest Hash"
+    },
+    "sections": {
+      "items": {
+        "$ref": "#/$defs/SectionInfo"
+      },
+      "title": "Sections",
+      "type": "array"
+    },
+    "rulesets": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Rulesets",
+      "type": "array"
+    },
+    "capture": {
+      "items": {
+        "$ref": "#/$defs/CaptureCheck"
+      },
+      "title": "Capture",
+      "type": "array"
+    },
+    "records": {
+      "additionalProperties": true,
+      "title": "Records",
+      "type": "object"
+    },
+    "deferred": {
+      "items": {
+        "$ref": "#/$defs/Deferred"
+      },
+      "title": "Deferred",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/ParseWarning"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "meta"
+  ],
+  "title": "SnapshotDoc",
+  "type": "object"
+}

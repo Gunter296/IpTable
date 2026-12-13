@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://itablev2.local/schemas/engine-result.v1.schema.json",
+  "title": "ItableV2 Engine Result v1",
+  "description": "Kết quả một lần chạy Engine (engine-input spec 9.1): findings (finding/1.1), edges (edge/1.0), skipped.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "engine_version", "policy_set_version", "input_hash", "server_ip", "snapshot_id", "ruleset_version_id", "findings", "edges", "skipped"],
+  "properties": {
+    "schema_version": { "const": "engine-result/1.0" },
+    "engine_version": { "type": "string" },
+    "policy_set_version": { "type": "string" },
+    "input_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "server_ip": { "type": "string" },
+    "snapshot_id": { "type": ["integer", "null"] },
+    "ruleset_version_id": { "type": ["integer", "null"] },
+    "findings": { "type": "array", "items": { "$ref": "finding.v1.schema.json#/$defs/finding" } },
+    "edges": { "type": "array", "items": { "$ref": "edge.v1.schema.json" } },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["policy_code", "missing_sections", "reason"],
+        "properties": {
+          "policy_code": { "type": "string" },
+          "missing_sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "status"],
+              "properties": {
+                "code": { "type": "string" },
+                "status": { "enum": ["not_available", "truncated", "parse_error", "absent"] }
+              }
+            }
+          },
+          "reason": { "const": "required_section_unavailable" }
+        }
+      }
+    }
+  }
+}

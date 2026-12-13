@@ -1,0 +1,123 @@
+# Compose CHẠY của ItableV2 (demo, M10; D-087…D-102, D-251). Chỉ `image:` + `pull_policy: never`: VM không build, không pull;
+# thiếu image thì lỗi rõ ràng (nạp bằng `docker load`). Build ở máy dev: thêm -f docker-compose.build.yml.
+# Secret chỉ ở .env (mẫu: ../.env.example), không đưa vào image hay kho mã (D-095).
+name: itable
+
+x-dsn: &dsn "host=postgres port=5432 user=${POSTGRES_USER:-itable} password=${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD trong .env} dbname=${POSTGRES_DB:-itable} sslmode=disable"
+
+services:
+  postgres:
+    image: postgres:16
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 2560m
+    shm_size: 256m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-itable}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD trong .env}
+      POSTGRES_DB: ${POSTGRES_DB:-itable}
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    command: ["postgres", "-c", "shared_buffers=640MB", "-c", "effective_cache_size=1536MB", "-c", "max_connections=100"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    image: itable/ingest:${ITABLE_TAG:-demo}
+    pull_policy: never
+    restart: "no"
+    mem_limit: 128m
+    command: ["migrate"]
+    environment:
+      ITABLE_DSN: *dsn
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ingest:
+    image: itable/ingest:${ITABLE_TAG:-demo}
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 3072m
+    stop_grace_period: 60s
+    command: ["ingest"]
+    environment:
+      ITABLE_DSN: *dsn
+    volumes:
+      - inbox:/data/inbox
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    image: itable/web:${ITABLE_TAG:-demo}
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      ITABLE_WEB_DSN: *dsn
+      ITABLE_WEB_ADMIN_USER: ${ITABLE_WEB_ADMIN_USER:-admin}
+      # Để trống: sinh mật khẩu ngẫu nhiên, in ra log một lần và bắt đổi khi đăng nhập.
+      ITABLE_WEB_ADMIN_PASSWORD: ${ITABLE_WEB_ADMIN_PASSWORD:-}
+      ITABLE_WEB_MAINT_DAILY_AT: ${ITABLE_MAINT_DAILY_AT:-03:00}
+      # HTTP trực tiếp mặc định; sau reverse proxy HTTPS đặt TLS=1 và TRUST_PROXY=1 (D-094).
+      ITABLE_WEB_TLS: ${ITABLE_WEB_TLS:-0}
+      ITABLE_WEB_TRUST_PROXY: ${ITABLE_WEB_TRUST_PROXY:-0}
+      # Đường dẫn gốc khi đặt sau proxy dưới một tiền tố (vd /itable); rỗng = phục vụ ở "/".
+      ITABLE_WEB_BASE_PATH: ${ITABLE_WEB_BASE_PATH:-}
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    ports:
+      - "${ITABLE_WEB_PUBLISH:-8080:8080}"
+    volumes:
+      - inbox:/data/inbox
+    healthcheck:
+      # Image distroless không có curl: dùng lệnh con của chính binary (GET /healthz, không cần đăng nhập).
+      test: ["CMD", "/itable-web", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  scheduler:
+    image: itable/ingest:${ITABLE_TAG:-demo}
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 192m
+    command: ["scheduler"]
+    environment:
+      ITABLE_DSN: *dsn
+      ITABLE_MAINT_DAILY_AT: ${ITABLE_MAINT_DAILY_AT:-03:00}
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  proxy:
+    profiles: ["proxy"]
+    image: caddy:2
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 192m
+    environment:
+      ITABLE_PUBLIC_HOST: ${ITABLE_PUBLIC_HOST:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  inbox:
+  caddydata:

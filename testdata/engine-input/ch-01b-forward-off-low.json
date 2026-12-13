@@ -1,0 +1,67 @@
+{
+  "schema_version": "engine-input/1.1",
+  "server": {
+    "ip": "192.0.2.20"
+  },
+  "snapshot": {
+    "snapshot_id": 1,
+    "collected_at": "2026-12-09T00:00:00Z",
+    "ruleset_version_id": 1
+  },
+  "policy_config": {
+    "version": "1.1",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "section_status": {
+    "RULESET_RUNTIME_ip": "ok"
+  },
+  "rulesets": [
+    {
+      "schema_version": "canonical-ruleset/1.0",
+      "server_ip": "192.0.2.20",
+      "collected_at": "2026-12-09T00:00:00Z",
+      "source": {
+        "backend": "iptables-legacy",
+        "origin": "runtime",
+        "section_code": "IPTABLES_SAVE"
+      },
+      "capture_quality": {
+        "status": "complete"
+      },
+      "chains": [
+        {
+          "family": "ip",
+          "table": "filter",
+          "name": "FORWARD",
+          "builtin": true,
+          "hook": "forward",
+          "priority": 0,
+          "policy": "accept",
+          "origin_tag": "user",
+          "rules": []
+        }
+      ],
+      "sets": []
+    }
+  ],
+  "persistent_rulesets": [],
+  "context": {
+    "interfaces": [],
+    "routes": [],
+    "ip_rules": [],
+    "listens": [],
+    "sysctl": {
+      "ip_forward": 0,
+      "ipv6_forward": null,
+      "disable_ipv6": null,
+      "bridge_nf_call_iptables": null,
+      "bridge_nf_call_ip6tables": null
+    },
+    "docker_publish": [],
+    "capture": [],
+    "processes": []
+  },
+  "derived": {
+    "k8s_node_ranges": null
+  }
+}

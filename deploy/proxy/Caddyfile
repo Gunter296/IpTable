@@ -1,0 +1,18 @@
+# Reverse proxy TLS tự ký cho demo (D-094, D-251). Chỉ chạy khi bật profile `proxy`.
+# Đặt trong .env: ITABLE_WEB_TLS=1, ITABLE_WEB_TRUST_PROXY=1, ITABLE_WEB_PUBLISH=127.0.0.1:18080:8080, ITABLE_PUBLIC_HOST=<tên/IP>.
+# Có base path (ITABLE_WEB_BASE_PATH) thì proxy giữ nguyên đường dẫn, Web tự bỏ tiền tố.
+{
+	auto_https disable_redirects
+}
+
+{$ITABLE_PUBLIC_HOST:localhost} {
+	tls internal
+	reverse_proxy web:8080 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-For {remote_host}
+	}
+}
+
+:80 {
+	redir https://{host}{uri} permanent
+}

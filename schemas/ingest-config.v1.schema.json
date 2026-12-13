@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ingest-config/1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "inbox", "workers", "heartbeat", "retry", "circuit", "retention", "maintenance"],
+  "properties": {
+    "version": {"const": 1},
+    "inbox": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "upload_tmp", "disk_warn_percent", "max_upload_files", "max_upload_mb"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "upload_tmp": {"type": "string", "minLength": 1},
+        "disk_warn_percent": {"type": "integer", "minimum": 1, "maximum": 100},
+        "max_upload_files": {"type": "integer", "minimum": 1},
+        "max_upload_mb": {"type": "integer", "minimum": 1}
+      }
+    },
+    "workers": {
+      "type": "object", "additionalProperties": false,
+      "required": ["load", "eval", "min_load", "min_eval", "memory_limit_mb", "scale_up_after_min"],
+      "properties": {
+        "load": {"type": "integer", "minimum": 1}, "eval": {"type": "integer", "minimum": 1},
+        "min_load": {"type": "integer", "minimum": 1}, "min_eval": {"type": "integer", "minimum": 1},
+        "memory_limit_mb": {"type": "integer", "minimum": 64},
+        "scale_up_after_min": {"type": "integer", "minimum": 1}
+      }
+    },
+    "heartbeat": {
+      "type": "object", "additionalProperties": false, "required": ["interval_s", "stale_after_s"],
+      "properties": {"interval_s": {"type": "integer", "minimum": 1}, "stale_after_s": {"type": "integer", "minimum": 2}}
+    },
+    "retry": {
+      "type": "object", "additionalProperties": false, "required": ["db_backoff_min", "eval_backoff_min"],
+      "properties": {
+        "db_backoff_min": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+        "eval_backoff_min": {"type": "array", "items": {"type": "integer", "minimum": 1}}
+      }
+    },
+    "circuit": {
+      "type": "object", "additionalProperties": false, "required": ["threshold", "window_s", "probe_interval_s"],
+      "properties": {
+        "threshold": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "window_s": {"type": "integer", "minimum": 1}, "probe_interval_s": {"type": "integer", "minimum": 1}
+      }
+    },
+    "retention": {
+      "type": "object", "additionalProperties": false,
+      "required": ["data_days", "state_days", "ops_days", "retired_days", "audit_days", "asset_stale_days", "stale_repeat_days"],
+      "properties": {
+        "data_days": {"type": "integer", "minimum": 1}, "state_days": {"type": "integer", "minimum": 1},
+        "ops_days": {"type": "integer", "minimum": 1}, "retired_days": {"type": "integer", "minimum": 1},
+        "audit_days": {"type": "integer", "minimum": 1}, "asset_stale_days": {"type": "integer", "minimum": 1},
+        "stale_repeat_days": {"type": "integer", "minimum": 1}
+      }
+    },
+    "maintenance": {
+      "type": "object", "additionalProperties": false, "required": ["daily_at"],
+      "properties": {"daily_at": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}}
+    }
+  }
+}

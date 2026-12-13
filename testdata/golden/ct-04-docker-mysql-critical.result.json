@@ -1,0 +1,150 @@
+{
+  "edges": [
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          13306,
+          13306
+        ]
+      ],
+      "dst": [
+        "172.17.0.3/32"
+      ],
+      "edge_key": "1acd64dfda1fc8cd19908030",
+      "effectiveness": "uncertain",
+      "family": "ip",
+      "in_if": null,
+      "kind": "publish",
+      "origin_tag": "docker",
+      "path": [
+        {
+          "chain": "FORWARD",
+          "position": 2
+        }
+      ],
+      "proto": "tcp",
+      "publish_target": {
+        "container_ip": "172.17.0.3",
+        "container_name": "db",
+        "container_port": 3306
+      },
+      "rule": {
+        "chain": "DOCKER",
+        "family": "ip",
+        "fingerprint": "b877bcefe986e4c3",
+        "occurrence": 1,
+        "position": 1,
+        "raw": "-A DOCKER #1 -j accept",
+        "table": "filter"
+      },
+      "src": null,
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "container_ip": "172.17.0.3",
+            "container_port": 3306,
+            "host_ports": "13306",
+            "proto": "tcp"
+          },
+          "detail": "cạnh publish 13306/tcp → 172.17.0.3:3306",
+          "kind": "exposure"
+        },
+        {
+          "detail": "DOCKER-USER không có rule",
+          "kind": "note"
+        },
+        {
+          "detail": "lệnh jump trên đường đi",
+          "kind": "related_rule",
+          "role": "via_jump",
+          "rule": {
+            "chain": "PREROUTING",
+            "family": "ip",
+            "fingerprint": "df802035b563f55e",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A PREROUTING #1 -j jumpDOCKER",
+            "table": "nat"
+          }
+        }
+      ],
+      "finding_key": "8abc850909329cdf401db5f0",
+      "message": "Cổng publish 13306/tcp → 172.17.0.3:3306 mở cho mọi nguồn",
+      "policy_code": "DOCKER-EXPOSED",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "DOCKER",
+          "family": "ip",
+          "fingerprint": "2ede1e7c79d31879",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A DOCKER #1 -j natDNAT",
+          "table": "nat"
+        },
+        "scope": "rule"
+      }
+    }
+  ],
+  "input_hash": "da640e1f2ebea1bb60fcc59320884a20a31af1b388d25f3debc8e158ef6507bd",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "198.51.100.20",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

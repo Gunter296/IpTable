@@ -1,0 +1,94 @@
+{
+  "edges": [
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          80,
+          80
+        ]
+      ],
+      "dst": null,
+      "edge_key": "bf21410f50f150c3bfc912fa",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [
+        {
+          "chain": "INPUT",
+          "position": 1
+        }
+      ],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "KUBE-SERVICES",
+        "family": "ip",
+        "fingerprint": "e0f0d6cb2c047fe6",
+        "occurrence": 1,
+        "position": 1,
+        "raw": "-A KUBE-SERVICES #1 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "10.0.0.0/8"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [],
+  "input_hash": "38bf1fbfbb336e1af6527939d6816d7df22c39662bf3ffdfc16335e104e171d4",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "198.51.100.10",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

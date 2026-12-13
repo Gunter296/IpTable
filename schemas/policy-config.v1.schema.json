@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://itablev2.local/schemas/policy-config.v1.schema.json",
+  "title": "ItableV2 Policy Config v1",
+  "description": "Nội dung cấu hình policy (D-027, D-133 bỏ private_ranges, D-217 nguồn DB/YAML dùng chung schema).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": { "type": "string", "minLength": 1 },
+    "sensitive_ports": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tcp": { "$ref": "#/$defs/portList" },
+        "udp": { "$ref": "#/$defs/portList" }
+      }
+    },
+    "policies": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z0-9-]+$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "group": { "type": "string", "minLength": 1 },
+          "origin_scope": { "enum": ["user", "any"] },
+          "severity": {
+            "oneOf": [
+              { "enum": ["critical", "high", "medium", "low", "info"] },
+              { "type": "object", "additionalProperties": { "enum": ["critical", "high", "medium", "low", "info"] } }
+            ]
+          }
+        }
+      }
+    },
+    "virtual_ifaces": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "tunnel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ifaces": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "ranges": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "controlled": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ranges": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "ifaces": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          }
+        }
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "D-249 H1: khoá theo spec exposure/aggregate; stale_snapshot_hours giữ cho STALE.",
+      "properties": {
+        "pub_wide_prefix": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "broad_prefix": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "broad_iprange": { "type": "integer", "minimum": 1 },
+        "max_ports_per_source": { "type": "integer", "minimum": 1 },
+        "stale_snapshot_hours": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "context_exceptions": { "type": "object" },
+    "scoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Điểm server theo D-141; chỉ Web dùng (D-204, D-237).",
+      "properties": {
+        "weights": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "Critical": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "High": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "Medium": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "Low": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "Info": { "type": "integer", "minimum": 0, "maximum": 1000 }
+          }
+        },
+        "bands": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "medium_min": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "high_min": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "critical_min": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "portList": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          { "type": "integer", "minimum": 0, "maximum": 65535 },
+          { "type": "integer", "minimum": 0, "maximum": 65535 }
+        ],
+        "items": false,
+        "minItems": 2
+      }
+    }
+  }
+}

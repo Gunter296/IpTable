@@ -1,0 +1,20 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Không push data / kết quả chạy (yêu cầu của người dùng)
+data/
+out/
+output/
+result*/
+*.db
+*.sqlite*
+testdata/canonical/
+testdata/findings/
+parser/tests/fixtures/real/
+# Tài liệu thiết kế nằm trong Project files, không đưa lên repo
+claude/
+
+# Secret và gói image của deploy (M10): chỉ .env.example được commit
+.env
+*.tar

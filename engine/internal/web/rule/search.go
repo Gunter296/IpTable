@@ -1,0 +1,124 @@
+package rule
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"itablev2/engine/internal/web/query"
+	"itablev2/engine/internal/web/server"
+	"itablev2/engine/internal/web/webcore"
+)
+
+// SearchItem là một dòng kết quả Tìm rule.
+type SearchItem struct {
+	Host        string  `json:"host"`
+	TableChain  string  `json:"table_chain"`
+	Raw         string  `json:"raw"`
+	Action      string  `json:"action"`
+	Severity    *string `json:"severity"`
+	Policy      *string `json:"policy"`
+	Packets     int64   `json:"packets"`
+	Fingerprint string  `json:"fingerprint"`
+}
+
+// ChartPoint là số rule khớp ở một đợt.
+type ChartPoint struct {
+	Batch string `json:"batch"`
+	Count int    `json:"count"`
+}
+
+// SearchResult là phản hồi Tìm rule.
+type SearchResult struct {
+	Items    []SearchItem `json:"items"`
+	Total    int          `json:"total"`
+	Page     int          `json:"page"`
+	PageSize int          `json:"page_size"`
+	Chart    []ChartPoint `json:"chart"`
+}
+
+// baseFrom là phần FROM dùng chung: snapshot của đợt ($1 batch_id) → rule → finding cao nhất trên rule.
+const baseFrom = `
+FROM (SELECT DISTINCT ON (sn.server_id) sn.server_id, sn.snapshot_id, sn.manifest_id, sn.collected_at
+      FROM snapshot sn WHERE sn.batch_id=$1::text ORDER BY sn.server_id, sn.collected_at DESC) cur
+JOIN server s ON s.server_id=cur.server_id AND s.status='active'
+JOIN manifest_section ms ON ms.manifest_id=cur.manifest_id
+JOIN fw_chain c ON c.version_id=ms.version_id
+JOIN fw_rule r ON r.chain_id=c.chain_id
+LEFT JOIN LATERAL (
+  SELECT f.severity, f.policy_code FROM finding f
+  WHERE f.run_id=(SELECT coalesce(reused_from_run_id, run_id) FROM engine_run WHERE snapshot_id=cur.snapshot_id ORDER BY ran_at DESC, run_id DESC LIMIT 1)
+    AND f.subject->'rule'->>'fingerprint'=r.fingerprint AND (f.subject->'rule'->>'occurrence')::int=r.occurrence
+  ORDER BY CASE lower(f.severity) WHEN 'critical' THEN 5 WHEN 'high' THEN 4 WHEN 'medium' THEN 3 WHEN 'low' THEN 2 ELSE 1 END DESC LIMIT 1) fx ON true`
+
+// searchRules chạy truy vấn đã parse cho đợt b: trang kết quả + biểu đồ ≤8 đợt gần nhất.
+func searchRules(ctx context.Context, core *webcore.Store, b webcore.Batch, e query.Expr, pg server.Page) (*SearchResult, error) {
+	where, args := query.ToSQL(e, query.RuleColumns, 1)
+	res := &SearchResult{Items: []SearchItem{}, Page: pg.Page, PageSize: pg.Size}
+	err := core.ReadTx(ctx, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, "SELECT count(*) "+baseFrom+" WHERE "+where, append([]any{b.ID}, args...)...).Scan(&res.Total); err != nil {
+			return err
+		}
+		if err := pageQuery(ctx, tx, b, where, args, pg, res); err != nil {
+			return err
+		}
+		return chartQuery(ctx, tx, b, where, args, res)
+	})
+	return res, err
+}
+
+// pageQuery lấy một trang kết quả.
+func pageQuery(ctx context.Context, tx pgx.Tx, b webcore.Batch, where string, args []any, pg server.Page, res *SearchResult) error {
+	n := len(args) + 1
+	sql := fmt.Sprintf(`SELECT coalesce(nullif(s.dcim_name,''), host(s.ip)), c.table_name||':'||c.chain_name, coalesce(r.raw,''),
+		upper(coalesce(r.verdict_kind,'')), initcap(fx.severity), fx.policy_code, coalesce((SELECT a.last_pkts FROM fw_rule_activity a
+		WHERE a.server_id=cur.server_id AND a.rule_key=c.family||'|'||c.table_name||'|'||c.chain_name||'|'||r.fingerprint||'|'||r.occurrence
+		AND a.valid_from <= cur.collected_at AND (a.valid_to IS NULL OR a.valid_to > cur.collected_at) LIMIT 1),0), coalesce(r.fingerprint,'')
+		%s WHERE %s ORDER BY 1, c.table_name, c.chain_name, r.position LIMIT $%d OFFSET $%d`, baseFrom, where, n+1, n+2)
+	rows, err := tx.Query(ctx, sql, append(append([]any{b.ID}, args...), pg.Size, pg.Offset())...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var it SearchItem
+		if err := rows.Scan(&it.Host, &it.TableChain, &it.Raw, &it.Action, &it.Severity, &it.Policy, &it.Packets, &it.Fingerprint); err != nil {
+			return err
+		}
+		res.Items = append(res.Items, it)
+	}
+	return rows.Err()
+}
+
+// chartQuery đếm số rule khớp ở ≤8 đợt gần nhất (cũ → mới).
+func chartQuery(ctx context.Context, tx pgx.Tx, b webcore.Batch, where string, args []any, res *SearchResult) error {
+	rows, err := tx.Query(ctx, `SELECT batch_id, completed_at FROM ingest_batch WHERE status='completed' AND completed_at <= $1
+		ORDER BY completed_at DESC LIMIT 8`, b.Completed)
+	if err != nil {
+		return err
+	}
+	type bt struct {
+		id string
+		at time.Time
+	}
+	var bs []bt
+	for rows.Next() {
+		var x bt
+		if err := rows.Scan(&x.id, &x.at); err != nil {
+			rows.Close()
+			return err
+		}
+		bs = append(bs, x)
+	}
+	rows.Close()
+	for i := len(bs) - 1; i >= 0; i-- {
+		var n int
+		if err := tx.QueryRow(ctx, "SELECT count(*) "+baseFrom+" WHERE "+where, append([]any{bs[i].id}, args...)...).Scan(&n); err != nil {
+			return err
+		}
+		res.Chart = append(res.Chart, ChartPoint{Batch: bs[i].at.In(server.Saigon()).Format("02/01"), Count: n})
+	}
+	return nil
+}

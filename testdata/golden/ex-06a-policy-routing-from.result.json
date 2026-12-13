@@ -1,0 +1,191 @@
+{
+  "edges": [
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          3306,
+          3306
+        ]
+      ],
+      "dst": null,
+      "edge_key": "dc93efa527ec8249c316e19a",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "e5c788bde922c5ad",
+        "occurrence": 1,
+        "position": 1,
+        "raw": "-A INPUT #1 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "203.0.113.0/24"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "203.0.113.128/25"
+            ]
+          },
+          "detail": "CIDR public: 203.0.113.128/25",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "032cde386247009a0920b3f1",
+      "message": "Khối public rộng hoặc không giới hạn port được ACCEPT",
+      "policy_code": "PUB-WIDE",
+      "primary": false,
+      "primary_key": "ea8dc7397513b47bdb11ae8c",
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "e5c788bde922c5ad",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A INPUT #1 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "203.0.113.0/25"
+            ],
+            "part": "fake"
+          },
+          "detail": "CIDR public có route nội bộ: 203.0.113.0/25",
+          "kind": "address"
+        },
+        {
+          "detail": "route nội bộ 100: 203.0.113.0/25",
+          "kind": "route"
+        }
+      ],
+      "finding_key": "dc5226ea5296fc273d952ce8",
+      "message": "Dải public thực chất là mạng nội bộ (đã có route) được ACCEPT",
+      "policy_code": "FAKE-PRIVATE",
+      "primary": false,
+      "primary_key": "ea8dc7397513b47bdb11ae8c",
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "e5c788bde922c5ad",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A INPUT #1 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "203.0.113.128/25"
+            ]
+          },
+          "detail": "CIDR public: 203.0.113.128/25",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "ea8dc7397513b47bdb11ae8c",
+      "message": "IP public được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "PUB-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "e5c788bde922c5ad",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A INPUT #1 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    }
+  ],
+  "input_hash": "2897ffbbff675c03113a328155b7272d334b542910e57334af49c073530f8ee4",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "198.51.100.10",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

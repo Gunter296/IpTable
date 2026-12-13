@@ -1,0 +1,35 @@
+# Cấu hình Ingestion (spec D-079 mục 13; D-097, D-098, D-099, D-216). Kiểm bằng schemas/ingest-config.v1.schema.json.
+version: 1
+inbox:
+  path: /data/inbox            # thư mục nhận (không bao giờ bị xoá/di chuyển file, D-077)
+  upload_tmp: /data/inbox/_upload
+  disk_warn_percent: 80
+  max_upload_files: 500        # giới hạn một request upload Web (D-216)
+  max_upload_mb: 1024
+workers:
+  load: 4
+  eval: 2
+  min_load: 1
+  min_eval: 1
+  memory_limit_mb: 480         # demo (D-099)
+  scale_up_after_min: 10
+heartbeat:
+  interval_s: 30
+  stale_after_s: 120
+retry:
+  db_backoff_min: [1, 2, 4, 8, 16]
+  eval_backoff_min: [1]
+circuit:
+  threshold: 0.2
+  window_s: 300
+  probe_interval_s: 30
+retention:
+  data_days: 60
+  state_days: 90
+  ops_days: 90
+  retired_days: 90
+  audit_days: 365
+  asset_stale_days: 90
+  stale_repeat_days: 7
+maintenance:
+  daily_at: "03:00"

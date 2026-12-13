@@ -1,0 +1,217 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"path/filepath"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"itablev2/engine/internal/adapter"
+	"itablev2/engine/internal/canon"
+	"itablev2/engine/internal/configrepo"
+	"itablev2/engine/internal/db"
+	"itablev2/engine/internal/evaluator"
+	"itablev2/engine/internal/model"
+	"itablev2/engine/internal/policy"
+	"itablev2/engine/internal/runstore"
+	"itablev2/engine/internal/writer"
+)
+
+// Mã thoát của lệnh run (spec DB-run mục 3).
+const (
+	runOK      = 0
+	runBadIn   = 1
+	runDBErr   = 2
+	runEvalErr = 3
+)
+
+// runArgs là tham số của lệnh run.
+type runArgs struct {
+	snapshotID int64
+	configVer  int
+	hasVer     bool
+	force      bool
+	schemas    string
+}
+
+// runResult là JSON một dòng ở stdout (spec mục 3).
+type runResult struct {
+	RunID             int64           `json:"run_id"`
+	Reused            bool            `json:"reused"`
+	ReusedFromRunID   *int64          `json:"reused_from_run_id"`
+	ConfigVersion     int             `json:"config_version"`
+	EvaluatedPolicies []string        `json:"evaluated_policies"`
+	Skipped           []model.Skipped `json:"skipped"`
+	Findings          int             `json:"findings"`
+	Edges             int             `json:"edges"`
+}
+
+// failure gắn mã thoát với lỗi để runCmd in dòng cuối stderr.
+type failure struct {
+	code int
+	err  error
+}
+
+// parseRun đọc cờ của lệnh run; env cấp mặc định cho --schemas (ITABLE_SCHEMAS).
+func parseRun(args []string, env func(string) string, stderr io.Writer) (runArgs, error) {
+	var a runArgs
+	fs := flag.NewFlagSet("run", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Int64Var(&a.snapshotID, "snapshot-id", 0, "snapshot cần đánh giá")
+	fs.IntVar(&a.configVer, "config-version", 0, "phiên bản cấu hình (bỏ trống = active)")
+	fs.BoolVar(&a.force, "force", false, "bỏ qua so input_hash")
+	fs.StringVar(&a.schemas, "schemas", env("ITABLE_SCHEMAS"), "thư mục schemas")
+	if err := fs.Parse(args); err != nil {
+		return a, err
+	}
+	fs.Visit(func(f *flag.Flag) { a.hasVer = a.hasVer || f.Name == "config-version" })
+	if a.snapshotID <= 0 {
+		return a, errors.New("thiếu --snapshot-id")
+	}
+	if a.schemas == "" {
+		a.schemas = "schemas"
+	}
+	return a, nil
+}
+
+// runCmd chạy `itable-engine run`: stdout một dòng JSON, log ở stderr; trả mã thoát.
+func runCmd(ctx context.Context, args []string, env func(string) string, stdout, stderr io.Writer) int {
+	a, err := parseRun(args, env, stderr)
+	if err != nil {
+		fmt.Fprintln(stderr, "lỗi tham số:", err)
+		return runBadIn
+	}
+	res, fail := execRun(ctx, a, env("ITABLE_DSN"))
+	if fail != nil {
+		fmt.Fprintln(stderr, fail.err)
+		return fail.code
+	}
+	b, _ := json.Marshal(res)
+	fmt.Fprintln(stdout, string(b))
+	return runOK
+}
+
+// execRun mở DB, nạp config + input rồi đánh giá hoặc dùng lại; không in gì.
+func execRun(ctx context.Context, a runArgs, dsn string) (runResult, *failure) {
+	pool, err := db.Open(ctx, dsn)
+	if err != nil {
+		return runResult{}, &failure{runDBErr, fmt.Errorf("lỗi DB: %w", err)}
+	}
+	defer pool.Close()
+	var ver *int
+	if a.hasVer {
+		ver = &a.configVer
+	}
+	cfg, err := configrepo.Load(ctx, pool, filepath.Join(a.schemas, "policy-config.v1.schema.json"), ver)
+	if err != nil {
+		return runResult{}, classify(err, "lỗi cấu hình")
+	}
+	in, err := adapter.DbInputAdapter{Pool: pool}.Load(ctx, a.snapshotID, cfg)
+	if err != nil {
+		return runResult{}, classify(err, "input sai")
+	}
+	return decide(ctx, pool, a, in, cfg)
+}
+
+// classify map lỗi về mã thoát: lỗi cấu hình/snapshot -> 1, còn lại (DB) -> 2.
+func classify(err error, label string) *failure {
+	for _, e := range []error{configrepo.ErrNoActiveConfig, configrepo.ErrConfigDraft, configrepo.ErrConfigNotFound,
+		configrepo.ErrConfigInvalid, adapter.ErrSnapshotNotFound, adapter.ErrCollectionFailed} {
+		if errors.Is(err, e) {
+			return &failure{runBadIn, fmt.Errorf("%s: %w", label, err)}
+		}
+	}
+	return &failure{runDBErr, fmt.Errorf("lỗi DB: %w", err)}
+}
+
+// decide so input_hash với run engine trước: trùng -> ghi run dùng lại, khác -> đánh giá và ghi mới.
+func decide(ctx context.Context, pool *pgxpool.Pool, a runArgs, in model.EngineInput, cfg configrepo.ConfigRef) (runResult, *failure) {
+	snap := writer.SnapshotRef{SnapshotID: a.snapshotID, SectionStatus: in.SectionStatus}
+	if err := pool.QueryRow(ctx, "SELECT server_id FROM snapshot WHERE snapshot_id = $1", a.snapshotID).Scan(&snap.ServerID); err != nil {
+		return runResult{}, &failure{runDBErr, fmt.Errorf("lỗi DB: %w", err)}
+	}
+	if in.Snapshot.RulesetVersionID != nil {
+		v := int64(*in.Snapshot.RulesetVersionID)
+		snap.RulesetVersionID = &v
+	}
+	hash := canon.InputHash(in, evaluator.EngineVersion)
+	prev, err := runstore.LastEngineRun(ctx, pool, snap.ServerID)
+	if err != nil {
+		return runResult{}, &failure{runDBErr, fmt.Errorf("lỗi DB: %w", err)}
+	}
+	if prev != nil && !a.force && prev.InputHash == hash {
+		return reuse(ctx, pool, snap, *prev, cfg)
+	}
+	return evaluate(ctx, pool, snap, in, cfg)
+}
+
+// reuse ghi run dùng lại và dựng kết quả từ run gốc.
+func reuse(ctx context.Context, pool *pgxpool.Pool, snap writer.SnapshotRef, prev runstore.RunRef, cfg configrepo.ConfigRef) (runResult, *failure) {
+	id, err := writer.WriteReused(ctx, pool, snap, prev, cfg)
+	if err != nil {
+		return runResult{}, &failure{runDBErr, fmt.Errorf("lỗi DB: %w", err)}
+	}
+	f, e, err := runstore.Counts(ctx, pool, prev.ID)
+	if err != nil {
+		return runResult{}, &failure{runDBErr, fmt.Errorf("lỗi DB: %w", err)}
+	}
+	src := prev.ID
+	return runResult{RunID: id, Reused: true, ReusedFromRunID: &src, ConfigVersion: cfg.Version,
+		EvaluatedPolicies: nonNil(prev.EvaluatedPolicies), Skipped: nonNilSkipped(prev.Skipped), Findings: f, Edges: e}, nil
+}
+
+// evaluate chạy lõi (bắt panic -> mã 3) rồi ghi kết quả.
+func evaluate(ctx context.Context, pool *pgxpool.Pool, snap writer.SnapshotRef, in model.EngineInput, cfg configrepo.ConfigRef) (res runResult, fail *failure) {
+	defer func() {
+		if r := recover(); r != nil {
+			fail = &failure{runEvalErr, fmt.Errorf("lỗi đánh giá: panic: %v", r)}
+		}
+	}()
+	out, err := evaluator.Evaluate(in, cfg.Config, evaluator.EngineVersion)
+	if err != nil {
+		return res, &failure{runEvalErr, fmt.Errorf("lỗi đánh giá: %w", err)}
+	}
+	evaluated := evaluatedPolicies(cfg, out.Skipped)
+	id, err := writer.Write(ctx, pool, snap, out, evaluated, cfg)
+	if err != nil {
+		return res, &failure{runDBErr, fmt.Errorf("lỗi DB: %w", err)}
+	}
+	return runResult{RunID: id, ConfigVersion: cfg.Version, EvaluatedPolicies: evaluated, Skipped: nonNilSkipped(out.Skipped),
+		Findings: len(out.Findings), Edges: len(out.Edges)}, nil
+}
+
+// evaluatedPolicies = policy đã đăng ký và bật trong config, trừ policy bị skipped.
+func evaluatedPolicies(cfg configrepo.ConfigRef, skipped []model.Skipped) []string {
+	skip := map[string]bool{}
+	for _, s := range skipped {
+		skip[s.PolicyCode] = true
+	}
+	out := []string{}
+	for _, p := range policy.Registry() {
+		if cfg.Config.Enabled(p.Code()) && !skip[p.Code()] {
+			out = append(out, p.Code())
+		}
+	}
+	return out
+}
+
+// nonNil đổi slice nil thành rỗng để JSON ra [].
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+// nonNilSkipped đổi slice nil thành rỗng để JSON ra [].
+func nonNilSkipped(s []model.Skipped) []model.Skipped {
+	if s == nil {
+		return []model.Skipped{}
+	}
+	return s
+}

@@ -1,0 +1,2 @@
+# Container lập lịch (vd supercronic) trong Compose; giờ khớp maintenance.daily_at (config/ingest.v1.yaml, D-097).
+0 3 * * * itable-ingest maintenance --scheduled

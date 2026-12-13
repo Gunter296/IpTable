@@ -1,0 +1,6 @@
+# IP : 10.58.100.82
+# DCIM name : db-10-58-100-82
+# OS (DCIM) : CentOS release 6.6
+# Manager : nghialt4
+# Status : COLLECTION_FAILED
+# Error : MODULE FAILURE

@@ -1,0 +1,748 @@
+{
+ "schema_version": "engine-input/1.1",
+ "server": {
+  "dcim_name": "gw-d",
+  "manager": "team-test",
+  "os_name": "CentOS Linux",
+  "os_version": "7 (Core)",
+  "kernel_release": "3.10.0-1160.el7.x86_64",
+  "arch": "x86_64",
+  "ip": "10.9.0.14"
+ },
+ "snapshot": {
+  "snapshot_id": null,
+  "collected_at": "2026-11-11T02:10:51Z",
+  "ruleset_version_id": null
+ },
+ "policy_config": {
+  "version": "1.0",
+  "sha256": "8e03bff13d0eb6be89a7a9b116ebe25e12f58ab4e51dd948b322f8fe488bef49",
+  "body": {
+   "version": "1.0",
+   "sensitive_ports": {
+    "tcp": [
+     [
+      22,
+      22
+     ],
+     [
+      23,
+      23
+     ],
+     [
+      3389,
+      3389
+     ],
+     [
+      5900,
+      5910
+     ],
+     [
+      2375,
+      2376
+     ],
+     [
+      6443,
+      6443
+     ],
+     [
+      10250,
+      10250
+     ],
+     [
+      2379,
+      2380
+     ],
+     [
+      6379,
+      6379
+     ],
+     [
+      26379,
+      26379
+     ],
+     [
+      3306,
+      3306
+     ],
+     [
+      5432,
+      5432
+     ],
+     [
+      1521,
+      1521
+     ],
+     [
+      27017,
+      27017
+     ],
+     [
+      9200,
+      9200
+     ],
+     [
+      9300,
+      9300
+     ],
+     [
+      11211,
+      11211
+     ],
+     [
+      111,
+      111
+     ],
+     [
+      8500,
+      8500
+     ],
+     [
+      9092,
+      9092
+     ],
+     [
+      5601,
+      5601
+     ],
+     [
+      15672,
+      15672
+     ],
+     [
+      8080,
+      8080
+     ],
+     [
+      8443,
+      8443
+     ]
+    ],
+    "udp": [
+     [
+      161,
+      162
+     ],
+     [
+      623,
+      623
+     ],
+     [
+      111,
+      111
+     ]
+    ]
+   },
+   "policies": {
+    "PUB-MGMT": {
+     "enabled": true
+    },
+    "ANY-MGMT": {
+     "enabled": true
+    },
+    "PUB-WIDE": {
+     "enabled": true
+    },
+    "PUB-SVC": {
+     "enabled": true
+    },
+    "TUNNEL": {
+     "enabled": true
+    },
+    "BROAD-MGMT": {
+     "enabled": true
+    },
+    "BROAD": {
+     "enabled": true
+    },
+    "ALL-PORTS": {
+     "enabled": true
+    },
+    "MANY-PORTS": {
+     "enabled": true
+    },
+    "FAKE-PRIVATE": {
+     "enabled": true
+    },
+    "BAD-RANGE": {
+     "enabled": true
+    },
+    "NO-FINAL-DROP": {
+     "enabled": true
+    },
+    "DOCKER-EXPOSED": {
+     "enabled": true
+    },
+    "K8S-NODEPORT-EXPOSED": {
+     "enabled": true
+    },
+    "IPV6-BYPASS": {
+     "enabled": true
+    },
+    "FORWARD-OPEN": {
+     "enabled": true
+    },
+    "FORWARD-LATERAL": {
+     "enabled": true
+    },
+    "SHADOWED": {
+     "enabled": true
+    },
+    "DEAD-AFTER-DROP": {
+     "enabled": true
+    },
+    "DRIFT": {
+     "enabled": true,
+     "severity": "low"
+    },
+    "REDUNDANT": {
+     "enabled": true
+    },
+    "DUPLICATE": {
+     "enabled": true
+    },
+    "CAPTURE-INCOMPLETE": {
+     "enabled": true
+    },
+    "COLLECTION-FAILED": {
+     "enabled": true
+    },
+    "STALE": {
+     "enabled": false
+    },
+    "K8S-CONTROL-PLANE": {
+     "enabled": false
+    }
+   },
+   "tunnel": {},
+   "thresholds": {
+    "max_ports_per_source": 2000
+   },
+   "context_exceptions": {}
+  }
+ },
+ "section_status": {
+  "COLLECTED_AT": "ok",
+  "OS_RELEASE": "ok",
+  "KERNEL": "ok",
+  "IPTABLES_BACKEND": "ok",
+  "IPTABLES_SAVE": "ok",
+  "IPTABLES_COMPLETENESS": "ok",
+  "LISTENING_SOCKETS": "ok",
+  "NET_INTERFACES": "ok",
+  "ROUTES": "ok",
+  "END": "empty",
+  "RULESET_RUNTIME_ip": "ok"
+ },
+ "rulesets": [
+  {
+   "schema_version": "canonical-ruleset/1.0",
+   "server_ip": "10.9.0.14",
+   "collected_at": "2026-11-11T02:10:51Z",
+   "source": {
+    "backend": "iptables-legacy",
+    "tool_version": "1.4.21",
+    "origin": "runtime",
+    "section_code": "IPTABLES_SAVE",
+    "family_scope": "ipv4"
+   },
+   "capture_quality": {
+    "status": "complete",
+    "expected_rules": 6,
+    "captured_rules": 6,
+    "note": null
+   },
+   "chains": [
+    {
+     "family": "ip",
+     "table": "filter",
+     "name": "INPUT",
+     "builtin": true,
+     "hook": "input",
+     "priority": 0,
+     "policy": "accept",
+     "origin_tag": "user",
+     "rules": [
+      {
+       "position": 1,
+       "file_line": 24,
+       "raw": "-A INPUT -p tcp -m tcp --dport 8080 -j CH-A",
+       "origin_tag": "user",
+       "match": {
+        "src": null,
+        "dst": null,
+        "src_neg": false,
+        "dst_neg": false,
+        "src_set": null,
+        "dst_set": null,
+        "src_set_neg": false,
+        "dst_set_neg": false,
+        "src_range_raw": null,
+        "dst_range_raw": null,
+        "proto": "tcp",
+        "proto_neg": false,
+        "sport": null,
+        "dport": [
+         [
+          8080,
+          8080
+         ]
+        ],
+        "any_port": null,
+        "port_neg": false,
+        "icmp_type": null,
+        "tcp_flags": null,
+        "in_if": null,
+        "out_if": null,
+        "in_if_neg": false,
+        "out_if_neg": false,
+        "physdev_in": null,
+        "physdev_out": null,
+        "physdev_is_bridged": null,
+        "state": null,
+        "state_neg": false,
+        "src_type": null,
+        "dst_type": null,
+        "addrtype_neg": false,
+        "mac_source": null,
+        "pkt_type": null,
+        "limit": null,
+        "unmodeled_matches": []
+       },
+       "verdict": {
+        "kind": "jump",
+        "target": "CH-A",
+        "options": {}
+       },
+       "counters": null,
+       "comment": null,
+       "match_precision": "exact",
+       "effective_match": "normal",
+       "fingerprint": "01a15f6ce40309ca",
+       "occurrence": 1,
+       "warnings": []
+      },
+      {
+       "position": 2,
+       "file_line": 27,
+       "raw": "-A INPUT ! -s 10.0.0.0/8 -p tcp -m tcp --dport 22 -j ACCEPT",
+       "origin_tag": "user",
+       "match": {
+        "src": [
+         "10.0.0.0/8"
+        ],
+        "dst": null,
+        "src_neg": true,
+        "dst_neg": false,
+        "src_set": null,
+        "dst_set": null,
+        "src_set_neg": false,
+        "dst_set_neg": false,
+        "src_range_raw": null,
+        "dst_range_raw": null,
+        "proto": "tcp",
+        "proto_neg": false,
+        "sport": null,
+        "dport": [
+         [
+          22,
+          22
+         ]
+        ],
+        "any_port": null,
+        "port_neg": false,
+        "icmp_type": null,
+        "tcp_flags": null,
+        "in_if": null,
+        "out_if": null,
+        "in_if_neg": false,
+        "out_if_neg": false,
+        "physdev_in": null,
+        "physdev_out": null,
+        "physdev_is_bridged": null,
+        "state": null,
+        "state_neg": false,
+        "src_type": null,
+        "dst_type": null,
+        "addrtype_neg": false,
+        "mac_source": null,
+        "pkt_type": null,
+        "limit": null,
+        "unmodeled_matches": []
+       },
+       "verdict": {
+        "kind": "accept",
+        "target": null,
+        "options": {}
+       },
+       "counters": null,
+       "comment": null,
+       "match_precision": "exact",
+       "effective_match": "normal",
+       "fingerprint": "5d077ff15c755438",
+       "occurrence": 1,
+       "warnings": []
+      },
+      {
+       "position": 3,
+       "file_line": 28,
+       "raw": "-A INPUT -s 10.1.0.0/16 -p tcp -m tcp --dport 22 -j DROP",
+       "origin_tag": "user",
+       "match": {
+        "src": [
+         "10.1.0.0/16"
+        ],
+        "dst": null,
+        "src_neg": false,
+        "dst_neg": false,
+        "src_set": null,
+        "dst_set": null,
+        "src_set_neg": false,
+        "dst_set_neg": false,
+        "src_range_raw": null,
+        "dst_range_raw": null,
+        "proto": "tcp",
+        "proto_neg": false,
+        "sport": null,
+        "dport": [
+         [
+          22,
+          22
+         ]
+        ],
+        "any_port": null,
+        "port_neg": false,
+        "icmp_type": null,
+        "tcp_flags": null,
+        "in_if": null,
+        "out_if": null,
+        "in_if_neg": false,
+        "out_if_neg": false,
+        "physdev_in": null,
+        "physdev_out": null,
+        "physdev_is_bridged": null,
+        "state": null,
+        "state_neg": false,
+        "src_type": null,
+        "dst_type": null,
+        "addrtype_neg": false,
+        "mac_source": null,
+        "pkt_type": null,
+        "limit": null,
+        "unmodeled_matches": []
+       },
+       "verdict": {
+        "kind": "drop",
+        "target": null,
+        "options": {}
+       },
+       "counters": null,
+       "comment": null,
+       "match_precision": "exact",
+       "effective_match": "normal",
+       "fingerprint": "351eea4dda2912ea",
+       "occurrence": 1,
+       "warnings": []
+      },
+      {
+       "position": 4,
+       "file_line": 29,
+       "raw": "-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT",
+       "origin_tag": "user",
+       "match": {
+        "src": null,
+        "dst": null,
+        "src_neg": false,
+        "dst_neg": false,
+        "src_set": null,
+        "dst_set": null,
+        "src_set_neg": false,
+        "dst_set_neg": false,
+        "src_range_raw": null,
+        "dst_range_raw": null,
+        "proto": "tcp",
+        "proto_neg": false,
+        "sport": null,
+        "dport": [
+         [
+          22,
+          22
+         ]
+        ],
+        "any_port": null,
+        "port_neg": false,
+        "icmp_type": null,
+        "tcp_flags": null,
+        "in_if": null,
+        "out_if": null,
+        "in_if_neg": false,
+        "out_if_neg": false,
+        "physdev_in": null,
+        "physdev_out": null,
+        "physdev_is_bridged": null,
+        "state": null,
+        "state_neg": false,
+        "src_type": null,
+        "dst_type": null,
+        "addrtype_neg": false,
+        "mac_source": null,
+        "pkt_type": null,
+        "limit": null,
+        "unmodeled_matches": []
+       },
+       "verdict": {
+        "kind": "accept",
+        "target": null,
+        "options": {}
+       },
+       "counters": null,
+       "comment": null,
+       "match_precision": "exact",
+       "effective_match": "normal",
+       "fingerprint": "34958dd1ac31ab16",
+       "occurrence": 1,
+       "warnings": []
+      }
+     ]
+    },
+    {
+     "family": "ip",
+     "table": "filter",
+     "name": "FORWARD",
+     "builtin": true,
+     "hook": "forward",
+     "priority": 0,
+     "policy": "accept",
+     "origin_tag": "user",
+     "rules": []
+    },
+    {
+     "family": "ip",
+     "table": "filter",
+     "name": "OUTPUT",
+     "builtin": true,
+     "hook": "output",
+     "priority": 0,
+     "policy": "accept",
+     "origin_tag": "user",
+     "rules": []
+    },
+    {
+     "family": "ip",
+     "table": "filter",
+     "name": "CH-A",
+     "builtin": false,
+     "hook": null,
+     "priority": null,
+     "policy": null,
+     "origin_tag": "user",
+     "rules": [
+      {
+       "position": 1,
+       "file_line": 25,
+       "raw": "-A CH-A -j CH-B",
+       "origin_tag": "user",
+       "match": {
+        "src": null,
+        "dst": null,
+        "src_neg": false,
+        "dst_neg": false,
+        "src_set": null,
+        "dst_set": null,
+        "src_set_neg": false,
+        "dst_set_neg": false,
+        "src_range_raw": null,
+        "dst_range_raw": null,
+        "proto": null,
+        "proto_neg": false,
+        "sport": null,
+        "dport": null,
+        "any_port": null,
+        "port_neg": false,
+        "icmp_type": null,
+        "tcp_flags": null,
+        "in_if": null,
+        "out_if": null,
+        "in_if_neg": false,
+        "out_if_neg": false,
+        "physdev_in": null,
+        "physdev_out": null,
+        "physdev_is_bridged": null,
+        "state": null,
+        "state_neg": false,
+        "src_type": null,
+        "dst_type": null,
+        "addrtype_neg": false,
+        "mac_source": null,
+        "pkt_type": null,
+        "limit": null,
+        "unmodeled_matches": []
+       },
+       "verdict": {
+        "kind": "jump",
+        "target": "CH-B",
+        "options": {}
+       },
+       "counters": null,
+       "comment": null,
+       "match_precision": "exact",
+       "effective_match": "normal",
+       "fingerprint": "fd8701a4ea6e3bc1",
+       "occurrence": 1,
+       "warnings": []
+      }
+     ]
+    },
+    {
+     "family": "ip",
+     "table": "filter",
+     "name": "CH-B",
+     "builtin": false,
+     "hook": null,
+     "priority": null,
+     "policy": null,
+     "origin_tag": "user",
+     "rules": [
+      {
+       "position": 1,
+       "file_line": 26,
+       "raw": "-A CH-B -j CH-A",
+       "origin_tag": "user",
+       "match": {
+        "src": null,
+        "dst": null,
+        "src_neg": false,
+        "dst_neg": false,
+        "src_set": null,
+        "dst_set": null,
+        "src_set_neg": false,
+        "dst_set_neg": false,
+        "src_range_raw": null,
+        "dst_range_raw": null,
+        "proto": null,
+        "proto_neg": false,
+        "sport": null,
+        "dport": null,
+        "any_port": null,
+        "port_neg": false,
+        "icmp_type": null,
+        "tcp_flags": null,
+        "in_if": null,
+        "out_if": null,
+        "in_if_neg": false,
+        "out_if_neg": false,
+        "physdev_in": null,
+        "physdev_out": null,
+        "physdev_is_bridged": null,
+        "state": null,
+        "state_neg": false,
+        "src_type": null,
+        "dst_type": null,
+        "addrtype_neg": false,
+        "mac_source": null,
+        "pkt_type": null,
+        "limit": null,
+        "unmodeled_matches": []
+       },
+       "verdict": {
+        "kind": "jump",
+        "target": "CH-A",
+        "options": {}
+       },
+       "counters": null,
+       "comment": null,
+       "match_precision": "exact",
+       "effective_match": "normal",
+       "fingerprint": "0bb48245cf92aaf5",
+       "occurrence": 1,
+       "warnings": []
+      }
+     ]
+    }
+   ],
+   "sets": []
+  }
+ ],
+ "persistent_rulesets": [],
+ "context": {
+  "interfaces": [
+   {
+    "name": "lo",
+    "state": "unknown",
+    "kind": "loopback",
+    "addrs": [
+     {
+      "family": "ip",
+      "cidr": "127.0.0.1/8",
+      "scope": "host"
+     },
+     {
+      "family": "ip6",
+      "cidr": "::1/128",
+      "scope": "host"
+     }
+    ]
+   },
+   {
+    "name": "eth0",
+    "state": "up",
+    "kind": null,
+    "addrs": [
+     {
+      "family": "ip",
+      "cidr": "10.9.0.14/24",
+      "scope": "global"
+     },
+     {
+      "family": "ip6",
+      "cidr": "fe80::ff:fe00:14/64",
+      "scope": "link"
+     }
+    ]
+   }
+  ],
+  "routes": [
+   {
+    "family": "ip",
+    "table": "main",
+    "dst": null,
+    "gateway": "10.9.0.1",
+    "dev": "eth0",
+    "proto": "static",
+    "scope": null
+   }
+  ],
+  "ip_rules": [],
+  "listens": [
+   {
+    "proto": "tcp",
+    "family": "ip",
+    "bind_addr": "0.0.0.0",
+    "port": 22,
+    "v6only": null,
+    "exe": null,
+    "user": null
+   }
+  ],
+  "sysctl": {
+   "ip_forward": null,
+   "ipv6_forward": null,
+   "disable_ipv6": null,
+   "bridge_nf_call_iptables": null,
+   "bridge_nf_call_ip6tables": null
+  },
+  "docker_publish": [],
+  "capture": [
+   {
+    "family": "ip",
+    "table": "filter",
+    "expected_rules": 6,
+    "captured_rules": 6
+   }
+  ],
+  "processes": []
+ },
+ "derived": {
+  "k8s_node_ranges": null
+ }
+}

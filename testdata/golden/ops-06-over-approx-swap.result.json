@@ -1,0 +1,176 @@
+{
+  "edges": [
+    {
+      "blocked_by": [
+        {
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "c3c794d146ba5c21",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A INPUT #1 -j drop",
+            "table": "filter"
+          },
+          "src_cidr": "10.1.0.0/16"
+        }
+      ],
+      "confidence": "full",
+      "dport": null,
+      "dst": null,
+      "edge_key": "5d48c7045f182c3fb5097462",
+      "effectiveness": "uncertain",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": null,
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "6d4b6bc11efd5117",
+        "occurrence": 1,
+        "position": 2,
+        "raw": "-A INPUT #2 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "10.0.0.0/16",
+        "10.2.0.0/15",
+        "10.4.0.0/14",
+        "10.8.0.0/13",
+        "10.16.0.0/12",
+        "10.32.0.0/11",
+        "10.64.0.0/10",
+        "10.128.0.0/9"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "đổi chỗ làm đổi kết quả (A)",
+          "kind": "related_rule",
+          "role": "swapped_meaningful",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "c3c794d146ba5c21",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A INPUT #1 -j drop",
+            "table": "filter"
+          }
+        },
+        {
+          "detail": "đổi chỗ làm đổi kết quả (B)",
+          "kind": "related_rule",
+          "role": "swapped_meaningful",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "6d4b6bc11efd5117",
+            "occurrence": 1,
+            "position": 2,
+            "raw": "-A INPUT #2 -j accept",
+            "table": "filter"
+          }
+        }
+      ],
+      "finding_key": "b1fb240e310ba17d10a96fb5",
+      "message": "Rule đang chạy khác cấu hình lưu: reboot sẽ đổi hành vi",
+      "policy_code": "DRIFT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "low",
+      "subject": {
+        "chain": "INPUT",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "partial",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "10.0.0.0/16",
+              "10.128.0.0/9",
+              "10.16.0.0/12",
+              "10.2.0.0/15",
+              "10.32.0.0/11",
+              "10.4.0.0/14",
+              "10.64.0.0/10",
+              "10.8.0.0/13"
+            ],
+            "part": "priv"
+          },
+          "detail": "CIDR private: 10.0.0.0/16, 10.128.0.0/9, 10.16.0.0/12, 10.2.0.0/15, 10.32.0.0/11, 10.4.0.0/14, 10.64.0.0/10, 10.8.0.0/13",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "b6130499f8323650751b6850",
+      "message": "Nguồn private được ACCEPT vào mọi port",
+      "policy_code": "ALL-PORTS",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "6d4b6bc11efd5117",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT #2 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    }
+  ],
+  "input_hash": "d77a9d5542c0f5d166b67f7ee85fe766a538c36e1a3b23d135200cf9cda01e46",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "192.0.2.30",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

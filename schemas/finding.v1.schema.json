@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://itablev2.local/schemas/finding.v1.schema.json",
+  "title": "ItableV2 Finding v1",
+  "description": "Theo D-083 (bump 1.1 từ D-036). Contract (3) Engine -> Web/báo cáo. Một file = kết quả đánh giá một ruleset của một server. finding_key ổn định qua snapshot: không dựa vào position (seq). finding/1.1 thêm primary, primary_key (finding chính/phụ cùng subject_key, scope rule).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "engine_version", "server_ip", "ruleset", "findings"],
+  "properties": {
+    "schema_version": { "const": "finding/1.1" },
+    "engine_version": { "type": "string" },
+    "policy_set_version": { "type": "string" },
+    "server_ip": { "type": "string", "format": "ipv4" },
+    "ruleset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["collected_at", "section_code", "capture_quality"],
+      "properties": {
+        "collected_at": { "type": "string", "format": "date-time" },
+        "section_code": { "type": "string" },
+        "capture_quality": { "enum": ["complete", "incomplete", "unknown"] },
+        "version_id": { "type": ["integer", "null"], "description": "Điền bởi Loader khi ghi DB" }
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+  },
+  "$defs": {
+    "ruleRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["family", "table", "chain", "fingerprint", "occurrence", "position", "raw"],
+      "properties": {
+        "family": { "type": "string" },
+        "table": { "type": "string" },
+        "chain": { "type": "string" },
+        "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "occurrence": { "type": "integer", "minimum": 1 },
+        "position": { "type": "integer", "minimum": 1, "description": "Chỉ để hiển thị, không dùng trong finding_key" },
+        "file_line": { "type": ["integer", "null"] },
+        "raw": { "type": "string" },
+        "comment": { "type": ["string", "null"] }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "detail"],
+      "properties": {
+        "kind": { "enum": ["related_rule", "listen_socket", "exposure", "address", "route", "service", "count", "note"] },
+        "role": { "type": ["string", "null"], "description": "vd: shadowed_by, duplicate_of, redundant_by, matched_by" },
+        "rule": { "$ref": "#/$defs/ruleRef" },
+        "detail": { "type": "string" },
+        "data": { "type": "object" }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope"],
+      "properties": {
+        "scope": { "enum": ["rule", "chain", "host", "listen", "exposure"] },
+        "rule": { "$ref": "#/$defs/ruleRef" },
+        "family": { "type": ["string", "null"] },
+        "table": { "type": ["string", "null"] },
+        "chain": { "type": ["string", "null"] },
+        "proto": { "type": ["string", "null"] },
+        "port": { "type": ["integer", "null"] },
+        "ref_name": { "type": ["string", "null"] }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["finding_key", "policy_code", "severity", "confidence", "subject", "message", "evidence", "primary", "primary_key"],
+      "properties": {
+        "finding_key": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{24}$",
+          "description": "sha256(server_ip | policy_code | subject_key)[:24]. subject_key: rule = family|table|chain|fingerprint|occurrence; chain = family|table|chain; host = '-'; listen = proto|port; exposure = proto|port|ref_name"
+        },
+        "policy_code": { "type": "string", "pattern": "^[A-Z0-9-]+$" },
+        "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+        "confidence": { "enum": ["full", "partial"], "description": "partial khi dựa vào rule over_approx hoặc ruleset incomplete (D-009)" },
+        "subject": { "$ref": "#/$defs/subject" },
+        "message": { "type": "string" },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+        "primary": {
+          "type": "boolean",
+          "description": "D-036: trong các finding cùng subject_key (scope rule) finding severity cao nhất là chính (true); bằng severity lấy policy đứng trước trong policy.v1.yaml. Mọi finding không thuộc nhóm cùng subject_key là true. Báo cáo, đếm, chấm điểm chỉ dùng primary = true."
+        },
+        "primary_key": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{24}$",
+          "description": "finding_key của finding chính khi primary = false; null khi primary = true."
+        },
+        "lifecycle": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "description": "Do Loader điền khi so với lần đánh giá trước; Engine để null",
+          "properties": {
+            "status": { "enum": ["new", "open", "resolved", "reopened"] },
+            "first_seen_at": { "type": "string", "format": "date-time" },
+            "last_seen_at": { "type": "string", "format": "date-time" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "primary": { "const": true } } },
+          "then": { "properties": { "primary_key": { "type": "null" } } },
+          "else": { "properties": { "primary_key": { "type": "string" } } }
+        }
+      ]
+    }
+  }
+}

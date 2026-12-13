@@ -1,0 +1,10 @@
+[project]
+name = "itable-parser"
+version = "0.3.0"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2", "jsonschema>=4"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["samples: cần dữ liệu thật data/result 1111 (bị skip nếu thiếu)"]
+pythonpath = ["."]

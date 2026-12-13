@@ -1,0 +1,549 @@
+{
+  "edges": [
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          8081,
+          8081
+        ]
+      ],
+      "dst": [
+        "172.17.0.2/32"
+      ],
+      "edge_key": "4904c11d78a93a20c0b0cad4",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "publish",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": {
+        "container_ip": "172.17.0.2",
+        "container_name": null,
+        "container_port": 80
+      },
+      "rule": {
+        "chain": "FORWARD",
+        "family": "ip",
+        "fingerprint": "6666666666666666",
+        "occurrence": 1,
+        "position": 1,
+        "raw": "-A FORWARD -d 172.17.0.2/32 -p tcp -m tcp --dport 80 -j ACCEPT",
+        "table": "filter"
+      },
+      "src": null,
+      "src_neg": false
+    },
+    {
+      "blocked_by": [
+        {
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "2222222222222222",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A INPUT -s 198.51.100.0/24 -j DROP",
+            "table": "filter"
+          },
+          "src_cidr": "198.51.100.0/24"
+        }
+      ],
+      "confidence": "full",
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "ab8f9311fa2b66bd62e9a2d7",
+      "effectiveness": "partial",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "3333333333333333",
+        "occurrence": 1,
+        "position": 2,
+        "raw": "-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT",
+        "table": "filter"
+      },
+      "src": [
+        "0.0.0.0/1",
+        "128.0.0.0/2",
+        "192.0.0.0/6",
+        "196.0.0.0/7",
+        "198.0.0.0/11",
+        "198.32.0.0/12",
+        "198.48.0.0/15",
+        "198.50.0.0/16",
+        "198.51.0.0/18",
+        "198.51.64.0/19",
+        "198.51.96.0/22",
+        "198.51.101.0/24",
+        "198.51.102.0/23",
+        "198.51.104.0/21",
+        "198.51.112.0/20",
+        "198.51.128.0/17",
+        "198.52.0.0/14",
+        "198.56.0.0/13",
+        "198.64.0.0/10",
+        "198.128.0.0/9",
+        "199.0.0.0/8",
+        "200.0.0.0/5",
+        "208.0.0.0/4",
+        "224.0.0.0/3"
+      ],
+      "src_neg": false
+    },
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          8080,
+          8080
+        ]
+      ],
+      "dst": null,
+      "edge_key": "d8a613ba950d8978befa5164",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [
+        {
+          "chain": "INPUT",
+          "position": 3
+        }
+      ],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "USER",
+        "family": "ip",
+        "fingerprint": "5555555555555555",
+        "occurrence": 1,
+        "position": 1,
+        "raw": "-A USER -s 192.0.2.0/24 -j ACCEPT",
+        "table": "filter"
+      },
+      "src": [
+        "192.0.2.0/24"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "10.0.0.0/8",
+              "127.0.0.0/8",
+              "169.254.0.0/16",
+              "172.16.0.0/12",
+              "192.168.0.0/16"
+            ],
+            "part": "priv"
+          },
+          "detail": "CIDR private: 10.0.0.0/8, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "26761784929164016e1dc541",
+      "message": "Khối private rộng được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "BROAD-MGMT",
+      "primary": false,
+      "primary_key": "9a72ba2b71948373c1685379",
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "3333333333333333",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "container_ip": "172.17.0.2",
+            "container_port": 80,
+            "host_ports": "8081",
+            "proto": "tcp"
+          },
+          "detail": "cạnh publish 8081/tcp → 172.17.0.2:80",
+          "kind": "exposure"
+        },
+        {
+          "detail": "DOCKER-USER không có rule",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "5f722a3b4f151eb00817757a",
+      "message": "Cổng publish 8081/tcp → 172.17.0.2:80 mở cho mọi nguồn",
+      "policy_code": "DOCKER-EXPOSED",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "PREROUTING",
+          "family": "ip",
+          "fingerprint": "1111111111111111",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A PREROUTING -p tcp -m tcp --dport 8081 -j DNAT --to-destination 172.17.0.2:80",
+          "table": "nat"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "192.0.2.0/24"
+            ]
+          },
+          "detail": "CIDR public: 192.0.2.0/24",
+          "kind": "address"
+        },
+        {
+          "detail": "lệnh jump trên đường đi",
+          "kind": "related_rule",
+          "role": "via_jump",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "4444444444444444",
+            "occurrence": 1,
+            "position": 3,
+            "raw": "-A INPUT -p tcp -m tcp --dport 8080 -j USER",
+            "table": "filter"
+          }
+        }
+      ],
+      "finding_key": "66b774742f9a4cd0f073debe",
+      "message": "Khối public rộng hoặc không giới hạn port được ACCEPT",
+      "policy_code": "PUB-WIDE",
+      "primary": false,
+      "primary_key": "6badeaaef289d39cf93d3cae",
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "USER",
+          "family": "ip",
+          "fingerprint": "5555555555555555",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A USER -s 192.0.2.0/24 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "192.0.2.0/24"
+            ]
+          },
+          "detail": "CIDR public: 192.0.2.0/24",
+          "kind": "address"
+        },
+        {
+          "detail": "lệnh jump trên đường đi",
+          "kind": "related_rule",
+          "role": "via_jump",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "4444444444444444",
+            "occurrence": 1,
+            "position": 3,
+            "raw": "-A INPUT -p tcp -m tcp --dport 8080 -j USER",
+            "table": "filter"
+          }
+        }
+      ],
+      "finding_key": "6badeaaef289d39cf93d3cae",
+      "message": "IP public được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "PUB-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "USER",
+          "family": "ip",
+          "fingerprint": "5555555555555555",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A USER -s 192.0.2.0/24 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "0.0.0.0/5",
+              "11.0.0.0/8",
+              "112.0.0.0/5",
+              "12.0.0.0/6",
+              "120.0.0.0/6",
+              "124.0.0.0/7",
+              "126.0.0.0/8",
+              "128.0.0.0/3",
+              "16.0.0.0/4",
+              "160.0.0.0/5",
+              "168.0.0.0/8",
+              "169.0.0.0/9",
+              "169.128.0.0/10",
+              "169.192.0.0/11",
+              "169.224.0.0/12",
+              "169.240.0.0/13",
+              "169.248.0.0/14",
+              "169.252.0.0/15",
+              "169.255.0.0/16",
+              "170.0.0.0/7",
+              "172.0.0.0/12",
+              "172.128.0.0/9",
+              "172.32.0.0/11",
+              "172.64.0.0/10",
+              "173.0.0.0/8",
+              "174.0.0.0/7",
+              "176.0.0.0/4",
+              "192.0.0.0/9",
+              "192.128.0.0/11",
+              "192.160.0.0/13",
+              "192.169.0.0/16",
+              "192.170.0.0/15",
+              "192.172.0.0/14",
+              "192.176.0.0/12",
+              "192.192.0.0/10",
+              "193.0.0.0/8",
+              "194.0.0.0/7",
+              "196.0.0.0/7",
+              "198.0.0.0/11",
+              "198.128.0.0/9",
+              "198.32.0.0/12",
+              "198.48.0.0/15",
+              "198.50.0.0/16",
+              "198.51.0.0/18",
+              "198.51.101.0/24",
+              "198.51.102.0/23",
+              "198.51.104.0/21",
+              "198.51.112.0/20",
+              "198.51.128.0/17",
+              "198.51.64.0/19",
+              "198.51.96.0/22",
+              "198.52.0.0/14",
+              "198.56.0.0/13",
+              "198.64.0.0/10",
+              "199.0.0.0/8",
+              "200.0.0.0/5",
+              "208.0.0.0/4",
+              "224.0.0.0/3",
+              "32.0.0.0/3",
+              "64.0.0.0/3",
+              "8.0.0.0/7",
+              "96.0.0.0/4"
+            ]
+          },
+          "detail": "CIDR public: 0.0.0.0/5, 11.0.0.0/8, 112.0.0.0/5, 12.0.0.0/6, 120.0.0.0/6, 124.0.0.0/7, 126.0.0.0/8, 128.0.0.0/3, 16.0.0.0/4, 160.0.0.0/5, 168.0.0.0/8, 169.0.0.0/9, 169.128.0.0/10, 169.192.0.0/11, 169.224.0.0/12, 169.240.0.0/13, 169.248.0.0/14, 169.252.0.0/15, 169.255.0.0/16, 170.0.0.0/7, 172.0.0.0/12, 172.128.0.0/9, 172.32.0.0/11, 172.64.0.0/10, 173.0.0.0/8, 174.0.0.0/7, 176.0.0.0/4, 192.0.0.0/9, 192.128.0.0/11, 192.160.0.0/13, 192.169.0.0/16, 192.170.0.0/15, 192.172.0.0/14, 192.176.0.0/12, 192.192.0.0/10, 193.0.0.0/8, 194.0.0.0/7, 196.0.0.0/7, 198.0.0.0/11, 198.128.0.0/9, 198.32.0.0/12, 198.48.0.0/15, 198.50.0.0/16, 198.51.0.0/18, 198.51.101.0/24, 198.51.102.0/23, 198.51.104.0/21, 198.51.112.0/20, 198.51.128.0/17, 198.51.64.0/19, 198.51.96.0/22, 198.52.0.0/14, 198.56.0.0/13, 198.64.0.0/10, 199.0.0.0/8, 200.0.0.0/5, 208.0.0.0/4, 224.0.0.0/3, 32.0.0.0/3, 64.0.0.0/3, 8.0.0.0/7, 96.0.0.0/4",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "874eeefce6e776475ecbcc8e",
+      "message": "Khối public rộng hoặc không giới hạn port được ACCEPT",
+      "policy_code": "PUB-WIDE",
+      "primary": false,
+      "primary_key": "9a72ba2b71948373c1685379",
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "3333333333333333",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "0.0.0.0/5",
+              "11.0.0.0/8",
+              "112.0.0.0/5",
+              "12.0.0.0/6",
+              "120.0.0.0/6",
+              "124.0.0.0/7",
+              "126.0.0.0/8",
+              "128.0.0.0/3",
+              "16.0.0.0/4",
+              "160.0.0.0/5",
+              "168.0.0.0/8",
+              "169.0.0.0/9",
+              "169.128.0.0/10",
+              "169.192.0.0/11",
+              "169.224.0.0/12",
+              "169.240.0.0/13",
+              "169.248.0.0/14",
+              "169.252.0.0/15",
+              "169.255.0.0/16",
+              "170.0.0.0/7",
+              "172.0.0.0/12",
+              "172.128.0.0/9",
+              "172.32.0.0/11",
+              "172.64.0.0/10",
+              "173.0.0.0/8",
+              "174.0.0.0/7",
+              "176.0.0.0/4",
+              "192.0.0.0/9",
+              "192.128.0.0/11",
+              "192.160.0.0/13",
+              "192.169.0.0/16",
+              "192.170.0.0/15",
+              "192.172.0.0/14",
+              "192.176.0.0/12",
+              "192.192.0.0/10",
+              "193.0.0.0/8",
+              "194.0.0.0/7",
+              "196.0.0.0/7",
+              "198.0.0.0/11",
+              "198.128.0.0/9",
+              "198.32.0.0/12",
+              "198.48.0.0/15",
+              "198.50.0.0/16",
+              "198.51.0.0/18",
+              "198.51.101.0/24",
+              "198.51.102.0/23",
+              "198.51.104.0/21",
+              "198.51.112.0/20",
+              "198.51.128.0/17",
+              "198.51.64.0/19",
+              "198.51.96.0/22",
+              "198.52.0.0/14",
+              "198.56.0.0/13",
+              "198.64.0.0/10",
+              "199.0.0.0/8",
+              "200.0.0.0/5",
+              "208.0.0.0/4",
+              "224.0.0.0/3",
+              "32.0.0.0/3",
+              "64.0.0.0/3",
+              "8.0.0.0/7",
+              "96.0.0.0/4"
+            ]
+          },
+          "detail": "CIDR public: 0.0.0.0/5, 11.0.0.0/8, 112.0.0.0/5, 12.0.0.0/6, 120.0.0.0/6, 124.0.0.0/7, 126.0.0.0/8, 128.0.0.0/3, 16.0.0.0/4, 160.0.0.0/5, 168.0.0.0/8, 169.0.0.0/9, 169.128.0.0/10, 169.192.0.0/11, 169.224.0.0/12, 169.240.0.0/13, 169.248.0.0/14, 169.252.0.0/15, 169.255.0.0/16, 170.0.0.0/7, 172.0.0.0/12, 172.128.0.0/9, 172.32.0.0/11, 172.64.0.0/10, 173.0.0.0/8, 174.0.0.0/7, 176.0.0.0/4, 192.0.0.0/9, 192.128.0.0/11, 192.160.0.0/13, 192.169.0.0/16, 192.170.0.0/15, 192.172.0.0/14, 192.176.0.0/12, 192.192.0.0/10, 193.0.0.0/8, 194.0.0.0/7, 196.0.0.0/7, 198.0.0.0/11, 198.128.0.0/9, 198.32.0.0/12, 198.48.0.0/15, 198.50.0.0/16, 198.51.0.0/18, 198.51.101.0/24, 198.51.102.0/23, 198.51.104.0/21, 198.51.112.0/20, 198.51.128.0/17, 198.51.64.0/19, 198.51.96.0/22, 198.52.0.0/14, 198.56.0.0/13, 198.64.0.0/10, 199.0.0.0/8, 200.0.0.0/5, 208.0.0.0/4, 224.0.0.0/3, 32.0.0.0/3, 64.0.0.0/3, 8.0.0.0/7, 96.0.0.0/4",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "9a72ba2b71948373c1685379",
+      "message": "IP public được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "PUB-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "3333333333333333",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    }
+  ],
+  "input_hash": "adafc389cbfbe509a22799b7730aa86c71bc566806f8ea25cf4bcbbf9be1d230",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "10.0.0.5",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

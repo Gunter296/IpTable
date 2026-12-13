@@ -1,0 +1,180 @@
+{
+  "schema_version": "engine-input/1.1",
+  "server": {
+    "ip": "192.0.2.10"
+  },
+  "snapshot": {
+    "snapshot_id": 1,
+    "collected_at": "2026-12-09T00:00:00Z",
+    "ruleset_version_id": 1
+  },
+  "policy_config": {
+    "version": "1.1",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "section_status": {
+    "RULESET_RUNTIME_ip": "ok"
+  },
+  "rulesets": [
+    {
+      "schema_version": "canonical-ruleset/1.0",
+      "server_ip": "192.0.2.10",
+      "collected_at": "2026-12-09T00:00:00Z",
+      "source": {
+        "backend": "iptables-legacy",
+        "origin": "runtime",
+        "section_code": "IPTABLES_SAVE"
+      },
+      "capture_quality": {
+        "status": "complete"
+      },
+      "chains": [
+        {
+          "family": "ip",
+          "table": "filter",
+          "name": "INPUT",
+          "builtin": true,
+          "hook": "input",
+          "priority": 0,
+          "policy": "accept",
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A INPUT #1 -j drop",
+              "origin_tag": "user",
+              "match": {
+                "src": [
+                  "192.0.2.0/24"
+                ],
+                "dst": null,
+                "proto": null,
+                "sport": null,
+                "dport": null,
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "drop"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "bd801961918e9a96",
+              "occurrence": 1
+            },
+            {
+              "position": 2,
+              "raw": "-A INPUT #2 -j jumpCHILD",
+              "origin_tag": "user",
+              "match": {
+                "src": [
+                  "192.0.2.0/24"
+                ],
+                "dst": null,
+                "proto": null,
+                "sport": null,
+                "dport": null,
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "jump",
+                "target": "CHILD"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "4e801ee66ce94242",
+              "occurrence": 1
+            }
+          ]
+        },
+        {
+          "family": "ip",
+          "table": "filter",
+          "name": "OUTPUT",
+          "builtin": true,
+          "hook": "output",
+          "priority": 0,
+          "policy": "accept",
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A OUTPUT #1 -j jumpCHILD",
+              "origin_tag": "user",
+              "match": {
+                "src": null,
+                "dst": null,
+                "proto": null,
+                "sport": null,
+                "dport": null,
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "jump",
+                "target": "CHILD"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "8d392e6fd3d32c62",
+              "occurrence": 1
+            }
+          ]
+        },
+        {
+          "family": "ip",
+          "table": "filter",
+          "name": "CHILD",
+          "builtin": false,
+          "hook": null,
+          "priority": null,
+          "policy": null,
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A CHILD #1 -j accept",
+              "origin_tag": "user",
+              "match": {
+                "src": [
+                  "192.0.2.0/24"
+                ],
+                "dst": null,
+                "proto": null,
+                "sport": null,
+                "dport": null,
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "accept"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "834ef30c01ed1439",
+              "occurrence": 1
+            }
+          ]
+        }
+      ],
+      "sets": []
+    }
+  ],
+  "persistent_rulesets": [],
+  "context": {
+    "interfaces": [],
+    "routes": [],
+    "ip_rules": [],
+    "listens": [],
+    "sysctl": {
+      "ip_forward": null,
+      "ipv6_forward": null,
+      "disable_ipv6": null,
+      "bridge_nf_call_iptables": null,
+      "bridge_nf_call_ip6tables": null
+    },
+    "docker_publish": [],
+    "capture": [],
+    "processes": []
+  },
+  "derived": {
+    "k8s_node_ranges": null
+  }
+}

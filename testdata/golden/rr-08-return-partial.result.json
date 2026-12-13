@@ -1,0 +1,190 @@
+{
+  "edges": [
+    {
+      "blocked_by": [
+        {
+          "rule": {
+            "chain": "USR",
+            "family": "ip",
+            "fingerprint": "e2237c653ac4d1b6",
+            "occurrence": 1,
+            "position": 2,
+            "raw": "-A USR #2 -j drop",
+            "table": "filter"
+          },
+          "src_cidr": "192.0.2.128/25"
+        }
+      ],
+      "confidence": "full",
+      "dport": null,
+      "dst": null,
+      "edge_key": "56ea00009a7ea7a75ed636e7",
+      "effectiveness": "partial",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [
+        {
+          "chain": "INPUT",
+          "position": 1
+        }
+      ],
+      "proto": null,
+      "publish_target": null,
+      "rule": {
+        "chain": "USR",
+        "family": "ip",
+        "fingerprint": "834ef30c01ed1439",
+        "occurrence": 1,
+        "position": 3,
+        "raw": "-A USR #3 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "192.0.2.0/25"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "listen: unknown",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "8f826c0b926ce4eea27e97cb",
+      "message": "Chain INPUT không có DROP/REJECT tổng quát ở cuối",
+      "policy_code": "NO-FINAL-DROP",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "chain": "INPUT",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "partial",
+      "evidence": [
+        {
+          "detail": "-A USR #1 -j return",
+          "kind": "related_rule",
+          "role": "primary_cover",
+          "rule": {
+            "chain": "USR",
+            "family": "ip",
+            "fingerprint": "5341d7baf02e5e51",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A USR #1 -j return",
+            "table": "filter"
+          }
+        },
+        {
+          "detail": "-A USR #2 -j drop",
+          "kind": "related_rule",
+          "role": "covered_by",
+          "rule": {
+            "chain": "USR",
+            "family": "ip",
+            "fingerprint": "e2237c653ac4d1b6",
+            "occurrence": 1,
+            "position": 2,
+            "raw": "-A USR #2 -j drop",
+            "table": "filter"
+          }
+        },
+        {
+          "detail": "INPUT:1 > USR",
+          "kind": "note",
+          "role": "jump_path"
+        }
+      ],
+      "finding_key": "c63bce8022dd38275240798a",
+      "message": "Rule bị che hoàn toàn bởi rule đứng trước có action ngược nên không có tác dụng",
+      "policy_code": "SHADOWED",
+      "primary": true,
+      "primary_key": null,
+      "severity": "medium",
+      "subject": {
+        "rule": {
+          "chain": "USR",
+          "family": "ip",
+          "fingerprint": "834ef30c01ed1439",
+          "occurrence": 1,
+          "position": 3,
+          "raw": "-A USR #3 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    }
+  ],
+  "input_hash": "a5cb2dfe0ad6dd1f7afaeb453e33cdbca7fce2c52179612fde21e5462c11fe7e",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "192.0.2.10",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "ROUTES",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "FAKE-PRIVATE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

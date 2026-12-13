@@ -1,0 +1,468 @@
+{
+  "edges": [
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "19f6260fbfd8138a4ea43ff1",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "c8935a57319bef13",
+        "occurrence": 1,
+        "position": 5,
+        "raw": "-A INPUT #5 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "10.0.1.0/26"
+      ],
+      "src_neg": false
+    },
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "7281b84cbfc7ebf6bb597352",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "fee22c2d83fa934d",
+        "occurrence": 1,
+        "position": 2,
+        "raw": "-A INPUT #2 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "10.0.0.64/26"
+      ],
+      "src_neg": false
+    },
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "981740e6a649d5d593d0488d",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "5a5567f41cf4b12c",
+        "occurrence": 1,
+        "position": 6,
+        "raw": "-A INPUT #6 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "10.0.1.64/26"
+      ],
+      "src_neg": false
+    },
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "9a82b523699177f63fbbaffe",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "57e1f637450e4d4e",
+        "occurrence": 1,
+        "position": 4,
+        "raw": "-A INPUT #4 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "10.0.0.192/26"
+      ],
+      "src_neg": false
+    },
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "a90d0be1c7f135c2ec04ad49",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "029a6292e641fb92",
+        "occurrence": 1,
+        "position": 3,
+        "raw": "-A INPUT #3 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "10.0.0.128/26"
+      ],
+      "src_neg": false
+    },
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "bd59061ef596cc369bbecb11",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "aad9e56aecef9c53",
+        "occurrence": 1,
+        "position": 8,
+        "raw": "-A INPUT #8 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "10.0.1.192/26"
+      ],
+      "src_neg": false
+    },
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "c210b196d242be4d63309f69",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "fe4abf61c313c2df",
+        "occurrence": 1,
+        "position": 1,
+        "raw": "-A INPUT #1 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "10.0.0.0/26"
+      ],
+      "src_neg": false
+    },
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "d2e3e5b7754638516b28e426",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "2e0e5510501694b2",
+        "occurrence": 1,
+        "position": 7,
+        "raw": "-A INPUT #7 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "10.0.1.128/26"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "10.0.0.0/23"
+            ]
+          },
+          "detail": "khối nguồn gộp: 10.0.0.0/23",
+          "kind": "address"
+        },
+        {
+          "detail": "sinh finding vì mã policy mới so với các rule góp vào",
+          "kind": "note"
+        },
+        {
+          "detail": "8 rule góp vào, port 22",
+          "kind": "count"
+        },
+        {
+          "detail": "rule góp vào khối",
+          "kind": "related_rule",
+          "role": "merged_from",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "fe4abf61c313c2df",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A INPUT #1 -j accept",
+            "table": "filter"
+          }
+        },
+        {
+          "detail": "rule góp vào khối",
+          "kind": "related_rule",
+          "role": "merged_from",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "fee22c2d83fa934d",
+            "occurrence": 1,
+            "position": 2,
+            "raw": "-A INPUT #2 -j accept",
+            "table": "filter"
+          }
+        },
+        {
+          "detail": "rule góp vào khối",
+          "kind": "related_rule",
+          "role": "merged_from",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "029a6292e641fb92",
+            "occurrence": 1,
+            "position": 3,
+            "raw": "-A INPUT #3 -j accept",
+            "table": "filter"
+          }
+        },
+        {
+          "detail": "rule góp vào khối",
+          "kind": "related_rule",
+          "role": "merged_from",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "57e1f637450e4d4e",
+            "occurrence": 1,
+            "position": 4,
+            "raw": "-A INPUT #4 -j accept",
+            "table": "filter"
+          }
+        },
+        {
+          "detail": "rule góp vào khối",
+          "kind": "related_rule",
+          "role": "merged_from",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "c8935a57319bef13",
+            "occurrence": 1,
+            "position": 5,
+            "raw": "-A INPUT #5 -j accept",
+            "table": "filter"
+          }
+        },
+        {
+          "detail": "rule góp vào khối",
+          "kind": "related_rule",
+          "role": "merged_from",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "5a5567f41cf4b12c",
+            "occurrence": 1,
+            "position": 6,
+            "raw": "-A INPUT #6 -j accept",
+            "table": "filter"
+          }
+        },
+        {
+          "detail": "rule góp vào khối",
+          "kind": "related_rule",
+          "role": "merged_from",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "2e0e5510501694b2",
+            "occurrence": 1,
+            "position": 7,
+            "raw": "-A INPUT #7 -j accept",
+            "table": "filter"
+          }
+        },
+        {
+          "detail": "rule góp vào khối",
+          "kind": "related_rule",
+          "role": "merged_from",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "aad9e56aecef9c53",
+            "occurrence": 1,
+            "position": 8,
+            "raw": "-A INPUT #8 -j accept",
+            "table": "filter"
+          }
+        }
+      ],
+      "finding_key": "1e0287286b3fb55968026306",
+      "message": "Các nguồn liền nhau gộp thành khối 10.0.0.0/23 được mở tcp/22",
+      "policy_code": "BROAD-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "family": "ip",
+        "port": 22,
+        "proto": "tcp",
+        "ref_name": "10.0.0.0/23",
+        "scope": "exposure"
+      }
+    }
+  ],
+  "input_hash": "f8aeee545abe287ab6294c6167d3fe356f14c88c09eeba01ff4d0ee1e1362d7e",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "203.0.113.10",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}
