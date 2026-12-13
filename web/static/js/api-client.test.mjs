@@ -74,3 +74,12 @@ test('script ở gốc thì không thêm tiền tố', async () => {
   await api.request('GET', '/api/hosts');
   assert.equal(calls[0], '/api/hosts');
 });
+
+test('form (upload) gửi nguyên FormData, không đặt Content-Type JSON', async () => {
+  const calls = [];
+  const api = load(async (url, init) => { calls.push({ url, init }); return reply(200, JSON.stringify({ batch_id: 'B-1', files: 2 })); });
+  const form = { marker: 'formdata' };
+  await api.request('POST', '/api/uploads', { form });
+  assert.equal(calls[0].init.body, form);
+  assert.equal(calls[0].init.headers['Content-Type'], undefined);
+});

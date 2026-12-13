@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FW Analyzer — ItableV2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="css/ui-kit.css">
+  <style>[v-cloak]{display:none !important}</style>
+</head>
+<body>
+<div id="app" v-cloak class="min-h-screen">
+
+  <!-- Đang khôi phục phiên -->
+  <div v-if="auth.status === 'loading'" class="min-h-screen flex items-center justify-center text-sm text-[var(--muted)]">Đang tải…</div>
+
+  <!-- Đăng nhập -->
+  <div v-else-if="auth.status === 'login'" class="min-h-screen flex items-center justify-center p-4">
+    <form @submit.prevent="doLogin" class="ui-card w-full max-w-sm p-6 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white" style="background: linear-gradient(135deg, #4F46E5, #0EA5E9)"><app-icon name="shield-check" :size="20"></app-icon></div>
+        <div><div class="font-extrabold">FW Analyzer</div><div class="text-[11px] font-mono text-[var(--muted)]">ItableV2 · đăng nhập</div></div>
+      </div>
+      <div><label class="block text-xs text-[var(--muted)] mb-1">Tài khoản</label><input v-model="auth.form.username" autocomplete="username" required class="ui-input w-full font-mono text-sm"></div>
+      <div><label class="block text-xs text-[var(--muted)] mb-1">Mật khẩu</label><input v-model="auth.form.password" type="password" autocomplete="current-password" required class="ui-input w-full text-sm"></div>
+      <div v-if="auth.error" class="text-xs text-rose-600">{{ auth.error }}</div>
+      <button type="submit" :disabled="auth.busy" class="ui-btn ui-btn-primary w-full">{{ auth.busy ? 'Đang đăng nhập…' : 'Đăng nhập' }}</button>
+    </form>
+  </div>
+
+  <!-- Giao diện chính -->
+  <template v-else>
+  <!-- ==================== FLOATING ICON RAIL (silky hover expand, no toggle/pin buttons) ==================== -->
+  <aside
+    @mouseenter="railHovered = true"
+    @mouseleave="railHovered = false"
+    class="floating-rail"
+    :class="{ expanded: railHovered }">
+
+    <!-- Brand -->
+    <div class="h-16 px-3.5 flex items-center shrink-0 border-b border-[var(--border)]">
+      <a href="#/dashboard" @click.prevent="go('dashboard')" class="flex items-center gap-3 text-[var(--text)] no-underline">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-white shadow-sm" style="background: linear-gradient(135deg, #4F46E5, #0EA5E9)">
+          <app-icon name="shield-check" :size="19"></app-icon>
+        </div>
+        <div class="rail-label leading-tight">
+          <div class="font-extrabold text-sm tracking-tight">FW Analyzer</div>
+          <div class="text-[10px] font-mono text-[var(--muted)]">ItableV2</div>
+        </div>
+      </a>
+    </div>
+
+    <!-- Navigation Groups -->
+    <nav class="flex-1 overflow-y-auto overflow-x-hidden py-3 space-y-4" aria-label="Điều hướng chính">
+      <div v-for="group in navGroups" :key="group.title">
+        <div class="px-5 mb-1 text-[10px] font-bold uppercase tracking-widest text-[var(--muted)] rail-label">
+          {{ group.title }}
+        </div>
+        <a
+          v-for="item in group.items"
+          :key="item.id"
+          :href="'#/' + item.id"
+          @click.prevent="go(item.id)"
+          class="rail-item"
+          :class="{ active: activeNavId === item.id }">
+          <app-icon :name="item.icon" :size="18"></app-icon>
+          <span class="rail-label flex-1 truncate">{{ item.label }}</span>
+          <span v-if="item.badge" class="rail-label px-2 py-0.5 text-[10px] font-bold rounded-full b-high">{{ item.badge }}</span>
+          <span v-if="item.badge && !railHovered" class="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-rose-500"></span>
+        </a>
+      </div>
+    </nav>
+
+    <!-- Account Footer -->
+    <div class="p-2 border-t border-[var(--border)] space-y-0.5">
+      <a href="#/account" @click.prevent="go('account')" class="rail-item !m-0" :class="{ active: activeNavId === 'account' }">
+        <app-icon name="user-circle" :size="18"></app-icon>
+        <span class="rail-label">Tài khoản</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- ==================== KHÔNG GIAN LÀM VIỆC ==================== -->
+  <div class="min-h-screen pl-[94px]">
+    <div class="max-w-[1460px] mx-auto px-4 sm:px-6 py-3.5 space-y-5">
+
+      <!-- Floating Pill Topbar -->
+      <header class="floating-topbar sticky top-3.5 z-30 px-3.5 py-2 flex items-center gap-2.5">
+        <!-- Cluster Selector -->
+        <select v-model="batchSel" class="ui-input !py-1.5 !text-xs font-semibold hidden sm:block" title="Đợt đang xem">
+          <option value="">Đợt mới nhất</option>
+          <option v-for="b in batches" :key="b.id" :value="b.id">{{ b.name }} ({{ b.host_count }} host)</option>
+        </select>
+
+        <!-- Command Palette Trigger -->
+        <button @click="cmdOpen = true; cmdQuery = ''" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] hover:border-[var(--border-strong)] text-xs text-[var(--muted)] flex-1 max-w-sm text-left transition cursor-pointer">
+          <app-icon name="search" :size="14" class="text-[var(--accent)]"></app-icon>
+          <span class="flex-1 truncate">Tìm nhanh host, rule hoặc trang...</span>
+          <span class="hidden sm:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)]">Ctrl K</span>
+        </button>
+
+        <!-- Active Pattern Pill with Smooth Hover Tooltip -->
+        <div class="hidden xl:flex tip-wrap ml-1">
+          <span class="ui-badge b-pattern cursor-default">
+            Mẫu {{ activePattern.num }}/5: {{ activePattern.name }}
+          </span>
+          <span class="tip-bubble tip-bubble-bottom">
+            Tham chiếu: {{ activePattern.ref }} · Di chuột vào từng vùng dữ liệu để xem chi tiết
+          </span>
+        </div>
+
+        <div class="ml-auto flex items-center gap-2">
+          <!-- Smooth Tooltip on Theme Toggle -->
+          <div class="tip-wrap">
+            <button @click="toggleTheme" class="ui-btn !p-2" aria-label="Đổi sáng tối">
+              <app-icon :name="dark ? 'sun' : 'moon'" :size="16"></app-icon>
+            </button>
+            <span class="tip-bubble tip-bubble-bottom">{{ dark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối' }}</span>
+          </div>
+
+          <!-- Smooth Tooltip on Alert Bell -->
+          <div class="tip-wrap">
+            <button @click="go('ops')" class="ui-btn !p-2 relative" aria-label="Cảnh báo vận hành">
+              <app-icon name="bell" :size="16"></app-icon>
+              <span v-if="openAlertCount" class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-[var(--surface)]"></span>
+            </button>
+            <span class="tip-bubble tip-bubble-bottom">{{ openAlertCount }} sự kiện vận hành chưa xác nhận</span>
+          </div>
+
+          <button @click="go('account')" class="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-[var(--surface-2)] transition cursor-pointer">
+            <div class="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold text-white" style="background: linear-gradient(135deg, #4F46E5, #0EA5E9)">{{ initials }}</div>
+            <div class="hidden md:block text-left leading-tight">
+              <div class="text-xs font-bold">{{ auth.user && (auth.user.full_name || auth.user.username) }}</div>
+              <div class="text-[10px] text-[var(--muted)]">{{ auth.user && auth.user.role }}</div>
+            </div>
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================== TRANG (5 mẫu giao diện) ==================== -->
+      <main class="pb-10">
+        <div v-if="loadErrors.length" class="ui-card p-3 mb-3 text-xs flex items-start gap-2" style="border-left:3px solid #E11D48">
+          <app-icon name="alert-triangle" :size="15" class="text-rose-500 mt-0.5"></app-icon>
+          <div class="flex-1"><div class="font-bold">Một số dữ liệu chưa tải được</div><div v-for="e in loadErrors" :key="e" class="font-mono text-[11px] text-[var(--muted)]">{{ e }}</div></div>
+          <button @click="loadCore()" class="ui-btn !py-1 text-xs">Thử lại</button>
+        </div>
+        <transition name="fade-view" mode="out-in">
+          <div :key="route.page + ':' + route.param + ':' + route.sub">
+
+            <!-- ==================== DASHBOARD ==================== -->
+            <section v-if="route.page === 'dashboard'" class="space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Tổng quan hệ thống</h1>
+                  <p class="text-xs text-[var(--muted)] mt-0.5 font-mono">Đợt {{ meta.batchName }} · cập nhật {{ meta.updatedAt }} · cấu hình rủi ro {{ meta.riskVersion }}</p>
+                </div>
+                <button v-if="can('operator')" @click="go('ingest')" class="ui-btn ui-btn-primary"><app-icon name="upload-cloud" :size="14"></app-icon> Nạp snapshot</button>
+              </div>
+              <div v-if="coreLoading && !dash" class="ui-card p-8 text-center text-xs text-[var(--muted)]">Đang tải tổng quan…</div>
+              <template v-if="dash">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div v-for="k in kpiCards" :key="k.id" @click="go(k.route)" class="group ui-card ui-card-interactive p-4 cursor-pointer flex flex-col justify-between gap-3">
+                    <div class="flex items-end justify-between gap-3">
+                      <div>
+                        <div class="text-xs font-medium text-[var(--muted)]">{{ k.label }}</div>
+                        <div class="text-2xl font-extrabold tabular-nums mt-1">{{ k.value }}</div>
+                        <div class="mt-2"><span class="ui-badge" :class="'b-' + k.tone">{{ k.delta }}</span></div>
+                      </div>
+                      <mini-sparkline v-if="k.spark.length > 1" :data="k.spark" :color="k.tone === 'high' ? '#E11D48' : k.tone === 'med' ? '#D97706' : k.tone === 'ok' ? '#10B981' : '#4F46E5'"></mini-sparkline>
+                    </div>
+                    <div class="hover-reveal text-[11px] font-semibold text-[var(--accent)] flex items-center gap-1 pt-2 border-t border-[var(--border)]">
+                      <span>{{ k.hint }}</span><app-icon name="arrow-right" :size="12"></app-icon>
+                    </div>
+                  </div>
+                </div>
+                <div class="ui-card p-5 space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold">Phân bổ hạng điểm host</h2>
+                    <button @click="go('findings')" class="ui-btn !py-1 text-xs">Mở Findings →</button>
+                  </div>
+                  <category-bar :segments="sevSegments"></category-bar>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                  <div class="lg:col-span-7 ui-card p-5">
+                    <h3 class="text-sm font-bold">Xu hướng số host High / Critical theo đợt</h3>
+                    <p class="text-xs text-[var(--muted)] mb-2">Mỗi điểm là một đợt đã hoàn tất</p>
+                    <e-chart-box :option="trendChartOpt" height="240px"></e-chart-box>
+                  </div>
+                  <div class="lg:col-span-5 ui-card p-5">
+                    <div class="flex items-center justify-between mb-2">
+                      <div><h3 class="text-sm font-bold">Finding theo policy</h3><p class="text-xs text-[var(--muted)]">Tính trên {{ risks.length }} finding đã tải</p></div>
+                      <span class="text-xs font-mono text-[var(--muted)]">{{ risksInfo.total }} tổng</span>
+                    </div>
+                    <e-chart-box :option="codeChartOpt" height="240px"></e-chart-box>
+                  </div>
+                </div>
+                <div class="ui-card overflow-hidden">
+                  <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+                    <h3 class="text-sm font-bold">Host rủi ro cao nhất</h3>
+                    <button @click="go('hosts')" class="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer">Xem danh sách đầy đủ →</button>
+                  </div>
+                  <div class="overflow-x-auto">
+                    <table class="data-grid">
+                      <thead><tr><th>Host</th><th>Nhãn</th><th>IP</th><th>Dữ liệu</th><th>Critical / High / Med</th><th>Điểm</th><th>Hạng</th><th></th></tr></thead>
+                      <tbody>
+                        <tr v-for="h in dash.topHosts" :key="h.ip" @click="go('host/' + enc(h.name))" class="group row-clk">
+                          <td class="font-bold">{{ h.name }}</td>
+                          <td><span class="ui-badge b-info">{{ h.cluster }}</span></td>
+                          <td class="font-mono text-xs">{{ h.ip }}</td>
+                          <td><status-pill :value="h.status"></status-pill></td>
+                          <td class="font-mono text-xs tabular-nums"><span class="font-bold text-rose-700 dark:text-rose-300">{{ h.critical }}</span> / <span class="font-bold text-rose-600 dark:text-rose-400">{{ h.high - h.critical }}</span> / <span class="text-amber-600 dark:text-amber-400">{{ h.med }}</span></td>
+                          <td class="font-mono text-xs tabular-nums">{{ h.score }}</td>
+                          <td><status-pill :value="h.band"></status-pill></td>
+                          <td class="text-right"><span class="hover-reveal text-xs font-semibold text-[var(--accent)] inline-flex items-center gap-1">Chi tiết <app-icon name="arrow-right" :size="12"></app-icon></span></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </template>
+            </section>
+
+            <!-- ==================== FINDINGS ==================== -->
+            <section v-else-if="route.page === 'findings'" class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 class="text-xl font-extrabold tracking-tight">Findings</h1>
+                  <p class="text-xs text-[var(--muted)] mt-0.5">Duyệt bằng phím <span class="font-mono">↑ / ↓</span> hoặc di chuột để xem Inspector · {{ risks.length }} / {{ risksInfo.total }} finding<span v-if="risksInfo.truncated"> (đã cắt ở trần tải)</span></p>
+                </div>
+                <button @click="exportCSV('findings.csv', ['Key','Severity','Policy','Host','Subject','Title'], filteredFindings.map(f => [f.id, f.sev, f.code, f.hostName, f.subjId, f.why]))" class="ui-btn"><app-icon name="download" :size="14"></app-icon> Xuất CSV</button>
+              </div>
+              <div class="ui-card p-3 flex flex-wrap items-center gap-2.5">
+                <input v-model="findFilter.q" class="ui-input w-full sm:w-60" placeholder="Lọc nhanh host, policy, nội dung...">
+                <div class="seg-tabs"><button v-for="s in ['Tất cả', ...SEV_LIST]" :key="s" @click="findFilter.sev = s" class="seg-tab" :class="{ active: findFilter.sev === s }">{{ s }}</button></div>
+                <select v-model="findFilter.code" class="ui-input font-mono text-xs"><option value="">Mọi policy</option><option v-for="c in riskCodes" :key="c">{{ c }}</option></select>
+                <label class="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer ml-auto"><input type="checkbox" v-model="findFilter.nat" class="accent-[var(--accent)]"> Chỉ qua NAT</label>
+              </div>
+              <div class="split-pane">
+                <div class="ui-card overflow-hidden">
+                  <div class="overflow-x-auto">
+                    <table class="data-grid">
+                      <thead><tr><th>Mức</th><th>Policy</th><th>Host</th><th>Subject</th><th>Trạng thái</th><th>NAT</th></tr></thead>
+                      <tbody>
+                        <tr v-for="f in filteredFindings" :key="f.id" @click="selectedRiskId = f.id" @mouseenter="hoverRisk(f.id)" class="row-clk" :class="{ 'row-selected': activeRisk && activeRisk.id === f.id }">
+                          <td><status-pill :value="f.sev"></status-pill></td>
+                          <td class="font-mono text-xs">{{ f.code }}</td>
+                          <td class="font-mono text-xs">{{ f.hostName }} <span class="text-[var(--muted)]">({{ f.host }})</span></td>
+                          <td class="font-mono text-xs">{{ f.subjId }}</td>
+                          <td class="text-xs">{{ f.lifecycle }}<span v-if="f.whitelisted" class="ui-badge b-info ml-1">whitelist</span></td>
+                          <td><span v-if="f.nat" class="ui-badge b-med">NAT</span><span v-else class="text-[var(--muted)]">—</span></td>
+                        </tr>
+                        <tr v-if="!filteredFindings.length"><td colspan="6" class="text-center text-xs text-[var(--muted)] py-8">Không có finding khớp bộ lọc.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <aside v-if="activeRisk" class="ui-card inspector-sticky p-5">
+                  <div :key="activeRisk.id" class="inspector-body space-y-4">
+                    <div class="flex items-start justify-between gap-2 pb-3 border-b border-[var(--border)]">
+                      <div>
+                        <div class="flex items-center gap-2"><span class="font-mono font-extrabold text-base">{{ activeRisk.code }}</span><status-pill :value="activeRisk.sev"></status-pill></div>
+                        <div class="font-mono text-xs text-[var(--accent)] mt-1">{{ activeRisk.id }}</div>
+                      </div>
+                      <div class="tip-wrap">
+                        <button @click="copyText(activeRisk.id + ' ' + activeRisk.code + ' ' + activeRisk.hostName)" class="ui-btn !p-1.5"><app-icon name="copy" :size="14"></app-icon></button>
+                        <span class="tip-bubble">Sao chép tóm tắt</span>
+                      </div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-[var(--surface-2)] text-xs leading-relaxed">{{ activeRisk.why }}</div>
+                    <div class="grid grid-cols-2 gap-2.5 text-xs">
+                      <div class="p-2.5 rounded-xl border border-[var(--border)]"><div class="text-[var(--muted)]">Host</div><div class="font-mono font-bold mt-0.5">{{ activeRisk.hostName }} ({{ activeRisk.host }})</div></div>
+                      <div class="p-2.5 rounded-xl border border-[var(--border)]"><div class="text-[var(--muted)]">Subject</div><div class="font-mono font-bold mt-0.5">{{ activeRisk.subjId }}</div></div>
+                      <div class="p-2.5 rounded-xl border border-[var(--border)]"><div class="text-[var(--muted)]">Nhóm · vòng đời</div><div class="font-bold mt-0.5">{{ activeRisk.group }} · {{ activeRisk.lifecycle }} ({{ activeRisk.openBatches }} đợt)</div></div>
+                      <div class="p-2.5 rounded-xl border border-[var(--border)]"><div class="text-[var(--muted)]">Rule</div><div class="font-mono font-bold mt-0.5">{{ activeRisk.rule || '—' }}</div></div>
+                    </div>
+                    <div v-if="activeRisk.pastNote" class="p-3 rounded-xl bg-[var(--surface-2)] text-xs"><strong>Ghi chú từ ngoại lệ cũ:</strong> {{ activeRisk.pastNote }}</div>
+                    <div v-if="activeRisk.evidence.length" class="space-y-2">
+                      <div class="text-xs font-bold">Evidence ({{ activeRisk.evidence.length }})</div>
+                      <div v-for="(e, i) in activeRisk.evidence" :key="i" class="space-y-1">
+                        <div class="flex items-center gap-1.5"><span class="ui-badge b-info !text-[10px]">{{ e.role }}</span><span class="text-[11px] font-semibold">{{ e.label }}</span></div>
+                        <div class="code-box !text-[11px]">{{ typeof e.data === 'string' ? e.data : JSON.stringify(e.data) }}</div>
+                      </div>
+                    </div>
+                    <div v-if="activeRisk.secondary.length" class="space-y-1.5">
+                      <div class="text-xs font-bold">Policy phụ trên cùng subject</div>
+                      <div v-for="s in activeRisk.secondary" :key="s.key" class="flex items-center gap-2 text-xs"><status-pill :value="s.severity"></status-pill><span class="font-mono">{{ s.policy }}</span><span class="text-[var(--muted)] truncate">{{ s.summary }}</span></div>
+                    </div>
+                    <div class="flex flex-wrap gap-2 pt-2 border-t border-[var(--border)]">
+                      <button v-if="can('operator')" @click="openWlModal([activeRisk.id], activeRisk.code + ' · ' + activeRisk.hostName)" class="ui-btn"><app-icon name="list-checks" :size="14"></app-icon> Thêm whitelist</button>
+                      <button v-if="activeRisk.rule" @click="openRuleOf(activeRisk)" class="ui-btn ui-btn-primary">Mở chi tiết rule</button>
+                      <button @click="go('host/' + enc(activeRisk.hostName))" class="ui-btn">Mở host</button>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+            </section>
+
+            <!-- ==================== ANOMALIES ==================== -->
+            <section v-else-if="route.page === 'anomalies'" class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h1 class="text-xl font-extrabold tracking-tight">Anomaly <span class="text-xs font-mono text-[var(--muted)]">({{ anomFiltered.length }})</span></h1>
+                <div class="seg-tabs"><button v-for="m in ['Loại chính','Diagnostic','Tất cả']" :key="m" @click="anomMode = m" class="seg-tab" :class="{ active: anomMode === m }">{{ m }}</button></div>
+              </div>
+              <div class="split-pane">
+                <div class="ui-card overflow-hidden">
+                  <table class="data-grid">
+                    <thead><tr><th>Loại</th><th>Mức</th><th>Host</th><th>Rule</th><th>Chain</th></tr></thead>
+                    <tbody>
+                      <tr v-for="a in anomFiltered" :key="a.id" @click="anomSel = a.id" @mouseenter="hoverAnom(a.id)" class="row-clk" :class="{ 'row-selected': activeAnom && activeAnom.id === a.id }">
+                        <td class="font-mono text-xs font-bold">{{ a.kind }}</td><td><status-pill :value="a.sev"></status-pill></td><td class="font-mono text-xs">{{ a.host }}</td><td class="font-mono text-xs">{{ a.rule }}</td><td class="font-mono text-xs">{{ a.hook }}</td>
+                      </tr>
+                      <tr v-if="!anomFiltered.length"><td colspan="5" class="text-center text-xs text-[var(--muted)] py-8">Không có anomaly.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <aside v-if="activeAnom" class="ui-card inspector-sticky p-5">
+                  <div :key="activeAnom.id" class="inspector-body space-y-4">
+                    <div class="flex items-center justify-between"><span class="font-mono font-extrabold text-sm">{{ activeAnom.kind }}</span><status-pill :value="activeAnom.sev"></status-pill></div>
+                    <div class="p-3.5 rounded-xl bg-[var(--surface-2)] text-xs leading-relaxed">{{ activeAnom.sug }}</div>
+                    <dl class="space-y-2 text-xs">
+                      <div class="flex justify-between py-1 border-b border-[var(--border)]"><dt class="text-[var(--muted)]">Host</dt><dd class="font-mono font-bold">{{ activeAnom.host }}</dd></div>
+                      <div class="flex justify-between py-1 border-b border-[var(--border)]"><dt class="text-[var(--muted)]">Rule</dt><dd class="font-mono">{{ activeAnom.rule }}</dd></div>
+                      <div class="flex justify-between py-1 gap-3"><dt class="text-[var(--muted)] shrink-0">Rule che / liên quan</dt><dd class="font-mono text-right break-all">{{ activeAnom.rel }}</dd></div>
+                    </dl>
+                    <button @click="go('host/' + enc(activeAnom.host) + '/rules')" class="ui-btn ui-btn-primary w-full">Mở bảng Rules của host</button>
+                  </div>
+                </aside>
+              </div>
+            </section>
+
+            <!-- ==================== HOSTS ==================== -->
+            <section v-else-if="route.page === 'hosts'" class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 class="text-xl font-extrabold tracking-tight">Danh sách Host</h1>
+                  <p class="text-xs text-[var(--muted)] mt-0.5">Nhấn tiêu đề cột để sắp xếp · {{ hosts.length }} / {{ hostsInfo.total }} host đã tải<span v-if="hostsInfo.truncated"> (đã cắt ở trần tải)</span></p>
+                </div>
+                <div class="flex gap-2">
+                  <button @click="exportCSV('hosts.csv', ['Host','IP','Nhãn','Dữ liệu','Rules','Critical+High','Med','Điểm','Hạng'], filteredHosts.map(h => [h.name, h.ip, h.labels.join(' '), h.status, h.rules, h.high, h.med, h.score, h.band]))" class="ui-btn"><app-icon name="download" :size="14"></app-icon> Xuất CSV</button>
+                  <button v-if="can('operator')" @click="go('ingest')" class="ui-btn ui-btn-primary"><app-icon name="plus" :size="14"></app-icon> Nạp snapshot</button>
+                </div>
+              </div>
+              <div class="ui-card overflow-hidden">
+                <div class="p-3.5 border-b border-[var(--border)] flex flex-wrap items-center gap-2.5">
+                  <input v-model="hostFilter.q" class="ui-input w-full sm:w-64" placeholder="Tìm tên host, IP, nhãn...">
+                  <div class="seg-tabs"><button v-for="st in ['Tất cả','OK','PARTIAL','ERROR']" :key="st" @click="hostFilter.status = st" class="seg-tab" :class="{ active: hostFilter.status === st }">{{ st }}</button></div>
+                  <span class="ml-auto text-xs text-[var(--muted)] tabular-nums">Hiển thị <strong>{{ filteredHosts.length }}</strong> / {{ hosts.length }} host</span>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="data-grid">
+                    <thead><tr>
+                      <th class="sortable" @click="toggleSort('name')">Host ↕</th><th>Nhãn</th><th>IP</th><th>Dữ liệu</th>
+                      <th class="sortable" @click="toggleSort('rules')">Rules ↕</th>
+                      <th class="sortable" @click="toggleSort('high')">High+ ↕</th>
+                      <th class="sortable" @click="toggleSort('med')">Med ↕</th>
+                      <th class="sortable" @click="toggleSort('score')">Điểm ↕</th><th>Hạng</th><th>Snapshot</th><th></th>
+                    </tr></thead>
+                    <tbody>
+                      <tr v-for="h in filteredHosts" :key="h.ip" @click="go('host/' + enc(h.name))" class="group row-clk">
+                        <td class="font-bold">{{ h.name }}</td>
+                        <td><span class="ui-badge b-info">{{ h.cluster }}</span></td>
+                        <td class="font-mono text-xs">{{ h.ip }}</td>
+                        <td><status-pill :value="h.status"></status-pill></td>
+                        <td class="tabular-nums font-mono text-xs">{{ h.rules }}</td>
+                        <td class="tabular-nums font-bold" :class="h.high ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--muted)]'">{{ h.high }}</td>
+                        <td class="tabular-nums">{{ h.med }}</td>
+                        <td class="tabular-nums font-mono text-xs">{{ h.score }}</td>
+                        <td><status-pill :value="h.band"></status-pill></td>
+                        <td class="text-xs font-mono">{{ h.age }}</td>
+                        <td class="text-right"><span class="hover-reveal text-xs font-semibold text-[var(--accent)] inline-flex items-center gap-1">Mở <app-icon name="arrow-right" :size="12"></app-icon></span></td>
+                      </tr>
+                      <tr v-if="!filteredHosts.length"><td colspan="11" class="text-center text-xs text-[var(--muted)] py-8">{{ coreLoading ? 'Đang tải…' : 'Không có host.' }}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <!-- ==================== HOST DETAIL ==================== -->
+            <section v-else-if="route.page === 'host' && !hostPage.host" class="ui-card p-8 text-center text-xs text-[var(--muted)]">{{ hostPage.error || 'Đang tải host…' }}</section>
+            <section v-else-if="route.page === 'host'" class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2 text-xs text-[var(--muted)] mb-1">
+                    <a href="#/hosts" @click.prevent="go('hosts')" class="text-[var(--accent)] hover:underline">Hosts</a><span>/</span><span class="font-mono">{{ hostPage.host.cluster }}</span>
+                  </div>
+                  <h1 class="text-xl font-extrabold flex items-center gap-2.5">
+                    {{ hostPage.host.name }} <span class="font-mono text-sm font-medium text-[var(--muted)]">{{ hostPage.host.ip }}</span>
+                    <status-pill :value="hostPage.host.status"></status-pill><status-pill :value="hostPage.host.band" :label="hostPage.host.band + ' · ' + hostPage.host.score"></status-pill>
+                  </h1>
+                </div>
+                <div class="flex gap-2">
+                  <button v-if="can('operator')" @click="reanalyzeHost(hostPage.host.name)" :disabled="hostPage.host.reanalyzing" class="ui-btn"><app-icon name="refresh-cw" :size="14"></app-icon> {{ hostPage.host.reanalyzing ? 'Đang phân tích lại' : 'Phân tích lại' }}</button>
+                  <button @click="go('diff/' + enc(hostPage.host.name))" class="ui-btn ui-btn-primary"><app-icon name="git-compare" :size="14"></app-icon> So sánh snapshot</button>
+                </div>
+              </div>
+              <div class="seg-tabs flex-wrap">
+                <button v-for="t in HOST_TABS" :key="t[0]" @click="go('host/' + enc(hostPage.host.name) + '/' + t[0])" class="seg-tab" :class="{ active: hostTabKey === t[0] }">{{ t[1] }}</button>
+              </div>
+              <div v-if="hostPage.loading" class="text-xs text-[var(--muted)]">Đang tải tab…</div>
+
+              <div v-if="hostTabKey === 'tong-quan'" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div class="lg:col-span-8 ui-card overflow-hidden">
+                  <div class="px-5 py-3.5 border-b border-[var(--border)] font-bold text-sm">Findings của host</div>
+                  <table v-if="currentHostFindings.length" class="data-grid">
+                    <thead><tr><th>Mức</th><th>Policy</th><th>Subject</th><th>Tiêu đề</th></tr></thead>
+                    <tbody>
+                      <tr v-for="f in currentHostFindings" :key="f.id" @click="selectedRiskId = f.id; go('findings')" class="row-clk">
+                        <td><status-pill :value="f.sev"></status-pill></td><td class="font-mono text-xs">{{ f.code }}</td><td class="font-mono text-xs">{{ f.subjId }}</td><td class="text-xs">{{ f.why }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <div v-else class="p-8 text-center text-xs text-[var(--muted)]">Host này không có finding.</div>
+                </div>
+                <div class="lg:col-span-4 ui-card p-5 space-y-3 text-xs">
+                  <div class="font-bold text-sm">Metadata</div>
+                  <div class="flex justify-between py-1.5 border-b border-[var(--border)]"><span class="text-[var(--muted)]">Nhãn</span><span class="font-semibold">{{ hostPage.host.labels.join(', ') || '—' }}</span></div>
+                  <div class="flex justify-between py-1.5 border-b border-[var(--border)]"><span class="text-[var(--muted)]">Số rule</span><span class="font-mono font-bold">{{ hostPage.host.rules }}</span></div>
+                  <div class="flex justify-between py-1.5 border-b border-[var(--border)]"><span class="text-[var(--muted)]">Critical / High / Med</span><span class="font-mono">{{ hostPage.host.critical }} / {{ hostPage.host.high - hostPage.host.critical }} / {{ hostPage.host.med }}</span></div>
+                  <div class="flex justify-between py-1.5 border-b border-[var(--border)]"><span class="text-[var(--muted)]">Snapshot</span><span class="font-mono">{{ hostPage.host.age }}</span></div>
+                  <div class="flex justify-between py-1.5"><span class="text-[var(--muted)]">Phân tích lại lần cuối</span><span class="font-mono">{{ hostPage.host.reanalyzedAt || '—' }}</span></div>
+                </div>
+              </div>
+
+              <div v-if="hostTabKey === 'rules'" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div class="lg:col-span-3 ui-card p-4 space-y-2.5">
+                  <div class="font-bold text-xs uppercase text-[var(--muted)]">Cây Chain</div>
+                  <div v-for="fam in chainTree" :key="fam.fam" class="space-y-1.5">
+                    <div v-for="tb in fam.tables" :key="tb.name" class="space-y-1">
+                      <div class="text-[11px] text-[var(--muted)] font-semibold">{{ tb.name }}</div>
+                      <button v-for="c in tb.chains" :key="tb.name + c.name" @click="selectedChain = c.name" class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-mono flex justify-between cursor-pointer" :class="selectedChain === c.name ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-bold' : 'hover:bg-[var(--surface-2)]'">
+                        <span>{{ c.name }} <span class="text-[var(--muted)]">{{ c.count }}</span></span><span v-if="!c.reachable" class="ui-badge b-med !py-0 !text-[10px]">unreachable</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div v-if="!chainTree[0] || !chainTree[0].tables.length" class="text-xs text-[var(--muted)]">Không có rule.</div>
+                </div>
+                <div class="lg:col-span-9 ui-card overflow-hidden">
+                  <div class="px-4 py-3 border-b border-[var(--border)] flex justify-between items-center">
+                    <span class="font-mono text-xs font-bold">{{ selectedChain || '—' }}</span>
+                    <label class="text-xs font-semibold flex items-center gap-1.5 cursor-pointer"><input type="checkbox" v-model="hostOnlyFindings" class="accent-[var(--accent)]"> Chỉ rule có finding</label>
+                  </div>
+                  <table class="data-grid">
+                    <thead><tr><th>#</th><th>Table</th><th>Raw Rule</th><th>Action</th><th>Rủi ro</th><th>Packets</th></tr></thead>
+                    <tbody>
+                      <tr v-for="r in currentHostRules" :key="r.fp + ':' + r.pos" @click="go('rule/' + enc(hostPage.host.name) + '/' + enc(r.fp))" class="row-clk">
+                        <td class="text-xs font-mono">{{ r.pos }}</td><td class="font-mono text-xs">{{ r.table }}</td><td class="font-mono text-xs">{{ r.raw }}</td><td class="font-mono text-xs font-bold">{{ r.act }}</td>
+                        <td><status-pill v-if="r.risk" :value="r.risk"></status-pill><span v-else class="text-[var(--muted)]">—</span></td><td class="font-mono text-xs tabular-nums">{{ r.pk }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <template v-if="hostTabKey !== 'rules'">
+                <div v-for="b in hostPage.blocks" :key="b.title" class="ui-card overflow-hidden">
+                  <div class="px-5 py-3 border-b border-[var(--border)] font-bold text-sm">{{ b.title }} <span class="text-xs font-mono text-[var(--muted)]">({{ b.rows.length }})</span></div>
+                  <div class="overflow-x-auto">
+                    <table class="data-grid">
+                      <thead><tr><th v-for="c in b.columns" :key="c">{{ c }}</th></tr></thead>
+                      <tbody>
+                        <tr v-for="(row, ri) in b.rows" :key="ri">
+                          <td v-for="(c, ci) in row.slice(0, b.columns.length)" :key="ci" class="font-mono text-xs">
+                            <template v-if="isMasked(b, ci)"><span>{{ c }}</span> <button v-if="can('operator')" @click.stop="revealCell(b, row, ci)" class="ui-btn !py-0.5 !px-1.5 text-[10px]">Hiện</button></template>
+                            <span v-else>{{ c }}</span>
+                          </td>
+                        </tr>
+                        <tr v-if="!b.rows.length"><td :colspan="b.columns.length" class="text-center text-xs text-[var(--muted)] py-5">Không có dữ liệu.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div v-if="!hostPage.blocks.length && !hostPage.loading && hostTabKey !== 'tong-quan'" class="ui-card p-6 text-xs text-[var(--muted)]">Host chưa có snapshot trong đợt này nên tab này chưa có dữ liệu.</div>
+              </template>
+            </section>
+
+            <!-- ==================== RULE DETAIL ==================== -->
+            <section v-else-if="route.page === 'rule' && !currentRule" class="ui-card p-8 text-center text-xs text-[var(--muted)]">{{ rulePage.error || 'Đang tải rule…' }}</section>
+            <section v-else-if="route.page === 'rule'" class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 class="text-xl font-extrabold font-mono">{{ currentRule.title }}</h1>
+                  <p class="text-xs text-[var(--muted)]">Host {{ currentRule.host }} · Snapshot {{ currentRule.snapshot || '—' }} · origin {{ currentRule.origin }}</p>
+                </div>
+                <div class="flex gap-2">
+                  <button v-if="can('operator')" @click="openWlModal(currentRule.findingKeys, currentRule.title)" class="ui-btn ui-btn-primary">Thêm whitelist</button>
+                  <button @click="go('host/' + enc(currentRule.host) + '/rules')" class="ui-btn">Về tab Rules</button>
+                </div>
+              </div>
+              <div class="ui-card p-5 space-y-3">
+                <div class="flex justify-between items-center"><span class="text-xs font-bold uppercase text-[var(--muted)]">Raw iptables rule</span><button @click="copyText(currentRule.raw)" class="ui-btn !py-1 text-xs">Sao chép</button></div>
+                <div class="code-box">{{ currentRule.raw }}</div>
+                <div class="text-xs text-[var(--muted)]">Đã hiểu thành: <span class="font-mono text-[var(--text)]">{{ currentRule.understood }}</span></div>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                  <div class="p-2.5 rounded-xl border border-[var(--border)]"><div class="text-[var(--muted)]">Action · Proto</div><div class="font-mono font-bold mt-0.5">{{ currentRule.act }} · {{ currentRule.proto }}</div></div>
+                  <div class="p-2.5 rounded-xl border border-[var(--border)]"><div class="text-[var(--muted)]">Nguồn → Đích</div><div class="font-mono font-bold mt-0.5">{{ currentRule.src }} → {{ currentRule.dst }}</div></div>
+                  <div class="p-2.5 rounded-xl border border-[var(--border)]"><div class="text-[var(--muted)]">Cổng</div><div class="font-mono font-bold mt-0.5">{{ currentRule.ports.join(', ') || 'any' }}</div></div>
+                  <div class="p-2.5 rounded-xl border border-[var(--border)]"><div class="text-[var(--muted)]">Packets · Bytes</div><div class="font-mono font-bold mt-0.5">{{ currentRule.pk }} · {{ currentRule.bytes }}</div></div>
+                </div>
+                <div v-if="currentRule.risk" class="flex items-center gap-2 text-xs"><status-pill :value="currentRule.risk"></status-pill><span class="font-mono">{{ currentRule.code }}</span></div>
+                <div v-if="currentRule.jumpPath.length" class="text-xs"><span class="text-[var(--muted)]">Đường nhảy tới chain:</span> <span class="font-mono">{{ currentRule.jumpPath.join(' → ') }}</span></div>
+              </div>
+              <div v-if="currentRule.shadowedBy.length" class="ui-card p-5 space-y-2">
+                <div class="text-sm font-bold">Bị che bởi ({{ currentRule.shadowedBy.length }})</div>
+                <div v-for="s in currentRule.shadowedBy" :key="s.fp" @click="go('rule/' + enc(currentRule.host) + '/' + enc(s.fp))" class="row-clk rounded-lg p-2 border border-[var(--border)]"><div class="font-mono text-[11px] font-bold">{{ s.chain }}</div><div class="code-box !text-[11px]">{{ s.raw }}</div></div>
+              </div>
+              <div v-if="currentRule.disablesRules.length" class="ui-card p-5 space-y-2">
+                <div class="text-sm font-bold">Rule này vô hiệu hoá ({{ currentRule.disablesCount }})</div>
+                <div v-for="d in currentRule.disablesRules" :key="d.finding_key" @click="go('rule/' + enc(currentRule.host) + '/' + enc(d.fp))" class="row-clk rounded-lg p-2 border border-[var(--border)] flex items-center gap-2"><status-pill :value="d.severity"></status-pill><span class="font-mono text-xs">{{ d.policy }}</span><span class="font-mono text-[11px] text-[var(--muted)] truncate">{{ d.chain }} · {{ d.raw }}</span></div>
+              </div>
+            </section>
+
+            <!-- ==================== TÌM RULE ==================== -->
+            <section v-else-if="route.page === 'search'" class="space-y-4">
+              <div>
+                <h1 class="text-xl font-extrabold tracking-tight">Query Workbench — Tìm Rule</h1>
+                <p class="text-xs text-[var(--muted)] mt-0.5">Điều kiện <span class="font-mono">trường toán_tử giá_trị</span> nối bằng <span class="font-mono">AND</span>/<span class="font-mono">OR</span>; trường: host, chain, table, port, src, dst, proto, action, severity, policy, origin; toán tử: = != LIKE (số: &gt; &lt;)</p>
+              </div>
+              <div class="space-y-2">
+                <div class="query-bar">
+                  <app-icon name="terminal" :size="16" class="text-[var(--accent)]"></app-icon>
+                  <input v-model="search.q" @keyup.enter="runSearch(1)" class="flex-1 bg-transparent border-0 outline-none font-mono text-sm text-[var(--text)]" placeholder="port = 22 AND severity = High">
+                  <button v-if="search.q" @click="search.q = ''" class="ui-btn !py-1 !px-2 text-xs">Xóa</button>
+                  <button @click="runSearch(1)" class="ui-btn ui-btn-primary !py-1 !px-3 text-xs">Tìm</button>
+                  <span class="ui-badge b-info font-mono">{{ search.total }} khớp</span>
+                </div>
+                <div v-if="search.error" class="text-xs text-rose-600 font-mono">{{ search.error.message }}<span v-if="search.error.pos != null"> (ký tự thứ {{ search.error.pos }})</span></div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[11px] text-[var(--muted)] mr-1">Gợi ý nhanh:</span>
+                  <button v-for="p in QUERY_PRESETS" :key="p" @click="search.q = p; runSearch(1)" class="query-chip">{{ p }}</button>
+                </div>
+              </div>
+              <div class="ui-card p-4">
+                <div class="text-xs font-bold mb-1">Số rule khớp theo đợt</div>
+                <e-chart-box :option="queryHistogramOpt" height="145px"></e-chart-box>
+              </div>
+              <div class="ui-card overflow-hidden">
+                <div class="overflow-x-auto">
+                  <table class="data-grid">
+                    <thead><tr><th>Host</th><th>Table : Chain</th><th>Raw Rule</th><th>Action</th><th>Rủi ro</th><th>Packets</th></tr></thead>
+                    <tbody>
+                      <tr v-for="r in search.items" :key="r.host + r.fp" @click="go('rule/' + enc(r.host) + '/' + enc(r.fp))" class="row-clk">
+                        <td class="font-bold">{{ r.host }}</td><td class="font-mono text-xs">{{ r.table }}:{{ r.chain }}</td><td class="font-mono text-xs">{{ r.raw }}</td><td class="font-mono text-xs font-bold">{{ r.act }}</td>
+                        <td><status-pill v-if="r.risk" :value="r.risk"></status-pill><span v-else class="text-[var(--muted)]">—</span></td><td class="font-mono text-xs tabular-nums">{{ r.pk }}</td>
+                      </tr>
+                      <tr v-if="!search.items.length"><td colspan="6" class="text-center text-xs text-[var(--muted)] py-8">{{ search.loading ? 'Đang tìm…' : 'Không có rule khớp.' }}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="px-4 py-2.5 border-t border-[var(--border)] flex items-center justify-between text-xs">
+                  <span class="text-[var(--muted)]">Trang {{ search.page }} / {{ searchPages }}</span>
+                  <div class="flex gap-2"><button :disabled="search.page <= 1" @click="runSearch(search.page - 1)" class="ui-btn !py-1">← Trước</button><button :disabled="search.page >= searchPages" @click="runSearch(search.page + 1)" class="ui-btn !py-1">Sau →</button></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ==================== FORENSIC ==================== -->
+            <section v-else-if="route.page === 'forensic'" class="space-y-4">
+              <h1 class="text-xl font-extrabold tracking-tight">Forensic Trace Workbench</h1>
+              <form @submit.prevent="runForensic" class="ui-card p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                <div><label class="block text-[11px] font-bold text-[var(--muted)] mb-1">Host</label><select v-model="forensicForm.host" class="ui-input w-full font-mono text-xs"><option value="">(mọi host)</option><option v-for="h in hosts" :key="h.ip" :value="h.name">{{ h.name }}</option></select></div>
+                <div><label class="block text-[11px] font-bold text-[var(--muted)] mb-1">Nguồn</label><input v-model="forensicForm.src" class="ui-input w-full font-mono text-xs" placeholder="198.51.100.7"></div>
+                <div><label class="block text-[11px] font-bold text-[var(--muted)] mb-1">Đích</label><input v-model="forensicForm.dst" class="ui-input w-full font-mono text-xs" placeholder="10.9.0.11"></div>
+                <div><label class="block text-[11px] font-bold text-[var(--muted)] mb-1">Proto</label><select v-model="forensicForm.proto" class="ui-input w-full text-xs"><option>tcp</option><option>udp</option><option>icmp</option></select></div>
+                <div><label class="block text-[11px] font-bold text-[var(--muted)] mb-1">Cổng đích</label><input v-model="forensicForm.dport" class="ui-input w-full font-mono text-xs"></div>
+                <button type="submit" :disabled="forensic.loading" class="ui-btn ui-btn-primary w-full"><app-icon name="play" :size="14"></app-icon> Chạy trace</button>
+              </form>
+              <div class="ui-card p-5 space-y-4">
+                <div v-if="forensic.loading" class="text-xs text-[var(--muted)] py-6 text-center">Đang tính đường đi qua NAT và filter...</div>
+                <div v-else-if="!forensic.result" class="text-xs text-[var(--muted)] py-6 text-center">Nhập tham số rồi bấm “Chạy trace”.</div>
+                <template v-else-if="forensic.result.mode === 'single'">
+                  <div class="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-[var(--surface-2)]">
+                    <status-pill :value="forensic.result.verdict || 'UNKNOWN'"></status-pill>
+                    <span class="font-mono text-xs font-bold">{{ forensic.result.host }} ({{ forensic.result.ip }})</span>
+                    <span v-if="forensic.result.nat" class="ui-badge b-med">NAT: {{ typeof forensic.result.nat === 'string' ? forensic.result.nat : JSON.stringify(forensic.result.nat) }}</span>
+                    <span class="ml-auto text-xs">Độ chắc chắn: <status-pill :value="forensic.result.cert || 'UNKNOWN'"></status-pill></span>
+                  </div>
+                  <ul v-if="forensic.result.reasons.length" class="text-xs list-disc pl-5 space-y-0.5"><li v-for="(r, i) in forensic.result.reasons" :key="i">{{ r }}</li></ul>
+                  <ol class="relative border-l-2 border-[var(--border-strong)] ml-3 pl-5 space-y-3">
+                    <li v-for="([at, kind, raw], idx) in forensic.result.path" :key="idx" class="relative">
+                      <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--accent)]"></span>
+                      <div class="flex items-center gap-2 mb-1"><span class="font-mono text-xs font-bold">{{ at }}</span><status-pill :value="kind" :dot="false"></status-pill></div>
+                      <div class="code-box">{{ raw }}</div>
+                    </li>
+                  </ol>
+                  <div v-if="forensic.result.onHost" class="p-3 rounded-xl border border-[var(--border)] text-xs space-y-1">
+                    <div class="font-bold">Trên host (inventory)</div>
+                    <div v-for="(v, k) in forensic.result.onHost" :key="k" v-show="v && (!Array.isArray(v) || v.length)" class="flex gap-2"><span class="text-[var(--muted)] w-28 shrink-0">{{ k }}</span><span class="font-mono break-all">{{ typeof v === 'string' ? v : JSON.stringify(v) }}</span></div>
+                  </div>
+                </template>
+                <template v-else>
+                  <div class="text-xs font-bold">Kết quả trên {{ forensic.result.rows.length }} host</div>
+                  <table class="data-grid">
+                    <thead><tr><th>Host</th><th>IP</th><th>Kết luận</th><th>NAT</th><th>Độ chắc chắn</th><th>Rule quyết định</th></tr></thead>
+                    <tbody><tr v-for="r in forensic.result.rows" :key="r.host" @click="go('host/' + enc(r.host))" class="row-clk"><td class="font-bold">{{ r.host }}</td><td class="font-mono text-xs">{{ r.ip }}</td><td><status-pill :value="r.verdict || 'UNKNOWN'"></status-pill></td><td class="font-mono text-xs">{{ r.nat || '—' }}</td><td class="text-xs">{{ r.confidence }}</td><td class="font-mono text-xs">{{ r.deciding_rule }}</td></tr></tbody>
+                  </table>
+                </template>
+              </div>
+            </section>
+
+            <!-- ==================== GRAPH ==================== -->
+            <section v-else-if="route.page === 'graph'" class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h1 class="text-xl font-extrabold tracking-tight">Graph liên server</h1>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <span class="text-[var(--muted)]">Host trung tâm</span>
+                  <select v-model="graph.host" @change="loadGraph" class="ui-input font-mono text-xs"><option v-for="h in hosts" :key="h.ip" :value="h.name">{{ h.name }}</option></select>
+                  <span class="text-[var(--muted)]">Độ sâu</span>
+                  <select v-model.number="graph.depth" @change="loadGraph" class="ui-input text-xs"><option v-for="d in [1,2,3,4,5,6]" :key="d" :value="d">{{ d }}</option></select>
+                  <span v-if="graph.truncated" class="ui-badge b-med">Đã cắt ở trần 2.000 nút</span>
+                </div>
+              </div>
+              <div v-if="graph.loading" class="text-xs text-[var(--muted)]">Đang dựng đồ thị…</div>
+              <div v-if="!graph.loading && !graph.nodes.length" class="ui-card p-8 text-center text-xs text-[var(--muted)]">Không có cạnh nào quanh host này trong đợt đã chọn.</div>
+              <cyto-graph v-show="graph.nodes.length" :hosts="graph.nodes" :edges="graph.edges" :dark="dark" @open-host="openGraphHost" @rebuild="loadGraph()"></cyto-graph>
+            </section>
+
+            <!-- ==================== SO SÁNH SNAPSHOT ==================== -->
+            <section v-else-if="route.page === 'diff'" class="space-y-4">
+              <h1 class="text-xl font-extrabold tracking-tight">So sánh Snapshot</h1>
+              <div class="ui-card p-5 space-y-4">
+                <div class="flex flex-wrap items-center gap-3">
+                  <select v-model="diff.host" @change="loadDiff(false)" class="ui-input font-mono text-xs"><option v-for="h in hosts" :key="h.ip" :value="h.name">{{ h.name }}</option></select>
+                  <select v-model="diff.from" @change="loadDiff(true)" class="ui-input font-mono text-xs"><option v-for="s in diff.snaps" :key="s" :value="s">{{ s }}</option></select>
+                  <span class="text-xs text-[var(--muted)]">→</span>
+                  <select v-model="diff.to" @change="loadDiff(true)" class="ui-input font-mono text-xs"><option v-for="s in diff.snaps" :key="s" :value="s">{{ s }}</option></select>
+                  <span v-if="diff.loading" class="text-xs text-[var(--muted)]">Đang so sánh…</span>
+                </div>
+                <div v-if="diff.data" class="flex flex-wrap gap-2">
+                  <span v-for="[name, c] in diffTotals" :key="name" class="ui-badge b-info">{{ name }}: <span class="text-emerald-600">+{{ c.added }}</span> <span class="text-rose-600">−{{ c.removed }}</span> <span class="text-amber-600">~{{ c.changed }}</span></span>
+                </div>
+                <div v-for="g in (diff.data ? diff.data.groups : [])" :key="g.name" class="space-y-1.5">
+                  <div class="text-xs font-bold">{{ g.name }} ({{ g.items.length }})</div>
+                  <div v-for="(it, i) in g.items" :key="i" class="code-box !text-[11px]" :class="it.op === '+' ? 'b-ok' : it.op === '-' ? 'b-high' : ''"><span class="font-bold">{{ it.op }}</span> {{ it.key }}<span v-if="it.old"> · cũ: {{ it.old }}</span><span v-if="it.new"> · mới: {{ it.new }}</span><span v-if="it.kind" class="text-[var(--muted)]"> ({{ it.kind }})</span></div>
+                </div>
+                <div v-if="diff.data && !diffTotals.some(([n, c]) => c.added + c.removed + c.changed)" class="text-xs text-[var(--muted)]">Hai snapshot giống nhau.</div>
+                <div v-if="!diff.data && !diff.loading" class="text-xs text-[var(--muted)]">Chọn host có ít nhất hai snapshot để so sánh.</div>
+              </div>
+            </section>
+
+            <!-- ==================== WHITELIST ==================== -->
+            <section v-else-if="route.page === 'whitelist'" class="space-y-4">
+              <div class="flex items-center justify-between">
+                <div><h1 class="text-xl font-extrabold tracking-tight">Whitelist (ngoại lệ)</h1><p class="text-xs text-[var(--muted)] mt-0.5">Tạo ngoại lệ từ Inspector của Findings hoặc từ chi tiết rule.</p></div>
+                <button @click="go('findings')" class="ui-btn ui-btn-primary"><app-icon name="shield-alert" :size="14"></app-icon> Chọn finding</button>
+              </div>
+              <div class="ui-card overflow-hidden">
+                <table class="data-grid">
+                  <thead><tr><th>Mã</th><th>Host</th><th>Policy</th><th>Lý do</th><th>Người tạo</th><th>Hết hạn</th><th>Trạng thái</th><th></th></tr></thead>
+                  <tbody>
+                    <tr v-for="w in whitelist" :key="w.id">
+                      <td class="font-mono text-xs font-bold">{{ w.id }}</td><td class="text-xs">{{ w.scope }}</td><td class="font-mono text-xs">{{ w.code }}</td><td class="text-xs">{{ w.range }}</td><td class="text-xs">{{ w.by }}</td><td class="font-mono text-xs">{{ w.at }}</td>
+                      <td><status-pill :value="w.on ? 'OK' : 'ERROR'" :label="w.on ? 'Hiệu lực' : 'Đã thu hồi'"></status-pill></td>
+                      <td class="text-right"><button v-if="w.on && can('operator')" @click="revokeWhitelist(w)" class="ui-btn !py-1 text-xs">Thu hồi</button></td>
+                    </tr>
+                    <tr v-if="!whitelist.length"><td colspan="8" class="text-center text-xs text-[var(--muted)] py-8">Chưa có ngoại lệ.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- ==================== NẠP DỮ LIỆU ==================== -->
+            <section v-else-if="route.page === 'ingest'" class="space-y-4">
+              <h1 class="text-xl font-extrabold tracking-tight">Nạp dữ liệu & đợt</h1>
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div class="lg:col-span-5 ui-card p-5 space-y-4">
+                  <label class="block border-2 border-dashed border-[var(--border-strong)] hover:border-[var(--accent)] rounded-xl p-5 text-center cursor-pointer transition">
+                    <input type="file" multiple @change="onFileChange" class="hidden">
+                    <div class="text-sm font-semibold">{{ ingest.picked.length ? ingest.picked.length + ' file đã chọn' : 'Chọn một hoặc nhiều file snapshot' }}</div>
+                    <div v-if="ingest.picked.length" class="text-[11px] font-mono text-[var(--muted)] mt-1 break-all">{{ ingest.picked.map(f => f.name).join(', ') }}</div>
+                  </label>
+                  <button @click="startUpload" :disabled="ingest.uploading" class="ui-btn ui-btn-primary w-full">{{ ingest.uploading ? 'Đang tải lên…' : 'Tải lên' }}</button>
+                  <div v-if="ingest.last" class="text-xs p-2.5 rounded-xl bg-[var(--surface-2)]">Đã nhận <b>{{ ingest.last.files }}</b> file vào đợt <span class="font-mono">{{ ingest.last.batch_id }}</span>.</div>
+                  <div class="pt-3 border-t border-[var(--border)] space-y-2">
+                    <div class="text-xs font-bold">Sinh script thu thập (Web không SSH tới server)</div>
+                    <textarea v-model="ingest.ips" rows="2" class="ui-input w-full font-mono text-xs" placeholder="10.20.4.11, 10.20.4.12"></textarea>
+                    <button @click="genScript" class="ui-btn w-full">Sinh script</button>
+                    <div v-if="ingest.script" class="space-y-1.5"><pre class="code-box !text-[11px] max-h-48 overflow-auto">{{ ingest.script }}</pre><div class="flex gap-2"><button @click="copyText(ingest.script)" class="ui-btn !py-1 text-xs">Sao chép</button><button @click="download('collect.sh', ingest.script)" class="ui-btn !py-1 text-xs">Tải về</button></div></div>
+                  </div>
+                </div>
+                <div class="lg:col-span-7 ui-card overflow-hidden">
+                  <div class="px-4 py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-sm font-bold">File của đợt <span class="font-mono">{{ curBatchId }}</span> ({{ ingest.files.length }})</div>
+                    <div class="flex gap-2">
+                      <button v-if="failedFileIds.length" @click="requeueFiles(failedFileIds)" class="ui-btn !py-1 text-xs">Xếp hàng lại {{ failedFileIds.length }} file lỗi</button>
+                      <button @click="forceCloseBatch" class="ui-btn !py-1 text-xs">Đóng cưỡng bức</button>
+                    </div>
+                  </div>
+                  <table class="data-grid">
+                    <thead><tr><th>File</th><th>Server</th><th>Trạng thái</th><th>Lần</th><th>Lỗi</th><th></th></tr></thead>
+                    <tbody>
+                      <tr v-for="j in ingest.files" :key="j.id">
+                        <td class="font-mono text-xs font-bold">{{ j.id }}</td><td class="text-xs">{{ j.source }}</td><td><status-pill :value="j.status"></status-pill></td><td class="text-xs">{{ j.attempts }}</td>
+                        <td class="text-xs text-[var(--muted)] max-w-[220px] truncate" :title="j.lastError">{{ j.errorType }} {{ j.lastError }}</td>
+                        <td class="text-right"><button v-if="j.requeueable" @click="requeueFiles([j.id])" class="ui-btn !py-1 text-xs">Xếp lại</button></td>
+                      </tr>
+                      <tr v-if="!ingest.files.length"><td colspan="6" class="text-center text-xs text-[var(--muted)] py-8">Đợt này chưa có file.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <!-- ==================== CẤU HÌNH RỦI RO ==================== -->
+            <section v-else-if="route.page === 'risk-config'" class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div><h1 class="text-xl font-extrabold tracking-tight">Cấu hình rủi ro</h1><p class="text-xs text-[var(--muted)] mt-0.5" v-if="riskCfg.active">Đang áp dụng phiên bản {{ riskCfg.active.version }} · {{ riskCfg.active.updated_by }} · {{ riskCfg.active.updated_at }}<span v-if="riskCfg.draft"> · có bản nháp chưa áp dụng</span></p></div>
+                <div class="flex gap-2">
+                  <button v-if="can('operator')" @click="reanalyzeAll" class="ui-btn"><app-icon name="refresh-cw" :size="14"></app-icon> Phân tích lại host</button>
+                  <button v-if="can('admin')" @click="saveRiskDraft" :disabled="riskCfg.saving" class="ui-btn">Lưu nháp</button>
+                  <button v-if="can('admin') && riskCfg.draft" @click="applyRisk" class="ui-btn ui-btn-primary">Áp dụng</button>
+                </div>
+              </div>
+              <div v-if="!riskCfg.edit" class="ui-card p-8 text-center text-xs text-[var(--muted)]">Đang tải cấu hình…</div>
+              <div v-else class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div class="lg:col-span-7 ui-card p-5 space-y-3">
+                  <div class="font-bold text-sm">Severity theo policy</div>
+                  <div class="max-h-[420px] overflow-auto">
+                    <table class="data-grid">
+                      <thead><tr><th>Policy</th><th>Nhóm</th><th>Severity</th></tr></thead>
+                      <tbody><tr v-for="p in riskCfg.edit.policy_severities" :key="p.code"><td class="font-mono text-xs font-bold">{{ p.code }}</td><td class="text-xs">{{ p.group }}</td>
+                        <td><select v-model="p.severity" :disabled="!can('admin')" class="ui-input text-xs"><option v-for="s in SEV_LIST" :key="s">{{ s }}</option></select></td></tr></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="lg:col-span-5 ui-card p-5 space-y-4">
+                  <div><div class="font-bold text-sm mb-1.5">Cổng nhạy cảm (sensitive_ports)</div><input v-model="riskCfg.edit.sensitive_ports" :disabled="!can('admin')" class="ui-input w-full font-mono text-xs"><div class="flex flex-wrap gap-1.5 mt-2"><span v-for="p in riskCfg.edit.sensitive_ports.split(',').map(x => x.trim()).filter(Boolean)" :key="p" class="ui-badge b-info font-mono">{{ p }}</span></div></div>
+                  <div><div class="font-bold text-sm mb-1.5">Tunnel/VPN kiểm soát</div><input v-model="riskCfg.edit.tunnel_controlled" :disabled="!can('admin')" class="ui-input w-full font-mono text-xs"></div>
+                  <div v-for="grp in ['thresholds', 'weights', 'bands']" :key="grp" class="space-y-1.5">
+                    <div class="font-bold text-sm capitalize">{{ grp }}</div>
+                    <div class="grid grid-cols-2 gap-2"><label v-for="(v, k) in riskCfg.edit[grp]" :key="k" class="text-[11px] text-[var(--muted)]">{{ k }}<input type="number" v-model.number="riskCfg.edit[grp][k]" :disabled="!can('admin')" class="ui-input w-full font-mono text-xs mt-0.5"></label></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ==================== NGƯỜI DÙNG ==================== -->
+            <section v-else-if="route.page === 'users'" class="space-y-4">
+              <div class="flex items-center justify-between"><h1 class="text-xl font-extrabold tracking-tight">Người dùng</h1><button @click="openUserModal" class="ui-btn ui-btn-primary"><app-icon name="user-plus" :size="14"></app-icon> Thêm người dùng</button></div>
+              <div class="ui-card overflow-hidden">
+                <table class="data-grid">
+                  <thead><tr><th>Tài khoản</th><th>Họ tên</th><th>Quyền</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th><th></th></tr></thead>
+                  <tbody>
+                    <tr v-for="u in users" :key="u.id">
+                      <td class="font-mono text-xs font-bold">{{ u.u }}</td><td>{{ u.n }}</td>
+                      <td><select :value="u.role" @change="changeUserRole(u, $event.target.value)" class="ui-input text-xs"><option v-for="r in ROLES" :key="r">{{ r }}</option></select></td>
+                      <td class="text-xs font-mono">{{ u.last }}</td>
+                      <td><status-pill :value="u.disabled || u.lock ? 'ERROR' : 'OK'" :label="u.disabled ? 'Vô hiệu' : u.lock ? 'Bị khoá' : u.mustChange ? 'Chờ đổi mật khẩu' : 'Hoạt động'"></status-pill></td>
+                      <td class="text-right space-x-1">
+                        <button v-if="u.lock" @click="unlockUser(u)" class="ui-btn !py-1 text-xs">Mở khoá</button>
+                        <button @click="resetUserPassword(u)" class="ui-btn !py-1 text-xs">Đặt lại MK</button>
+                        <button @click="toggleUserDisabled(u)" class="ui-btn !py-1 text-xs">{{ u.disabled ? 'Bật' : 'Vô hiệu' }}</button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- ==================== GIÁM SÁT ==================== -->
+            <section v-else-if="route.page === 'ops'" class="space-y-4">
+              <h1 class="text-xl font-extrabold tracking-tight">Giám sát vận hành</h1>
+              <div v-if="opsStatus" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="ui-card p-4"><div class="text-xs text-[var(--muted)]">Sự kiện chưa xác nhận</div><div class="text-2xl font-extrabold text-rose-500 mt-1">{{ openAlertCount }}</div></div>
+                <div class="ui-card p-4"><div class="text-xs text-[var(--muted)]">Ổ inbox</div><div class="text-2xl font-extrabold mt-1">{{ opsStatus.inbox_disk.used_gb }} / {{ opsStatus.inbox_disk.total_gb }} GB</div></div>
+                <div class="ui-card p-4"><div class="text-xs text-[var(--muted)]">Dọn dẹp tự động</div><div class="text-sm font-extrabold mt-1">{{ opsStatus.cleanup.enabled ? 'Bật' : 'Tắt' }} · lần tới {{ opsStatus.cleanup.next_run }}</div><button v-if="can('admin')" @click="toggleCleanup" class="ui-btn !py-1 text-xs mt-2">{{ opsStatus.cleanup.enabled ? 'Tắt' : 'Bật' }}</button></div>
+                <div class="ui-card p-4"><div class="text-xs text-[var(--muted)]">Worker</div><div v-for="w in opsStatus.workers" :key="w.name" class="text-xs flex justify-between mt-1"><span class="font-mono">{{ w.name }}</span><span><status-pill :value="String(w.status).toUpperCase()"></status-pill> {{ w.processed_24h }}/24h · {{ w.mem_mb }} MB</span></div></div>
+              </div>
+              <div class="ui-card overflow-hidden">
+                <table class="data-grid">
+                  <thead><tr><th>Mức</th><th>Nội dung</th><th>Thời điểm</th><th></th></tr></thead>
+                  <tbody>
+                    <tr v-for="a in alerts" :key="a.id" :class="{ 'opacity-50': a.ack }">
+                      <td><status-pill :value="a.sev"></status-pill></td><td>{{ a.msg }}</td><td class="font-mono text-xs text-[var(--muted)]">{{ a.time }}</td>
+                      <td class="text-right"><button v-if="!a.ack" @click="ackAlert(a)" class="ui-btn !py-1 text-xs">Xác nhận</button><span v-else class="ui-badge b-ok">Đã xác nhận{{ a.ackBy ? ' · ' + a.ackBy : '' }}</span></td>
+                    </tr>
+                    <tr v-if="!alerts.length"><td colspan="4" class="text-center text-xs text-[var(--muted)] py-8">Không có sự kiện.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- ==================== AUDIT ==================== -->
+            <section v-else-if="route.page === 'audit'" class="space-y-4">
+              <div class="flex items-center justify-between"><h1 class="text-xl font-extrabold tracking-tight">Audit</h1><button @click="exportAuditCSV" class="ui-btn"><app-icon name="download" :size="14"></app-icon> Xuất CSV</button></div>
+              <form @submit.prevent="loadAudit(1)" class="ui-card p-3 flex flex-wrap items-center gap-2.5">
+                <input v-model="audit.filter.actor" class="ui-input text-xs" placeholder="Người thực hiện">
+                <input v-model="audit.filter.action" class="ui-input text-xs" placeholder="Hành động">
+                <select v-model="audit.filter.result" class="ui-input text-xs"><option value="">Mọi kết quả</option><option>ok</option><option>denied</option><option>error</option></select>
+                <button type="submit" class="ui-btn ui-btn-primary">Lọc</button>
+              </form>
+              <div class="ui-card overflow-hidden">
+                <table class="data-grid">
+                  <thead><tr><th>Thời điểm</th><th>Người</th><th>Quyền</th><th>Hành động</th><th>Đối tượng</th><th>Kết quả</th><th>IP</th></tr></thead>
+                  <tbody>
+                    <tr v-for="a in audit.items" :key="a.id"><td class="font-mono text-xs">{{ a.at }}</td><td class="text-xs font-bold">{{ a.actor }}</td><td class="text-xs">{{ a.role }}</td><td class="font-mono text-xs">{{ a.action }}</td><td class="font-mono text-xs">{{ a.object }}</td><td><status-pill :value="a.result === 'ok' ? 'OK' : 'ERROR'" :label="a.result"></status-pill></td><td class="font-mono text-xs">{{ a.ip }}</td></tr>
+                    <tr v-if="!audit.items.length"><td colspan="7" class="text-center text-xs text-[var(--muted)] py-8">{{ audit.loading ? 'Đang tải…' : 'Không có bản ghi.' }}</td></tr>
+                  </tbody>
+                </table>
+                <div class="px-4 py-2.5 border-t border-[var(--border)] flex items-center justify-between text-xs"><span class="text-[var(--muted)]">Trang {{ audit.page }} / {{ auditPages }} · {{ audit.total }} bản ghi</span><div class="flex gap-2"><button :disabled="audit.page <= 1" @click="loadAudit(audit.page - 1)" class="ui-btn !py-1">← Trước</button><button :disabled="audit.page >= auditPages" @click="loadAudit(audit.page + 1)" class="ui-btn !py-1">Sau →</button></div></div>
+              </div>
+            </section>
+
+            <!-- ==================== TÀI KHOẢN ==================== -->
+            <section v-else-if="route.page === 'account'" class="max-w-xl space-y-4">
+              <h1 class="text-xl font-extrabold tracking-tight">Tài khoản của tôi</h1>
+              <div v-if="auth.user && auth.user.must_change" class="ui-card p-3 text-xs" style="border-left:3px solid #D97706">Bạn đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục.</div>
+              <div class="ui-card p-5 text-xs space-y-1"><div><span class="text-[var(--muted)]">Tài khoản:</span> <b class="font-mono">{{ auth.user && auth.user.username }}</b></div><div><span class="text-[var(--muted)]">Quyền:</span> <b>{{ auth.user && auth.user.role }}</b></div></div>
+              <form @submit.prevent="changePassword" class="ui-card p-5 space-y-3">
+                <div><label class="block text-xs text-[var(--muted)] mb-1">Mật khẩu hiện tại</label><input v-model="pwForm.old" type="password" required class="ui-input w-full"></div>
+                <div><label class="block text-xs text-[var(--muted)] mb-1">Mật khẩu mới (≥ 12 ký tự)</label><input v-model="pwForm.next" type="password" required minlength="12" class="ui-input w-full"></div>
+                <button type="submit" class="ui-btn ui-btn-primary">Cập nhật mật khẩu</button>
+              </form>
+              <div v-if="auth.recent.length" class="ui-card overflow-hidden"><div class="px-4 py-2.5 border-b border-[var(--border)] text-sm font-bold">Đăng nhập gần đây</div><table class="data-grid"><thead><tr><th>Lúc</th><th>IP</th><th>Trình duyệt</th><th>Kết quả</th></tr></thead><tbody><tr v-for="(l, i) in auth.recent" :key="i"><td class="font-mono text-xs">{{ l.at }}</td><td class="font-mono text-xs">{{ l.ip }}</td><td class="text-xs truncate max-w-[200px]">{{ l.ua }}</td><td class="text-xs">{{ l.result }}</td></tr></tbody></table></div>
+              <button @click="doLogout" class="ui-btn">Đăng xuất</button>
+            </section>
+
+            <section v-else class="ui-card p-12 text-center space-y-3">
+              <div class="font-bold">Không tìm thấy trang</div>
+              <button @click="go('dashboard')" class="ui-btn ui-btn-primary">Về Tổng quan</button>
+            </section>
+
+          </div>
+        </transition>
+      </main>
+    </div>
+    </div>
+  </template>
+
+  <!-- ==================== MODALS ==================== -->
+  <transition name="modal-fade">
+    <div v-if="modal.open" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs" @click.self="modal.open = false">
+      <div class="modal-box ui-card w-full max-w-md p-5 space-y-4 shadow-2xl">
+        <template v-if="modal.kind === 'wl'">
+          <div class="flex justify-between items-center"><h3 class="font-bold text-base">Thêm ngoại lệ (whitelist)</h3><button @click="modal.open = false" class="ui-btn !p-1"><app-icon name="x" :size="15"></app-icon></button></div>
+          <div class="text-xs text-[var(--muted)]">Áp dụng cho: <span class="font-mono text-[var(--text)]">{{ wlForm.label }}</span> ({{ wlForm.keys.length }} finding)</div>
+          <textarea v-model="wlForm.reason" rows="3" class="ui-input w-full text-xs" placeholder="Lý do ngoại lệ..."></textarea>
+          <label class="block text-xs text-[var(--muted)]">Hết hạn<input v-model="wlForm.expires" type="date" class="ui-input w-full mt-1 text-xs"></label>
+          <div class="flex justify-end gap-2"><button @click="modal.open = false" class="ui-btn">Hủy</button><button @click="saveWhitelist" class="ui-btn ui-btn-primary">Lưu</button></div>
+        </template>
+        <template v-else-if="modal.kind === 'user'">
+          <h3 class="font-bold text-base">Thêm người dùng</h3>
+          <input v-model="userForm.u" class="ui-input w-full font-mono text-xs" placeholder="Tài khoản">
+          <input v-model="userForm.n" class="ui-input w-full text-xs" placeholder="Họ tên">
+          <select v-model="userForm.role" class="ui-input w-full text-xs"><option v-for="r in ROLES" :key="r">{{ r }}</option></select>
+          <div class="flex justify-end gap-2"><button @click="modal.open = false" class="ui-btn">Hủy</button><button @click="saveUser" class="ui-btn ui-btn-primary">Tạo</button></div>
+        </template>
+        <template v-else-if="modal.kind === 'temp'">
+          <h3 class="font-bold text-base">Mật khẩu tạm của {{ tempPw.user }}</h3>
+          <div class="code-box font-mono select-all">{{ tempPw.password }}</div>
+          <p class="text-xs text-[var(--muted)]">Chỉ hiện một lần. Gửi cho người dùng; họ phải đổi mật khẩu ở lần đăng nhập đầu.</p>
+          <div class="flex justify-end gap-2"><button @click="copyText(tempPw.password)" class="ui-btn">Sao chép</button><button @click="modal.open = false" class="ui-btn ui-btn-primary">Đã lưu</button></div>
+        </template>
+      </div>
+    </div>
+  </transition>
+  <!-- ==================== COMMAND PALETTE ==================== -->
+  <transition name="modal-fade">
+    <div v-if="cmdOpen" class="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] p-4 bg-black/45 backdrop-blur-xs" @click.self="cmdOpen = false">
+      <div class="modal-box ui-card w-full max-w-lg overflow-hidden shadow-2xl">
+        <div class="flex items-center gap-2 px-4 py-3 border-b border-[var(--border)]">
+          <app-icon name="search" :size="16" class="text-[var(--muted)]"></app-icon>
+          <input v-model="cmdQuery" autofocus placeholder="Chuyển nhanh tới trang hoặc host..." class="flex-1 bg-transparent border-0 outline-none text-sm text-[var(--text)]">
+          <span class="font-mono text-[10px] text-[var(--muted)]">ESC</span>
+        </div>
+        <div class="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
+          <button v-for="(it, i) in cmdResults" :key="i" @click="it.action()" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-[var(--surface-2)] cursor-pointer transition">
+            <app-icon :name="it.icon" :size="15" class="text-[var(--accent)]"></app-icon>
+            <div class="flex-1 min-w-0"><div class="text-xs font-semibold truncate">{{ it.title }}</div><div class="text-[11px] text-[var(--muted)] font-mono truncate">{{ it.sub }}</div></div>
+            <span class="ui-badge b-info !text-[10px]">{{ it.type }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ==================== TOASTS ==================== -->
+  <div class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+    <transition-group name="toast">
+      <div v-for="t in toasts" :key="t.id" class="pointer-events-auto ui-card px-3.5 py-2.5 flex items-center gap-2 text-xs shadow-lg" :style="{ borderLeft: t.type === 'err' ? '3px solid #E11D48' : '3px solid var(--accent)' }">
+        <app-icon :name="t.type === 'err' ? 'alert-triangle' : 'check-circle-2'" :size="15" :class="t.type === 'err' ? 'text-rose-500' : 'text-[var(--accent)]'"></app-icon>
+        <span class="font-medium">{{ t.msg }}</span>
+      </div>
+    </transition-group>
+  </div>
+</div>
+
+<script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script src="js/api-client.js"></script>
+<script src="js/store.js"></script>
+<script src="js/components.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

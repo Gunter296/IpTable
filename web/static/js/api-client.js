@@ -60,7 +60,9 @@
     const init = { method, credentials: 'include', headers };
     const csrf = o.csrf !== undefined ? o.csrf : state.csrf;
     if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf;
-    if (o.body !== undefined) {
+    if (o.form !== undefined) {
+      init.body = o.form; // FormData: trình duyệt tự đặt Content-Type multipart kèm boundary
+    } else if (o.body !== undefined) {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(o.body);
     }

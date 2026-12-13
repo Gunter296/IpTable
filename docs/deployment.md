@@ -26,7 +26,7 @@ Tổng giới hạn không kể proxy khoảng 6,4 GiB; nên dùng VM từ 8 GiB
 ITABLE_TAG=demo deploy/scripts/build.sh
 ```
 
-Script yêu cầu `web/static/index.html` đã có (dựng bằng `tools/build_static.sh <thư_mục_prototype>`); thiếu `web/static/vendor/` thì tự gọi `tools/vendor.sh` để tải thư viện frontend đã ghim. Sau đó chạy `docker compose -f docker-compose.yml -f docker-compose.build.yml build` trong `deploy/`.
+Script yêu cầu `web/static/index.html` đã có (dựng bằng `tools/build_static.sh` (nguồn mặc định `web/frontend`, D-253)); thiếu `web/static/vendor/` thì tự gọi `tools/vendor.sh` để tải thư viện frontend đã ghim. Sau đó chạy `docker compose -f docker-compose.yml -f docker-compose.build.yml build` trong `deploy/`.
 
 ## Bước 2: đóng gói
 
