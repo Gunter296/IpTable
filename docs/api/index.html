@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>ItableV2 Web API - Swagger UI</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Trang xem tài liệu API (chỉ để đọc; không phải một phần của itable-web, không được phục vụ bởi server).
+    Nạp swagger-ui-dist phiên bản ghim 5.17.14 từ CDN jsDelivr nên cần Internet khi mở.
+    Cách mở: chạy `python3 -m http.server 8000` ở thư mục docs/api rồi vào http://127.0.0.1:8000/
+    (mở thẳng file:// sẽ bị trình duyệt chặn khi tải openapi.yaml).
+    Không dùng nút "Try it out" với hệ thống thật: cần cookie phiên và header X-CSRF-Token.
+  -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+  <script>
+    window.onload = function () {
+      window.ui = SwaggerUIBundle({
+        url: "openapi.yaml",
+        dom_id: "#swagger-ui",
+        deepLinking: true,
+        tryItOutEnabled: false,
+        supportedSubmitMethods: []
+      });
+    };
+  </script>
+</body>
+</html>

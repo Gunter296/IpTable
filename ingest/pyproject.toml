@@ -13,3 +13,6 @@ pythonpath = [".", "../loader", "../parser", "../loader/tests"]
 markers = [
     "db: cần PostgreSQL thật qua ITABLE_TEST_DSN (skip nếu thiếu)",
 ]
+
+[tool.setuptools.packages.find]
+include = ["itable_ingest*"]
