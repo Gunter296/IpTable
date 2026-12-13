@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ItableV2 — luồng chạy frontend (D-253)</title>
+<style>
+  :root { --bg:#f8fafc; --card:#fff; --bd:#e2e8f0; --tx:#0f172a; --mu:#64748b; --ac:#4f46e5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --card:#121826; --bd:#263148; --tx:#e5e9f2; --mu:#94a3b8; --ac:#818cf8; } }
+  body { margin:0; font:14px/1.55 system-ui, sans-serif; background:var(--bg); color:var(--tx); }
+  main { max-width:1040px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:30px 0 10px; }
+  p.sub { color:var(--mu); margin:0 0 18px; }
+  .flow { display:flex; flex-wrap:wrap; align-items:stretch; gap:10px; }
+  .box { background:var(--card); border:1px solid var(--bd); border-radius:12px; padding:10px 12px; min-width:150px; flex:1; }
+  .box b { display:block; color:var(--ac); font-size:12px; text-transform:uppercase; letter-spacing:.05em; margin-bottom:3px; }
+  .box code, td code { font:12px ui-monospace, monospace; }
+  .arrow { align-self:center; color:var(--mu); font-size:20px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--bd); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--bd); vertical-align:top; font-size:13px; }
+  th { color:var(--mu); font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  tr:last-child td { border-bottom:0; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:11px; border:1px solid var(--bd); color:var(--mu); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Luồng chạy frontend ItableV2</h1>
+  <p class="sub">Theo D-253. Frontend là trang tĩnh Vue 3 do <code>itable-web</code> phục vụ; mọi dữ liệu đi qua <code>/api/*</code> (cookie phiên + CSRF).</p>
+
+  <h2>1. Khởi động và đăng nhập</h2>
+  <div class="flow">
+    <div class="box"><b>Trình duyệt</b>Nạp <code>index.html</code> rồi <code>api-client.js</code>, <code>store.js</code>, <code>components.js</code>, <code>app.js</code></div><div class="arrow">→</div>
+    <div class="box"><b>bootstrap()</b><code>GET /api/me</code>. Có phiên → vào app; 401 → màn đăng nhập</div><div class="arrow">→</div>
+    <div class="box"><b>doLogin()</b><code>POST /api/login</code> → lưu <code>user</code> + <code>csrf</code> trong <code>FWA_API.state</code></div><div class="arrow">→</div>
+    <div class="box"><b>enterApp()</b>Đổi mật khẩu tạm trước nếu <code>must_change</code>; sau đó <code>loadBatches</code>, <code>loadCore</code>, <code>loadRoute</code></div>
+  </div>
+
+  <h2>2. Các lớp</h2>
+  <div class="flow">
+    <div class="box"><b>FWA_API (api-client.js)</b>fetch, cookie, header <code>X-CSRF-Token</code>, <code>ApiError</code> (status, code, field, pos), upload <code>form</code></div><div class="arrow">→</div>
+    <div class="box"><b>DataService (store.js)</b>Mỗi endpoint một hàm; <code>fetchAll</code> tải trang 200 dòng tới trần 1.000</div><div class="arrow">→</div>
+    <div class="box"><b>Mapper (store.js)</b>Hàm thuần: host, finding, rule, anomaly, graph, trace, dashboard… đổi sang hình dạng giao diện</div><div class="arrow">→</div>
+    <div class="box"><b>app.js (Vue setup)</b>Trạng thái từng màn, <code>guard()</code> bắt lỗi, router băm, <code>loadRoute()</code></div>
+  </div>
+
+  <h2>3. Dữ liệu nạp khi vào app và khi đổi đợt (<code>loadCore</code>, chạy song song)</h2>
+  <table>
+    <tr><th>Bộ nạp</th><th>Endpoint</th><th>Dùng ở</th></tr>
+    <tr><td>Tổng quan</td><td><code>GET /api/batches/{id}/summary</code></td><td>Dashboard (KPI, phân bổ hạng, xu hướng, top host)</td></tr>
+    <tr><td>Host</td><td><code>GET /api/hosts</code></td><td>Danh sách host, palette, chọn host ở Forensic/Graph/Diff</td></tr>
+    <tr><td>Finding</td><td><code>GET /api/findings</code></td><td>Findings, tổng quan host, biểu đồ policy</td></tr>
+    <tr><td>Anomaly</td><td><code>GET /api/anomalies/by-shadower</code></td><td>Anomaly, cây chain unreachable</td></tr>
+    <tr><td>Whitelist</td><td><code>GET /api/exceptions</code></td><td>Whitelist</td></tr>
+    <tr><td>Cấu hình rủi ro</td><td><code>GET /api/risk-config</code></td><td>Cấu hình rủi ro, cổng nhạy cảm</td></tr>
+    <tr><td>Vận hành <span class="tag">operator+</span></td><td><code>GET /api/ops/events</code>, <code>/api/ops/status</code></td><td>Giám sát, chuông cảnh báo</td></tr>
+  </table>
+
+  <h2>4. Dữ liệu nạp khi mở từng màn (<code>loadRoute</code>)</h2>
+  <table>
+    <tr><th>Route</th><th>Endpoint</th><th>Ghi chú</th></tr>
+    <tr><td><code>#/host/&lt;tên&gt;[/tab]</code></td><td><code>GET /api/hosts/{h}</code>, <code>/tab/{tab}</code>, <code>POST /reveal</code>, <code>POST /api/hosts/reanalyze</code></td><td>9 tab: overview, rules, network, services, containers, access, persistence, snapshots, parselog</td></tr>
+    <tr><td><code>#/rule/&lt;host&gt;/&lt;fp&gt;</code></td><td><code>GET /api/hosts/{h}/rules/{fp}</code></td><td>Whitelist từ <code>findings</code> của rule</td></tr>
+    <tr><td><code>#/search</code></td><td><code>GET /api/rules/search?q=&amp;page=</code></td><td>400 <code>query_syntax</code> hiện kèm vị trí ký tự</td></tr>
+    <tr><td><code>#/forensic</code></td><td><code>POST /api/trace</code></td><td>Ghép <code>src=… AND dst=… AND proto=… AND dport=… [AND host=…]</code></td></tr>
+    <tr><td><code>#/graph</code></td><td><code>GET /api/graph/neighborhood</code></td><td>Chế độ Lân cận; Toàn cảnh chưa làm</td></tr>
+    <tr><td><code>#/diff/&lt;host&gt;</code></td><td><code>GET /api/hosts/{h}/tab/snapshots</code>, <code>/diff</code></td><td>Mặc định hai snapshot gần nhất</td></tr>
+    <tr><td><code>#/ingest</code> <span class="tag">operator+</span></td><td><code>POST /api/uploads</code>, <code>GET /api/batches/{id}/files</code>, <code>POST …/requeue</code>, <code>…/force-close</code>, <code>POST /api/collect-script</code></td><td>Upload nhiều file một request</td></tr>
+    <tr><td><code>#/risk-config</code></td><td><code>PUT /api/risk-config/draft</code>, <code>POST …/apply</code></td><td>Sửa: admin</td></tr>
+    <tr><td><code>#/users</code>, <code>#/audit</code> <span class="tag">admin</span></td><td><code>/api/users…</code>, <code>GET /api/audit</code>, <code>POST /api/audit/export</code></td><td>Mật khẩu tạm chỉ hiện một lần; CSV dựng ở server</td></tr>
+    <tr><td><code>#/account</code></td><td><code>POST /api/me/password</code>, <code>POST /api/logout</code></td><td>Hiện đăng nhập gần đây từ <code>/api/me</code></td></tr>
+  </table>
+
+  <h2>5. Xử lý lỗi</h2>
+  <div class="flow">
+    <div class="box"><b>401</b>Về màn đăng nhập</div>
+    <div class="box"><b>403 must_change_password</b>Mở trang Tài khoản</div>
+    <div class="box"><b>400 query_syntax</b>Hiện thông báo + vị trí (Tìm rule, Forensic)</div>
+    <div class="box"><b>Lỗi khác</b>Toast; lỗi khi nạp dữ liệu chung gom vào banner "Thử lại"</div>
+  </div>
+</main>
+</body>
+</html>

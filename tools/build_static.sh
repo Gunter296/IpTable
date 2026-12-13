@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Dựng web/static từ prototype: chép (không di chuyển) nguồn, bỏ CDN, thay data.js/mock bằng api-client.js.
-# Dùng: tools/build_static.sh <thư_mục_prototype> [thư_mục_đích]
-#   <thư_mục_prototype> chứa index.html, css/, js/ (vd claude/web/mockup/test3.1-original). Bản chép không được commit.
+# Dùng: tools/build_static.sh [thư_mục_nguồn] [thư_mục_đích]
+#   Nguồn mặc định web/frontend (frontend nối API thật, D-253); chứa index.html, css/, js/. Có thể trỏ tới nguồn khác. Bản chép không được commit.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC="${1:?cần đường dẫn prototype}"
+SRC="${1:-$ROOT/web/frontend}"
 DST="${2:-$ROOT/web/static}"
 [ -f "$SRC/index.html" ] || { echo "không thấy $SRC/index.html" >&2; exit 1; }
 mkdir -p "$DST/js" "$DST/css"
@@ -17,7 +17,7 @@ for f in "$SRC"/js/*.js; do
 done
 
 # Đường dẫn vendor/ để TƯƠNG ĐỐI (không có '/' đầu) để chạy được dưới base path (M10).
-# Thay thẻ CDN bằng bản tự host (tools/vendor.sh) và nạp api-client.js thay mock.
+# Thay thẻ CDN bằng bản tự host (tools/vendor.sh); index.html đã nạp js/api-client.js. Nguồn cũ dùng data.js/mock-api.js thì thay bằng api-client.js.
 python3 - "$DST/index.html" <<'PY'
 import re, sys
 p = sys.argv[1]
