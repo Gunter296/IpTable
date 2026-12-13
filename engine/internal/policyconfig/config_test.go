@@ -256,3 +256,13 @@ func TestOrder_ExposureGroup(t *testing.T) {
 		}
 	}
 }
+
+func TestSensitiveRanges_EmptyIsNotNil(t *testing.T) {
+	c, err := Validate([]byte(`{"version":"1.2"}`), "../../../schemas/policy-config.v1.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := c.SensitiveRanges("tcp"); r == nil || len(r) != 0 {
+		t.Fatalf("không cấu hình port nhạy cảm phải trả rỗng không nil (nil nghĩa là mọi port): %#v", r)
+	}
+}

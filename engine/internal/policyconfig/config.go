@@ -296,7 +296,7 @@ func (c *Config) IsSensitive(proto string, port int) bool {
 
 // SensitiveRanges trả dải port nhạy cảm của proto (đã sắp).
 func (c *Config) SensitiveRanges(proto string) [][2]int {
-	out := append([][2]int(nil), c.SensitivePorts[proto]...)
+	out := append([][2]int{}, c.SensitivePorts[proto]...) // không nil: NewPortSet(nil) nghĩa là mọi port
 	sort.Slice(out, func(i, j int) bool { return out[i][0] < out[j][0] })
 	return out
 }

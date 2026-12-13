@@ -24,6 +24,8 @@ type Context struct {
 	expo  *exposureSet
 	// pub là cache đường publish theo family (xem PublishPaths).
 	pub map[string][]PublishPath
+	// RuleFindings là finding của các policy theo subject_key, do evaluator điền trước bước gộp ngang (AggregateExposure).
+	RuleFindings map[string][]model.Finding
 }
 
 // Policy là một policy đánh giá; Required là các section bắt buộc (mục 8 spec).

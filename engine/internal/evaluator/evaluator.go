@@ -32,6 +32,7 @@ func EvaluateWith(in model.EngineInput, cfg *policyconfig.Config, engineVersion 
 	ctx := &policy.Context{In: &in, Cfg: cfg, Walkers: walkers}
 	ctx.Reach = policy.BuildReach(ctx)
 	findings, skipped := runPolicies(ctx, cfg, pols)
+	findings = append(findings, aggregateFindings(ctx, cfg, findings)...)
 	markPartial(ctx, policyIndex(pols), findings)
 	findings = dropDuplicatesOfOthers(findings)
 	assignPrimary(findings, cfg)
@@ -86,6 +87,18 @@ func runPolicies(ctx *policy.Context, cfg *policyconfig.Config, pols []policy.Po
 		findings = append(findings, p.Evaluate(ctx)...)
 	}
 	return findings, skipped
+}
+
+// aggregateFindings chạy bước gộp ngang theo port sau khi các policy phơi lộ đã có finding (D-165); bỏ mã đã tắt trong cấu hình.
+func aggregateFindings(ctx *policy.Context, cfg *policyconfig.Config, rule []model.Finding) []model.Finding {
+	ctx.SetRuleFindings(rule)
+	out := []model.Finding{}
+	for _, f := range (&policy.AggregateExposure{}).Evaluate(ctx) {
+		if cfg.Enabled(f.PolicyCode) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // skipReason hỏi policy có Skipper về điều kiện bỏ qua động; policy thường không bao giờ bỏ qua ở bước này.
