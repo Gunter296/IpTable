@@ -85,6 +85,8 @@
 <div class="f">
 <div class="b done">MANY-PORTS<small>manyports.go: khối nguồn = mỗi prefix của nguồn hiệu lực; port của khối = hợp port (tcp/udp riêng) của mọi Visit tới được có nguồn bao trùm khối; bỏ rule ALL-PORTS (khối có ALL-PORTS không báo); &gt; max_ports_per_source → Medium, High nếu khối public hoặc giao sensitive_ports; khối lồng chỉ báo khối rộng nhất</small></div><span class="a">→</span>
 <div class="b done">Gộp ngang EXPOSURE-AGG<small>aggregate.go, evaluator chạy sau các policy phơi lộ: theo (family, proto, đoạn port) gộp nguồn khai báo trực tiếp liền nhau thành khối CIDR (≥ 2 rule, rộng hơn từng rule), chấm bằng bảng 5.3, chỉ sinh khi severity khối cao hơn hoặc mã mới so với finding của các rule góp vào (D-165); finding scope <code>exposure</code>, subject_key = family|proto|dải port|khối</small></div></div>
+<div class="f">
+<div class="b done">Tổng quan M8<small>Sáu nhóm policy + hai bước chung: (1) chain-host FORWARD-OPEN/LATERAL, IPV6-BYPASS; (2) vận hành CAPTURE-INCOMPLETE, DRIFT; (3) phơi lộ ANY-MGMT, ALL-PORTS, PUB-*, BROAD*, FAKE-PRIVATE, TUNNEL, BAD-RANGE; (4) container DOCKER-EXPOSED, K8S-NODEPORT-EXPOSED; (5) MANY-PORTS; (6) quan hệ rule SHADOWED/REDUNDANT/DEAD-AFTER-DROP, DUPLICATE, NO-FINAL-DROP. Bước chung: <code>markPartial</code> sau policy và <code>EXPOSURE-AGG</code> gộp ngang sau finding từng rule. Thứ tự ưu tiên chọn finding chính: <code>policyconfig.DefaultOrder</code> (D-249 H2)</small></div></div>
 <h2>Engine Trace: gói tin → verdict (D-218, D-220)</h2>
 <div class="f">
 <div class="b done">Packet + EngineInput<small>trace/types.go</small></div><span class="a">→</span>

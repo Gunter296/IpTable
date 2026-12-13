@@ -181,7 +181,7 @@ func TestMeaningfulSwaps_Quadratic500(t *testing.T) {
 	}
 	start := time.Now()
 	swaps := MeaningfulSwaps("ip", rt, ps)
-	if d := time.Since(start); d > 200*time.Millisecond {
+	if d := time.Since(start); d > 200*time.Millisecond*raceSlowdown {
 		t.Fatalf("500 rule mất %v", d)
 	}
 	if len(swaps) == 0 {

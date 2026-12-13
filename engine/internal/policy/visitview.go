@@ -1,6 +1,8 @@
 package policy
 
 import (
+	"net/netip"
+
 	"itablev2/engine/internal/model"
 	"itablev2/engine/internal/netset"
 	"itablev2/engine/internal/reach"
@@ -13,6 +15,8 @@ type VisitView struct {
 	Class    SourceClass
 	Ports    map[string]netset.PortSet
 	AllPorts bool
+	// Prefixes là các prefix của Class.Src (tính một lần để so khối nhanh).
+	Prefixes []netip.Prefix
 }
 
 // viewsOf dựng VisitView cho mọi Visit ACCEPT tới được của INPUT thuộc family (nguồn rỗng bị bỏ).
@@ -23,7 +27,7 @@ func viewsOf(ctx *Context, fam string) []VisitView {
 		if cl.Empty() {
 			continue
 		}
-		out = append(out, VisitView{VR: vr, Class: cl, Ports: portsByProto(vr), AllPorts: effectiveAllPorts(vr)})
+		out = append(out, VisitView{VR: vr, Class: cl, Ports: portsByProto(vr), AllPorts: effectiveAllPorts(vr), Prefixes: cl.Src.Prefixes()})
 	}
 	return out
 }

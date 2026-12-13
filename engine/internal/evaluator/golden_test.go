@@ -167,7 +167,7 @@ func TestEvaluate_LargeRuleset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := time.Since(start); d > 2*time.Second {
+	if d := time.Since(start); d > 2*time.Second*raceSlowdown {
 		t.Fatalf("Evaluate %d rule mất %v (> 2s)", len(in.Rulesets[0].Chains[0].Rules), d)
 	}
 	if len(res.Findings) < 300 {

@@ -50,7 +50,7 @@ func buildBlocks(views []VisitView) []sourceBlock {
 	seen := map[netip.Prefix]bool{}
 	var blocks []sourceBlock
 	for _, v := range views {
-		for _, pf := range v.Class.Src.Prefixes() {
+		for _, pf := range v.Prefixes {
 			if !seen[pf] {
 				seen[pf] = true
 				blocks = append(blocks, sourceBlock{Prefix: pf, Ports: map[string]netset.PortSet{}})
@@ -58,14 +58,22 @@ func buildBlocks(views []VisitView) []sourceBlock {
 		}
 	}
 	sort.Slice(blocks, func(i, j int) bool { return blockLess(blocks[i].Prefix, blocks[j].Prefix) })
-	for i := range blocks {
-		for _, v := range views {
-			if coversPrefix(v.Class.Src, blocks[i].Prefix) {
-				blocks[i].add(v)
-			}
+	for _, v := range views {
+		for _, q := range v.Prefixes {
+			addTo(blocks, q, v)
 		}
 	}
 	return blocks
+}
+
+// addTo cộng Visit v vào mọi khối nằm trong prefix q của nguồn (khối đã sắp theo địa chỉ nên chúng liền nhau).
+func addTo(blocks []sourceBlock, q netip.Prefix, v VisitView) {
+	i := sort.Search(len(blocks), func(i int) bool { return blocks[i].Prefix.Addr().Compare(q.Addr()) >= 0 })
+	for ; i < len(blocks) && q.Contains(blocks[i].Prefix.Addr()); i++ {
+		if blocks[i].Prefix.Bits() >= q.Bits() {
+			blocks[i].add(v)
+		}
+	}
 }
 
 // blockLess sắp khối theo địa chỉ rồi độ rộng (khối rộng trước).
@@ -74,16 +82,6 @@ func blockLess(a, b netip.Prefix) bool {
 		return c < 0
 	}
 	return a.Bits() < b.Bits()
-}
-
-// coversPrefix cho biết tập nguồn bao trùm cả prefix (prefix của tập rời nhau nên chỉ cần một prefix chứa nó).
-func coversPrefix(s netset.PrefixSet, p netip.Prefix) bool {
-	for _, q := range s.Prefixes() {
-		if q.Bits() <= p.Bits() && q.Contains(p.Addr()) {
-			return true
-		}
-	}
-	return false
 }
 
 // add cộng port của Visit vào khối; Visit ALL-PORTS chỉ đánh dấu khối (không cộng, spec 5.3 mục 3).

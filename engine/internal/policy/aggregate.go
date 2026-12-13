@@ -88,30 +88,53 @@ func directSources(v VisitView) bool {
 	return true
 }
 
-// portSegments chia trục port của proto thành các đoạn có cùng tập Visit; chỉ giữ đoạn có ít nhất hai Visit.
+// portSegments chia trục port của proto thành các đoạn có cùng tập Visit (quét theo điểm cắt); chỉ giữ đoạn có ít nhất hai Visit.
 func portSegments(views []VisitView, pr string) []segment {
-	cuts := map[int]bool{}
-	for _, v := range views {
+	delta := map[int][]cut{}
+	for i, v := range views {
 		for _, r := range v.Ports[pr].Ranges() {
-			cuts[r[0]], cuts[r[1]+1] = true, true
+			delta[r[0]] = append(delta[r[0]], cut{i, true})
+			delta[r[1]+1] = append(delta[r[1]+1], cut{i, false})
 		}
 	}
-	pts := make([]int, 0, len(cuts))
-	for c := range cuts {
-		pts = append(pts, c)
+	pts := make([]int, 0, len(delta))
+	for p := range delta {
+		pts = append(pts, p)
 	}
 	sort.Ints(pts)
+	active := map[int]bool{}
 	var out []segment
-	for i := 0; i+1 < len(pts); i++ {
-		sg := segment{lo: pts[i], hi: pts[i+1] - 1}
-		for _, v := range views {
-			if v.Ports[pr].Contains(sg.lo) {
-				sg.views = append(sg.views, v)
+	for i, p := range pts {
+		for _, c := range delta[p] {
+			if c.open {
+				active[c.view] = true
+			} else {
+				delete(active, c.view)
 			}
 		}
-		if len(sg.views) >= 2 {
-			out = append(out, sg)
+		if i+1 < len(pts) && len(active) >= 2 {
+			out = append(out, segment{lo: p, hi: pts[i+1] - 1, views: pickViews(views, active)})
 		}
+	}
+	return out
+}
+
+// cut là một điểm mở hoặc đóng đoạn port của một Visit.
+type cut struct {
+	view int
+	open bool
+}
+
+// pickViews trả các Visit đang hoạt động theo thứ tự ban đầu.
+func pickViews(views []VisitView, active map[int]bool) []VisitView {
+	idx := make([]int, 0, len(active))
+	for i := range active {
+		idx = append(idx, i)
+	}
+	sort.Ints(idx)
+	out := make([]VisitView, len(idx))
+	for k, i := range idx {
+		out[k] = views[i]
 	}
 	return out
 }
