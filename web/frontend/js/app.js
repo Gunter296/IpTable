@@ -549,7 +549,9 @@
         statusFilter: 'error', errorType: '', serverQ: '', files: [], errorTypes: [], selectedIds: [],
         uploadedCount: 0, uploading: false, ipInput: '10.20.4.27\n10.254.171.20\n10.30.1.9', generatedScript: ''
       });
+      // loadIngest nạp danh sách file của đợt đang xem; chưa có đợt thì để trống (vẫn tải thư mục lên được).
       const loadIngest = async () => {
+        if (!currentBatchId.value) { ingestState.files = []; ingestState.errorTypes = []; ingestState.selectedIds = []; return; }
         const res = await API.request('GET', `/api/batches/${currentBatchId.value}/files`, {
           query: { status: ingestState.statusFilter, error_type: ingestState.errorType, server: ingestState.serverQ }
         });
@@ -576,6 +578,7 @@
       };
       // forceCloseBatch đóng cưỡng bức đợt đang xem (POST /api/batches/{id}/force-close).
       const forceCloseBatch = async () => {
+        if (!currentBatchId.value) return;
         if (!window.confirm('Đóng cưỡng bức đợt ' + currentBatchId.value + '? File chưa xử lý xong sẽ bị bỏ.')) return;
         try {
           await API.request('POST', `/api/batches/${currentBatchId.value}/force-close`);
@@ -588,6 +591,7 @@
         ingestState.selectedIds = ingestState.files.filter(f => f.requeueable && f.status === 'error').map(f => f.id);
       };
       const requeueSelected = async (allMatching = false) => {
+        if (!currentBatchId.value) return;
         const res = await API.request('POST', `/api/batches/${currentBatchId.value}/requeue`, {
           body: { file_ids: ingestState.selectedIds, all_matching: allMatching }
         });
