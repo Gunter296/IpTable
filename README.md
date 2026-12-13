@@ -22,7 +22,7 @@ Nguyên tắc cốt lõi: ItableV2 **chỉ đọc snapshot** (file `.txt`). Khô
 | `db/migrations/` | SQL | Schema PostgreSQL (migration tuần tự). |
 | `deploy/` | Docker/Compose | Compose demo, Dockerfile, script build/xuất/nạp/smoke. |
 
-Chi tiết: [docs/architecture.md](docs/architecture.md) (cùng sơ đồ tương tác [docs/flow.html](docs/flow.html)).
+Chi tiết: [docs/architecture.md](docs/architecture.md) (sơ đồ tương tác: [kiến trúc tổng quát](docs/diagrams/overview.architecture.html), [đường đi dữ liệu](docs/diagrams/dataflow.html), [trình tự nạp một đợt](docs/diagrams/ingest-sequence.html), [đồ thị mã](docs/diagrams/graph.html)).
 
 ## Cấu trúc thư mục
 
