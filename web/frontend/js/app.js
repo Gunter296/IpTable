@@ -576,6 +576,25 @@
         } catch (err) { notify(err.message, 'err'); }
         finally { ingestState.uploading = false; ev.target.value = ''; }
       };
+      // Danh bạ tài sản IP–service: xem (GET /api/assets) và nạp file JSON ghi đè (POST /api/assets, admin).
+      const assetsState = reactive({ total: 0, loaded_at: '', source: '', items: [], loading: false });
+      const loadAssets = async () => {
+        try { Object.assign(assetsState, await API.request('GET', '/api/assets')); }
+        catch (err) { notify(err.message, 'err'); }
+      };
+      const onAssetsSelect = async (ev) => {
+        const file = (ev.target.files || [])[0];
+        if (!file) return;
+        assetsState.loading = true;
+        try {
+          const form = new FormData();
+          form.append('file', file, file.name);
+          const res = await API.request('POST', '/api/assets', { form });
+          notify(`Đã nạp ${res.loaded} IP từ ${res.source}`);
+          await loadAssets();
+        } catch (err) { notify(err.message, 'err'); }
+        finally { assetsState.loading = false; ev.target.value = ''; }
+      };
       // forceCloseBatch đóng cưỡng bức đợt đang xem (POST /api/batches/{id}/force-close).
       const forceCloseBatch = async () => {
         if (!currentBatchId.value) return;
@@ -772,7 +791,7 @@
           else if (p === 'exceptions') await loadExceptions();
           else if (p === 'search') await runRuleSearch();
           else if (p === 'graph') await loadGraph();
-          else if (p === 'ingest') await loadIngest();
+          else if (p === 'ingest') { await loadIngest(); loadAssets(); }
           else if (p === 'ops') await loadOps();
           else if (p === 'risk-config') await loadRiskConfig();
           else if (p === 'users') await loadUsers();
@@ -825,7 +844,7 @@
         searchState, runRuleSearch, searchChartOpt,
         forensicState, runForensic, drillForensicHost,
         graphState, expandGraphNode, relayoutOverview,
-        ingestState, loadIngest, onFolderSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
+        ingestState, loadIngest, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
         opsState, ackEvent, toggleCleanup,
         riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines,
         usersState, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,

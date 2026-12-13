@@ -1143,6 +1143,31 @@
                     </div>
                   </div>
 
+                  <!-- Danh bạ tài sản IP–service (asset_service) -->
+                  <div class="lg:col-span-12 ui-card p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div class="font-bold text-sm">Danh bạ tài sản IP – service</div>
+                        <div class="text-xs text-[var(--muted)]">
+                          <template v-if="assetsState.total">{{ assetsState.total }} IP · nạp {{ assetsState.loaded_at }} · nguồn {{ assetsState.source }}</template>
+                          <template v-else>Chưa nạp danh bạ.</template>
+                        </div>
+                      </div>
+                      <label v-if="isAdmin" class="ui-btn ui-btn-primary text-xs cursor-pointer">
+                        {{ assetsState.loading ? 'Đang nạp...' : 'Nạp file instance_services.json' }}
+                        <input type="file" accept=".json,application/json" @change="onAssetsSelect" class="hidden">
+                      </label>
+                    </div>
+                    <div v-if="assetsState.items.length" class="max-h-48 overflow-auto">
+                      <table class="data-grid">
+                        <thead><tr><th>IP</th><th>Mã service</th><th>Tên service</th><th>Mục đích</th></tr></thead>
+                        <tbody><tr v-for="a in assetsState.items" :key="a.ip">
+                          <td class="font-mono text-xs">{{ a.ip }}</td><td>{{ a.service_code }}</td><td>{{ a.service_name }}</td><td>{{ a.purpose }}</td>
+                        </tr></tbody>
+                      </table>
+                    </div>
+                  </div>
+
                   <!-- Offline Collect Script Generator (D-201: No remote exec!) -->
                   <div class="lg:col-span-6 ui-card p-5 space-y-3">
                     <div class="flex items-center justify-between">

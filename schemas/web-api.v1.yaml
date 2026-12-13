@@ -387,6 +387,25 @@ paths:
             application/json:
               schema:
                 type: object
+  "/api/assets":
+    get:
+      operationId: get_api_assets
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+    post:
+      operationId: post_api_assets
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
   "/api/risk-config":
     get:
       operationId: get_api_risk_config
