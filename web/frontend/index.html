@@ -360,7 +360,7 @@
                       <tbody>
                         <tr v-for="h in overview.top_hosts" :key="h.host" @click="go('host/' + h.host + '/overview')" class="row-clk">
                           <td class="font-bold">{{ h.host }}</td>
-                          <td class="font-mono text-xs">{{ h.ip }}</td>
+                          <td class="font-mono text-xs">{{ h.ip }}<span v-if="h.service" class="ui-badge b-info !text-[10px] ml-1">{{ h.service }}</span></td>
                           <td>
                             <span class="font-mono font-extrabold mr-1.5">{{ h.score }}</span>
                             <severity-pill :value="h.band"></severity-pill>
@@ -432,7 +432,7 @@
                             <span v-if="h.data === 'partial'" class="ui-badge b-med !text-[10px] ml-1">Partial</span>
                             <span v-else-if="h.data === 'absent'" class="ui-badge b-high !text-[10px] ml-1">Vắng mặt</span>
                           </td>
-                          <td class="font-mono text-xs">{{ h.ip }}</td>
+                          <td class="font-mono text-xs">{{ h.ip }}<span v-if="h.service" class="ui-badge b-info !text-[10px] ml-1">{{ h.service }}</span></td>
                           <td><span class="font-mono font-extrabold mr-1.5">{{ h.score }}</span><severity-pill :value="h.band"></severity-pill></td>
                           <td class="font-mono font-bold" :class="h.critical ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--muted)]'">{{ h.critical }}</td>
                           <td class="font-mono font-bold">{{ h.high }}</td>
@@ -457,6 +457,7 @@
                     <h1 class="text-xl font-extrabold flex flex-wrap items-center gap-2.5 mt-1">
                       <span>{{ hostDetail.info.host }}</span>
                       <span class="font-mono text-sm font-normal text-[var(--muted)]">{{ hostDetail.info.ip }}</span>
+                      <span v-if="hostDetail.info.service" class="ui-badge b-info !text-[10px] ml-1">{{ hostDetail.info.service }}</span>
                       <severity-pill :value="hostDetail.info.band" :label="hostDetail.info.score + ' · ' + hostDetail.info.band"></severity-pill>
                       <status-pill :value="hostDetail.info.data" :label="hostDetail.info.data === 'full' ? 'Dữ liệu: Đủ' : 'Dữ liệu: Partial'"></status-pill>
                       <span v-if="hostDetail.info.reanalyzed_at" class="ui-badge b-ok">Đã phân tích lại lúc {{ hostDetail.info.reanalyzed_at }}</span>
@@ -776,7 +777,7 @@
                             }">
                             <td><severity-pill :value="f.severity"></severity-pill></td>
                             <td class="font-mono text-xs font-bold">{{ f.policy }}</td>
-                            <td class="font-mono text-xs">{{ f.host }}</td>
+                            <td class="font-mono text-xs">{{ f.host }}<span v-if="f.service" class="ui-badge b-info !text-[10px] ml-1">{{ f.service }}</span></td>
                             <td class="font-mono text-xs text-[var(--muted)]">{{ f.subject }}</td>
                             <td>
                               <span v-if="f.whitelisted" class="ui-badge b-ok">Đã ngoại lệ</span>
@@ -898,7 +899,7 @@
                         <td class="font-mono text-xs font-bold">{{ f.key }}</td>
                         <td><severity-pill :value="f.severity"></severity-pill></td>
                         <td class="font-mono text-xs">{{ f.policy }}</td>
-                        <td class="font-mono text-xs">{{ f.host }}</td>
+                        <td class="font-mono text-xs">{{ f.host }}<span v-if="f.service" class="ui-badge b-info !text-[10px] ml-1">{{ f.service }}</span></td>
                         <td class="font-mono text-xs">{{ f.subject }}</td>
                         <td class="text-xs">{{ f.title }}</td>
                       </tr>
@@ -970,7 +971,7 @@
                       <thead><tr><th>Host</th><th>Table:Chain</th><th>Raw Rule</th><th>Action</th><th>Severity</th><th>Mã Policy</th><th>Packets</th></tr></thead>
                       <tbody>
                         <tr v-for="r in searchState.items" :key="r.fingerprint" @click="go('host/' + r.host + '/rules/' + r.fingerprint)" class="row-clk">
-                          <td class="font-bold">{{ r.host }}</td>
+                          <td class="font-bold">{{ r.host }}<span v-if="r.service" class="ui-badge b-info !text-[10px] ml-1">{{ r.service }}</span></td>
                           <td class="font-mono text-xs">{{ r.table_chain }}</td>
                           <td class="font-mono text-xs">{{ r.raw }}</td>
                           <td class="font-mono text-xs font-bold">{{ r.action }}</td>

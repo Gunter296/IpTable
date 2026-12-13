@@ -22,6 +22,9 @@ type SearchItem struct {
 	Policy      *string `json:"policy"`
 	Packets     int64   `json:"packets"`
 	Fingerprint string  `json:"fingerprint"`
+	Service     string  `json:"service,omitempty"` // nhãn service của IP host theo danh bạ; trống nếu không có
+
+	ip string // IP host, chỉ dùng để tra danh bạ
 }
 
 // ChartPoint là số rule khớp ở một đợt.
@@ -66,6 +69,9 @@ func searchRules(ctx context.Context, core *webcore.Store, b webcore.Batch, e qu
 		}
 		return chartQuery(ctx, tx, b, where, args, res)
 	})
+	if err == nil {
+		fillServices(ctx, core, res.Items)
+	}
 	return res, err
 }
 
@@ -75,7 +81,7 @@ func pageQuery(ctx context.Context, tx pgx.Tx, b webcore.Batch, where string, ar
 	sql := fmt.Sprintf(`SELECT coalesce(nullif(s.dcim_name,''), host(s.ip)), c.table_name||':'||c.chain_name, coalesce(r.raw,''),
 		upper(coalesce(r.verdict_kind,'')), initcap(fx.severity), fx.policy_code, coalesce((SELECT a.last_pkts FROM fw_rule_activity a
 		WHERE a.server_id=cur.server_id AND a.rule_key=c.family||'|'||c.table_name||'|'||c.chain_name||'|'||r.fingerprint||'|'||r.occurrence
-		AND a.valid_from <= cur.collected_at AND (a.valid_to IS NULL OR a.valid_to > cur.collected_at) LIMIT 1),0), coalesce(r.fingerprint,'')
+		AND a.valid_from <= cur.collected_at AND (a.valid_to IS NULL OR a.valid_to > cur.collected_at) LIMIT 1),0), coalesce(r.fingerprint,''), host(s.ip)
 		%s WHERE %s ORDER BY 1, c.table_name, c.chain_name, r.position LIMIT $%d OFFSET $%d`, baseFrom, where, n+1, n+2)
 	rows, err := tx.Query(ctx, sql, append(append([]any{b.ID}, args...), pg.Size, pg.Offset())...)
 	if err != nil {
@@ -84,7 +90,7 @@ func pageQuery(ctx context.Context, tx pgx.Tx, b webcore.Batch, where string, ar
 	defer rows.Close()
 	for rows.Next() {
 		var it SearchItem
-		if err := rows.Scan(&it.Host, &it.TableChain, &it.Raw, &it.Action, &it.Severity, &it.Policy, &it.Packets, &it.Fingerprint); err != nil {
+		if err := rows.Scan(&it.Host, &it.TableChain, &it.Raw, &it.Action, &it.Severity, &it.Policy, &it.Packets, &it.Fingerprint, &it.ip); err != nil {
 			return err
 		}
 		res.Items = append(res.Items, it)
@@ -121,4 +127,19 @@ func chartQuery(ctx context.Context, tx pgx.Tx, b webcore.Batch, where string, a
 		res.Chart = append(res.Chart, ChartPoint{Batch: bs[i].at.In(server.Saigon()).Format("02/01"), Count: n})
 	}
 	return nil
+}
+
+// fillServices gắn nhãn service (theo IP host) vào kết quả; lỗi tra danh bạ thì bỏ qua.
+func fillServices(ctx context.Context, core *webcore.Store, items []SearchItem) {
+	ips := make([]string, len(items))
+	for i, it := range items {
+		ips[i] = it.ip
+	}
+	m, err := core.ServiceLabels(ctx, ips)
+	if err != nil {
+		return
+	}
+	for i := range items {
+		items[i].Service = m[items[i].ip]
+	}
 }

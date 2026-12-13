@@ -25,6 +25,7 @@ type HostObj struct {
 	Data         string   `json:"data"`
 	ReanalyzedAt *string  `json:"reanalyzed_at"`
 	Reanalyzing  bool     `json:"reanalyzing"`
+	Service      string   `json:"service,omitempty"` // nhãn service theo danh bạ IP; trống nếu không có
 
 	ServerID   int64 `json:"-"`
 	SnapshotID int64 `json:"-"`
@@ -77,7 +78,20 @@ func (s *Store) ListHosts(ctx context.Context, b Batch, f HostFilter) ([]HostObj
 	args := []any{b.ID, b.Completed}
 	sql := fmt.Sprintf(hostSelect, ExceptionActive("f", "$2"))
 	where, args := hostWhere(f, bands, args)
-	return s.runHostQuery(ctx, sql, where, args, f, bands, b)
+	hs, total, err := s.runHostQuery(ctx, sql, where, args, f, bands, b)
+	if err != nil {
+		return hs, total, err
+	}
+	ips := make([]string, len(hs))
+	for i, h := range hs {
+		ips[i] = h.IP
+	}
+	if m, err := s.ServiceLabels(ctx, ips); err == nil {
+		for i := range hs {
+			hs[i].Service = m[hs[i].IP]
+		}
+	}
+	return hs, total, nil
 }
 
 // hostWhere dựng điều kiện lọc áp lên kết quả đã tính (alias cột của hostSelect theo thứ tự).
