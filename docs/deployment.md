@@ -108,7 +108,24 @@ Rồi: `docker compose --env-file .env -f docker-compose.yml --profile proxy up 
 | IP trong audit luôn là IP proxy | Thiếu `ITABLE_WEB_TRUST_PROXY=1` | Bật khi có proxy. |
 | Container bị OOM-kill | Vượt `mem_limit` | Xem `docker stats`; giảm số worker (`config/ingest.v1.yaml`) hoặc tăng RAM VM. |
 | Web trả 404 ở đường dẫn gốc | Đang đặt `ITABLE_WEB_BASE_PATH` | Truy cập `http://host:8080/<base_path>/`. |
+| Build lỗi `unexpected EOF` / timeout ở `supercronic` hoặc kéo `gcr.io/distroless` đứng ở 0B | Mạng tới github.com / gcr.io bị ngắt (DNS, VPN, Docker Desktop), hoặc build song song nhiều target | Xem mục "Build lỗi do mạng" dưới đây. |
 | Trang trắng | `web/static` thiếu khi build | Dựng static bằng `tools/build_static.sh` rồi build lại. |
+
+## Build lỗi do mạng (Docker Desktop / WSL)
+
+Theo D-252. `ingest.Dockerfile` tải supercronic có retry (5 lần) và luôn kiểm SHA256; checksum không bao giờ bị tắt.
+
+1. Build tuần tự, kéo base image trước:
+   ```bash
+   docker pull gcr.io/distroless/static-debian12:nonroot
+   docker pull python:3.12-slim && docker pull golang:1.24
+   export COMPOSE_PARALLEL_LIMIT=1
+   docker compose -f docker-compose.yml -f docker-compose.build.yml build web
+   docker compose -f docker-compose.yml -f docker-compose.build.yml build scheduler   # migrate/ingest/scheduler dùng chung image
+   ```
+2. Offline với github.com: tải tay `supercronic-linux-amd64` (URL trong `deploy/vendor/README.md`) vào `deploy/vendor/`; build sẽ dùng file đó và vẫn kiểm SHA256.
+3. Đổi DNS: Docker Desktop > Settings > Docker Engine, thêm `"dns": ["1.1.1.1", "8.8.8.8"]`; hoặc trong WSL tạo `/etc/wsl.conf` với `[network]\ngenerateResolvConf=false` rồi đặt `/etc/resolv.conf`. Tắt VPN thử nếu có.
+4. gcr.io chậm: `docker pull` thủ công nhiều lần (layer đã tải được giữ lại), hoặc dùng mirror rồi `docker tag`.
 
 ## Lưu ý
 

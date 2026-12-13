@@ -8,11 +8,18 @@ RUN go mod download
 COPY engine/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/itable-engine ./cmd/itable-engine
 
-FROM python:3.12-slim
+# Stage lấy supercronic: dùng deploy/vendor/supercronic-linux-amd64 nếu có, không thì tải có retry. Luôn kiểm SHA256 (D-252).
+FROM python:3.12-slim AS supercronic
 ARG SUPERCRONIC_VERSION=v0.2.33
 ARG SUPERCRONIC_SHA256=feefa310da569c81b99e1027b86b27b51e6ee9ab647747b49099645120cfc671
-ADD --checksum=sha256:${SUPERCRONIC_SHA256} --chmod=0755 \
-    https://github.com/aptible/supercronic/releases/download/${SUPERCRONIC_VERSION}/supercronic-linux-amd64 /usr/local/bin/supercronic
+COPY deploy/vendor/ /vendor/
+COPY deploy/scripts/fetch_supercronic.py /fetch_supercronic.py
+RUN python /fetch_supercronic.py \
+    "https://github.com/aptible/supercronic/releases/download/${SUPERCRONIC_VERSION}/supercronic-linux-amd64" \
+    "${SUPERCRONIC_SHA256}" /vendor/supercronic-linux-amd64 /supercronic
+
+FROM python:3.12-slim
+COPY --from=supercronic /supercronic /usr/local/bin/supercronic
 RUN pip install --no-cache-dir "psycopg[binary]>=3.1" "pydantic>=2" "jsonschema>=4" "PyYAML>=6" "psutil>=5"
 COPY --from=build /out/itable-engine /usr/local/bin/itable-engine
 WORKDIR /app

@@ -96,6 +96,8 @@ PORT=8080 ./smoke.sh .                             # kiểm Postgres, /healthz, 
 
 Web mặc định ở `http://<VM>:8080/`. Tài khoản admin đầu tiên lấy từ `ITABLE_WEB_ADMIN_USER` / `ITABLE_WEB_ADMIN_PASSWORD`; để trống mật khẩu thì Web sinh ngẫu nhiên, in vào log đúng một lần và bắt đổi khi đăng nhập. Bật HTTPS tự ký bằng profile `proxy`, đặt base path, xử lý sự cố: xem [docs/deployment.md](docs/deployment.md).
 
+Build lỗi mạng (`unexpected EOF`, timeout github.com/gcr.io): đặt `COMPOSE_PARALLEL_LIMIT=1`, build từng service, hoặc đặt sẵn `supercronic-linux-amd64` vào `deploy/vendor/`; chi tiết ở mục "Build lỗi do mạng" trong [docs/deployment.md](docs/deployment.md).
+
 ## Lưu ý: những điều chưa kiểm chứng
 
 - **Docker chưa được chạy thật.** Compose, Dockerfile và các script chỉ được kiểm tĩnh (test pytest/Go); chưa build image và chưa `docker compose up` trên máy thật.
