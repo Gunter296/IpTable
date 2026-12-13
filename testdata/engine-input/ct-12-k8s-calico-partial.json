@@ -1,0 +1,286 @@
+{
+  "schema_version": "engine-input/1.1",
+  "server": {
+    "ip": "198.51.100.20"
+  },
+  "snapshot": {
+    "snapshot_id": 1,
+    "collected_at": "2026-12-09T00:00:00Z",
+    "ruleset_version_id": 1
+  },
+  "policy_config": {
+    "version": "1.1",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "section_status": {
+    "ROUTES": "ok",
+    "RULESET_RUNTIME_ip": "ok"
+  },
+  "rulesets": [
+    {
+      "schema_version": "canonical-ruleset/1.0",
+      "server_ip": "198.51.100.20",
+      "collected_at": "2026-12-09T00:00:00Z",
+      "source": {
+        "backend": "iptables-legacy",
+        "origin": "runtime",
+        "section_code": "IPTABLES_SAVE"
+      },
+      "capture_quality": {
+        "status": "complete"
+      },
+      "chains": [
+        {
+          "family": "ip",
+          "table": "nat",
+          "name": "PREROUTING",
+          "builtin": true,
+          "hook": "prerouting",
+          "priority": -100,
+          "policy": "accept",
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A PREROUTING #1 -j jumpKUBE-SERVICES",
+              "origin_tag": "k8s",
+              "match": {
+                "src": null,
+                "dst": null,
+                "proto": null,
+                "sport": null,
+                "dport": null,
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "jump",
+                "target": "KUBE-SERVICES"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "550f8d75be7664b2",
+              "occurrence": 1
+            }
+          ]
+        },
+        {
+          "family": "ip",
+          "table": "nat",
+          "name": "KUBE-SERVICES",
+          "builtin": false,
+          "hook": null,
+          "priority": null,
+          "policy": null,
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A KUBE-SERVICES #1 -j jumpKUBE-NODEPORTS",
+              "origin_tag": "k8s",
+              "match": {
+                "src": null,
+                "dst": null,
+                "proto": null,
+                "sport": null,
+                "dport": null,
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "jump",
+                "target": "KUBE-NODEPORTS"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "f4a4d583674019e1",
+              "occurrence": 1
+            }
+          ]
+        },
+        {
+          "family": "ip",
+          "table": "nat",
+          "name": "KUBE-NODEPORTS",
+          "builtin": false,
+          "hook": null,
+          "priority": null,
+          "policy": null,
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A KUBE-NODEPORTS #1 -j jumpKUBE-EXT-AAAA",
+              "origin_tag": "k8s",
+              "match": {
+                "src": null,
+                "dst": null,
+                "proto": "tcp",
+                "sport": null,
+                "dport": [
+                  [
+                    30080,
+                    30080
+                  ]
+                ],
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "jump",
+                "target": "KUBE-EXT-AAAA"
+              },
+              "comment": "default/web:http",
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "f7b5ad8bb7d1f916",
+              "occurrence": 1
+            }
+          ]
+        },
+        {
+          "family": "ip",
+          "table": "nat",
+          "name": "KUBE-EXT-AAAA",
+          "builtin": false,
+          "hook": null,
+          "priority": null,
+          "policy": null,
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A KUBE-EXT-AAAA #1 -j jumpKUBE-SVC-AAAA",
+              "origin_tag": "k8s",
+              "match": {
+                "src": null,
+                "dst": null,
+                "proto": null,
+                "sport": null,
+                "dport": null,
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "jump",
+                "target": "KUBE-SVC-AAAA"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "e6da48553fec71d4",
+              "occurrence": 1
+            }
+          ]
+        },
+        {
+          "family": "ip",
+          "table": "nat",
+          "name": "KUBE-SVC-AAAA",
+          "builtin": false,
+          "hook": null,
+          "priority": null,
+          "policy": null,
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A KUBE-SVC-AAAA #1 -j jumpKUBE-SEP-AAAA",
+              "origin_tag": "k8s",
+              "match": {
+                "src": null,
+                "dst": null,
+                "proto": null,
+                "sport": null,
+                "dport": null,
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "jump",
+                "target": "KUBE-SEP-AAAA"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "7f4e4a9a90e10c58",
+              "occurrence": 1
+            }
+          ]
+        },
+        {
+          "family": "ip",
+          "table": "nat",
+          "name": "KUBE-SEP-AAAA",
+          "builtin": false,
+          "hook": null,
+          "priority": null,
+          "policy": null,
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A KUBE-SEP-AAAA #1 -j natDNAT",
+              "origin_tag": "k8s",
+              "match": {
+                "src": null,
+                "dst": null,
+                "proto": "tcp",
+                "sport": null,
+                "dport": null,
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "nat",
+                "target": "DNAT",
+                "options": {
+                  "to-destination": "10.244.1.5:9090"
+                }
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "f8e0496f98be807f",
+              "occurrence": 1
+            }
+          ]
+        },
+        {
+          "family": "ip",
+          "table": "filter",
+          "name": "FORWARD",
+          "builtin": true,
+          "hook": "forward",
+          "priority": 0,
+          "policy": "accept",
+          "origin_tag": "user",
+          "rules": []
+        },
+        {
+          "family": "ip",
+          "table": "filter",
+          "name": "cali-FORWARD",
+          "builtin": false,
+          "hook": null,
+          "priority": null,
+          "policy": null,
+          "origin_tag": "user",
+          "rules": []
+        }
+      ],
+      "sets": []
+    }
+  ],
+  "persistent_rulesets": [],
+  "context": {
+    "interfaces": [],
+    "routes": [],
+    "ip_rules": [],
+    "listens": [],
+    "sysctl": {
+      "ip_forward": null,
+      "ipv6_forward": null,
+      "disable_ipv6": null,
+      "bridge_nf_call_iptables": null,
+      "bridge_nf_call_ip6tables": null
+    },
+    "docker_publish": [],
+    "capture": [],
+    "processes": []
+  },
+  "derived": {
+    "k8s_node_ranges": null
+  }
+}

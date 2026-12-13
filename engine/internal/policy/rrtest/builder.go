@@ -142,3 +142,14 @@ func State(s ...string) Opt { return func(r *model.Rule) { r.Match.State = s } }
 
 // SrcRange đặt dải nguồn `-m iprange --src-range` (chuỗi thô).
 func SrcRange(raw string) Opt { return func(r *model.Rule) { r.Match.SrcRangeRaw = &raw } }
+
+// ToDest đặt đích viết lại của rule DNAT (`--to-destination`).
+func ToDest(s string) Opt {
+	return func(r *model.Rule) { r.Verdict.Options = map[string]any{"to-destination": s} }
+}
+
+// Comment đặt comment của rule.
+func Comment(s string) Opt { return func(r *model.Rule) { r.Comment = &s } }
+
+// NotInIf đặt `! -i <if>`.
+func NotInIf(i string) Opt { return func(r *model.Rule) { r.Match.InIf, r.Match.InIfNeg = &i, true } }

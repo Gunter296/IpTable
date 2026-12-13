@@ -1,0 +1,184 @@
+{
+  "edges": [],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "203.0.113.0/24"
+            ]
+          },
+          "detail": "CIDR public: 203.0.113.0/24",
+          "kind": "address"
+        },
+        {
+          "detail": "lệnh jump trên đường đi",
+          "kind": "related_rule",
+          "role": "via_jump",
+          "rule": {
+            "chain": "PREROUTING",
+            "family": "ip",
+            "fingerprint": "550f8d75be7664b2",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A PREROUTING #1 -j jumpKUBE-SERVICES",
+            "table": "nat"
+          }
+        },
+        {
+          "detail": "lệnh jump trên đường đi",
+          "kind": "related_rule",
+          "role": "via_jump",
+          "rule": {
+            "chain": "KUBE-SERVICES",
+            "comment": "default/lb:http",
+            "family": "ip",
+            "fingerprint": "e98181f029b61b70",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A KUBE-SERVICES #1 -j jumpKUBE-FW-BBBB",
+            "table": "nat"
+          }
+        },
+        {
+          "detail": "lệnh jump trên đường đi",
+          "kind": "related_rule",
+          "role": "via_jump",
+          "rule": {
+            "chain": "KUBE-FW-BBBB",
+            "family": "ip",
+            "fingerprint": "edff79993c8b0b95",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A KUBE-FW-BBBB #1 -j jumpKUBE-EXT-BBBB",
+            "table": "nat"
+          }
+        },
+        {
+          "detail": "lệnh jump trên đường đi",
+          "kind": "related_rule",
+          "role": "via_jump",
+          "rule": {
+            "chain": "KUBE-EXT-BBBB",
+            "family": "ip",
+            "fingerprint": "49f9b4b4f5d60a70",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A KUBE-EXT-BBBB #1 -j jumpKUBE-SEP-BBBB",
+            "table": "nat"
+          }
+        },
+        {
+          "data": {
+            "container_ip": "10.244.1.9",
+            "container_port": 9090,
+            "host_ports": "80",
+            "proto": "tcp"
+          },
+          "detail": "cạnh publish 80/tcp → 10.244.1.9:9090",
+          "kind": "exposure"
+        },
+        {
+          "detail": "default/lb:http",
+          "kind": "service"
+        }
+      ],
+      "finding_key": "0b4f5114f4fa12f4aaba8bb1",
+      "message": "Khối public rộng hoặc không giới hạn port được ACCEPT",
+      "policy_code": "PUB-WIDE",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "KUBE-SEP-BBBB",
+          "family": "ip",
+          "fingerprint": "c596a3b8132e4bad",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A KUBE-SEP-BBBB #1 -j natDNAT",
+          "table": "nat"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "ip_forward: unknown",
+          "kind": "note"
+        },
+        {
+          "detail": "host k8s/Calico: có kubelet hoặc chain KUBE-*/cali-*",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "186233c8df5c8fcace455c57",
+      "message": "Chain FORWARD cho chuyển tiếp mà không có DROP/REJECT tổng quát ở cuối",
+      "policy_code": "FORWARD-OPEN",
+      "primary": true,
+      "primary_key": null,
+      "severity": "low",
+      "subject": {
+        "chain": "FORWARD",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    }
+  ],
+  "input_hash": "eea81aabc8b4c05044c5ad0b694ed225326969ee6aabfc9ffc4e6fc472dc96e0",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "198.51.100.20",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

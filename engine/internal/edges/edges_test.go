@@ -197,3 +197,14 @@ func TestEdgeKey_StableOnInsert(t *testing.T) {
 
 func strp(s string) *string { return &s }
 func intp(i int) *int       { return &i }
+
+func TestPublishEdge_LoopbackBindNoEdge(t *testing.T) {
+	d := rule(1, "nat", target("DNAT"), proto("tcp"), dport(8080, 8080), opt("to-destination", "172.17.0.2:80"), dst("127.0.0.1/32"))
+	acc := rule(1, "accept", dst("172.17.0.2/32"), proto("tcp"), dport(80, 80))
+	es := compute(t, model.Context{}, base("nat", "PREROUTING", "prerouting", -100, d), base("filter", "FORWARD", "forward", 0, acc))
+	for _, e := range es {
+		if e.Kind == "publish" {
+			t.Fatalf("bind loopback không được có cạnh publish: %+v", e)
+		}
+	}
+}

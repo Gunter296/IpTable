@@ -79,6 +79,9 @@
 <div class="f">
 <div class="b done">Bộ phân loại nguồn<small>policy/srcclass.go + routes.go: nguồn hiệu lực = reach (che cộng dồn + giao jump) chiếu xuống src ∩ iprange; phủ định → phần bù (D-156); tách Priv/Pub/Fake (route nội bộ phủ một phần D-155, policy routing from/to D-157)/Tun</small></div><span class="a">→</span>
 <div class="b done">Bảng chấm phơi lộ<small>exposure.go: ANY-MGMT, ALL-PORTS, PUB-MGMT/WIDE/SVC, FAKE-PRIVATE, BROAD-MGMT, BROAD (ngoại lệ KUBE-*, cali-*, DOCKER*, CNI-*); tunnel.go: TUNNEL (hạ một bậc VPN kiểm soát); badrange.go: BAD-RANGE; mỗi phần nguồn một finding (finding_key kèm part với ALL-PORTS/TUNNEL)</small></div></div>
+<div class="f">
+<div class="b done">Đường publish<small>policy/publishpath.go: DNAT ở PREROUTING (raw → mangle → nat, trừ nguồn bị DROP sớm; bind 127.0.0.1 không có cạnh) <span class="a">→</span> filter FORWARD với gói thăm dò (đích = container, kết nối mới; rule -i/-o ảo, state, dst/port được đặc hoá) qua DOCKER-USER, DOCKER, KUBE-FORWARD, chain Docker 28; không ACCEPT khớp thì theo policy FORWARD; không rõ đường (CNI cùng node) giữ tập PREROUTING + CNIUnknown</small></div><span class="a">→</span>
+<div class="b done">DOCKER-EXPOSED, K8S-NODEPORT-EXPOSED<small>container.go: tập nguồn còn lại = mọi nguồn → High (Critical nếu port host/container nhạy cảm); thu hẹp nhưng khác rỗng → không báo hai mã này mà chấm PUB-*/BROAD* trên cạnh publish (subject = rule DNAT + <code>|dst=ip:port</code>); IPVS skipped, Calico/CNI partial</small></div></div>
 <h2>Engine Trace: gói tin → verdict (D-218, D-220)</h2>
 <div class="f">
 <div class="b done">Packet + EngineInput<small>trace/types.go</small></div><span class="a">→</span>

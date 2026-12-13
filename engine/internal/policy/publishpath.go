@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"itablev2/engine/internal/edges"
-	"itablev2/engine/internal/model"
 	"itablev2/engine/internal/netset"
 	"itablev2/engine/internal/reach"
 	"itablev2/engine/internal/walk"
@@ -60,7 +59,7 @@ func newPublishPath(ctx *Context, fam string, vr reach.VisitResult) (PublishPath
 		return PublishPath{}, false
 	}
 	ip, port, ok := edges.ParseDnat(r)
-	if !ok || loopbackBind(r) || ip.Is6() != (fam == "ip6") {
+	if !ok || edges.LoopbackOnly(r) || ip.Is6() != (fam == "ip6") {
 		return PublishPath{}, false
 	}
 	p := PublishPath{Fam: fam, Kind: publishKind(vr.Visit), Visit: vr.Visit, Reach: vr, ContainerIP: ip, ContainerPort: port, Proto: "tcp", Calico: hasCaliChain(ctx, fam)}
@@ -72,16 +71,6 @@ func newPublishPath(ctx *Context, fam string, vr reach.VisitResult) (PublishPath
 	}
 	p.resolve(ctx)
 	return p, true
-}
-
-// loopbackBind cho biết rule DNAT chỉ áp cho địa chỉ loopback (bind 127.0.0.1: không phơi ra ngoài).
-func loopbackBind(r *model.Rule) bool {
-	if len(r.Match.Dst) == 0 || r.Match.DstNeg {
-		return false
-	}
-	lo := mustSet("127.0.0.0/8", "::1/128")
-	s, err := netset.FromStrings(r.Match.Dst)
-	return err == nil && !s.Empty() && lo.Covers(s)
 }
 
 // hasCaliChain cho biết ruleset của family có chain cali-* (Calico).

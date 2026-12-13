@@ -1,0 +1,117 @@
+{
+  "edges": [],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "ip_forward: unknown",
+          "kind": "note"
+        },
+        {
+          "detail": "host k8s/Calico: có kubelet hoặc chain KUBE-*/cali-*",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "186233c8df5c8fcace455c57",
+      "message": "Chain FORWARD cho chuyển tiếp mà không có DROP/REJECT tổng quát ở cuối",
+      "policy_code": "FORWARD-OPEN",
+      "primary": true,
+      "primary_key": null,
+      "severity": "low",
+      "subject": {
+        "chain": "FORWARD",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "rule_count": 0,
+            "via": 0
+          },
+          "detail": "no_reference",
+          "kind": "note",
+          "role": "chain_unreached"
+        }
+      ],
+      "finding_key": "3967ffd11737933794ce2a17",
+      "message": "Chain không bao giờ được vào nên mọi rule trong chain vô tác dụng",
+      "policy_code": "REDUNDANT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "low",
+      "subject": {
+        "chain": "KUBE-IPVS-FILTER",
+        "family": "ip",
+        "scope": "chain",
+        "table": "nat"
+      }
+    }
+  ],
+  "input_hash": "3399c6ed3c0ee17b08a84f3c217aa2caa0b97700885e97c67b759ce7be0149e0",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "198.51.100.20",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "KUBE_PROXY_IPVS",
+          "status": "not_available"
+        }
+      ],
+      "policy_code": "K8S-NODEPORT-EXPOSED",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

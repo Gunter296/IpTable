@@ -51,7 +51,7 @@ func (c *computer) publishEdges() []model.Edge {
 			continue
 		}
 		t, ok := parseDnat(r)
-		if !ok {
+		if !ok || LoopbackOnly(r) {
 			continue
 		}
 		for _, f := range fwd {
@@ -114,4 +114,17 @@ func (c *computer) containerName(t dnatTarget) *string {
 func ParseDnat(r *model.Rule) (netip.Addr, int, bool) {
 	t, ok := parseDnat(r)
 	return t.ip, t.port, ok
+}
+
+// LoopbackOnly cho biết rule chỉ áp cho địa chỉ đích loopback (bind 127.0.0.1: không phơi ra ngoài, không có cạnh publish).
+func LoopbackOnly(r *model.Rule) bool {
+	if len(r.Match.Dst) == 0 || r.Match.DstNeg {
+		return false
+	}
+	s, err := netset.FromStrings(r.Match.Dst)
+	if err != nil || s.Empty() {
+		return false
+	}
+	lo, _ := netset.FromStrings([]string{"127.0.0.0/8", "::1/128"})
+	return lo.Covers(s)
 }
