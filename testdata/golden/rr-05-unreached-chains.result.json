@@ -1,0 +1,226 @@
+{
+  "edges": [
+    {
+      "blocked_by": [],
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "dee589bb1819a081e16c872f",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "48040acbe4d28f41",
+        "occurrence": 1,
+        "position": 1,
+        "raw": "-A INPUT #1 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "0.0.0.0/0"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "rule_count": 1,
+            "via": 0
+          },
+          "detail": "no_reference",
+          "kind": "note",
+          "role": "chain_unreached"
+        }
+      ],
+      "finding_key": "01115045d5a36b7ca421a7e7",
+      "message": "Chain không bao giờ được vào nên mọi rule trong chain vô tác dụng",
+      "policy_code": "REDUNDANT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "low",
+      "subject": {
+        "chain": "STEP1",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "rule_count": 1,
+            "via": 1
+          },
+          "detail": "all_jumps_dead",
+          "kind": "note",
+          "role": "chain_unreached"
+        },
+        {
+          "detail": "-A INPUT #3 -j jumpTAIL",
+          "kind": "related_rule",
+          "role": "related_rule",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "1e8f5db38587eb10",
+            "occurrence": 1,
+            "position": 3,
+            "raw": "-A INPUT #3 -j jumpTAIL",
+            "table": "filter"
+          }
+        }
+      ],
+      "finding_key": "54bf05a68c1ed064eb7b37d1",
+      "message": "Chain không bao giờ được vào nên mọi rule trong chain vô tác dụng",
+      "policy_code": "REDUNDANT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "low",
+      "subject": {
+        "chain": "TAIL",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "-A INPUT #2 -j drop",
+          "kind": "related_rule",
+          "role": "catch_all_drop",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "25dca928dd6e1c52",
+            "occurrence": 1,
+            "position": 2,
+            "raw": "-A INPUT #2 -j drop",
+            "table": "filter"
+          }
+        }
+      ],
+      "finding_key": "8fa1ddd3a0f088130d73a05a",
+      "message": "Rule đứng sau DROP/REJECT tổng quát nên không bao giờ được áp dụng",
+      "policy_code": "DEAD-AFTER-DROP",
+      "primary": true,
+      "primary_key": null,
+      "severity": "medium",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "1e8f5db38587eb10",
+          "occurrence": 1,
+          "position": 3,
+          "raw": "-A INPUT #3 -j jumpTAIL",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "rule_count": 2,
+            "via": 0
+          },
+          "detail": "no_reference",
+          "kind": "note",
+          "role": "chain_unreached"
+        }
+      ],
+      "finding_key": "bba605e7eba3ee8bbfccc9df",
+      "message": "Chain không bao giờ được vào nên mọi rule trong chain vô tác dụng",
+      "policy_code": "REDUNDANT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "low",
+      "subject": {
+        "chain": "ORPHAN",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "rule_count": 2,
+            "via": 1
+          },
+          "detail": "only_from_unreached",
+          "kind": "note",
+          "role": "chain_unreached"
+        },
+        {
+          "detail": "-A STEP1 #1 -j jumpSTEP2",
+          "kind": "related_rule",
+          "role": "related_rule",
+          "rule": {
+            "chain": "STEP1",
+            "family": "ip",
+            "fingerprint": "f072a6729e25e0eb",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A STEP1 #1 -j jumpSTEP2",
+            "table": "filter"
+          }
+        }
+      ],
+      "finding_key": "dc3f030798fb2109668f5253",
+      "message": "Chain không bao giờ được vào nên mọi rule trong chain vô tác dụng",
+      "policy_code": "REDUNDANT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "low",
+      "subject": {
+        "chain": "STEP2",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    }
+  ],
+  "input_hash": "6a7d94f83b0aaac32a4a4a395c5cf1b13169781b812dbd788bea42b9d7c07b9c",
+  "policy_set_version": "04bc3e3eef6a5f38370a196d273c235bcab6918127f12d24696f4f22aa7ac88e",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "192.0.2.10",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "ROUTES",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "PUB-MGMT",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

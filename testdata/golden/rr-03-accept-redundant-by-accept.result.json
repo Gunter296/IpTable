@@ -1,0 +1,137 @@
+{
+  "edges": [
+    {
+      "blocked_by": [],
+      "dport": null,
+      "dst": null,
+      "edge_key": "58a0554da88e1d945ae5872f",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": null,
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "834ef30c01ed1439",
+        "occurrence": 1,
+        "position": 1,
+        "raw": "-A INPUT #1 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "192.0.2.0/24"
+      ],
+      "src_neg": false
+    },
+    {
+      "blocked_by": [],
+      "dport": null,
+      "dst": null,
+      "edge_key": "fa47d35675acc87859906658",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": null,
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "a675bd9849cfccef",
+        "occurrence": 1,
+        "position": 2,
+        "raw": "-A INPUT #2 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "192.0.2.64/26"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "listen: unknown",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "8f826c0b926ce4eea27e97cb",
+      "message": "Chain INPUT không có DROP/REJECT tổng quát ở cuối",
+      "policy_code": "NO-FINAL-DROP",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "chain": "INPUT",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "-A INPUT #1 -j accept",
+          "kind": "related_rule",
+          "role": "primary_cover",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "834ef30c01ed1439",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A INPUT #1 -j accept",
+            "table": "filter"
+          }
+        }
+      ],
+      "finding_key": "dd24a0079f3d003259f4afbc",
+      "message": "Rule bị che hoàn toàn bởi rule đứng trước (cùng tác dụng)",
+      "policy_code": "REDUNDANT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "low",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "a675bd9849cfccef",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT #2 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    }
+  ],
+  "input_hash": "735cd91251ecea7e0ca8de76b06b91fe5753caa47f69a66c2b47ee3db3687653",
+  "policy_set_version": "04bc3e3eef6a5f38370a196d273c235bcab6918127f12d24696f4f22aa7ac88e",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "192.0.2.10",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "ROUTES",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "PUB-MGMT",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

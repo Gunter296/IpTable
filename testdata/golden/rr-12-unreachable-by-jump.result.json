@@ -1,0 +1,87 @@
+{
+  "edges": [],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "-A INPUT #1 -j jumpUSR",
+          "kind": "related_rule",
+          "role": "unreachable_by_jump",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "16d941c1a47dabcf",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A INPUT #1 -j jumpUSR",
+            "table": "filter"
+          }
+        },
+        {
+          "detail": "INPUT:1 > USR",
+          "kind": "note",
+          "role": "jump_path"
+        }
+      ],
+      "finding_key": "35e3a6111894a62dfb66964c",
+      "message": "Rule bị che hoàn toàn bởi rule đứng trước (cùng tác dụng)",
+      "policy_code": "REDUNDANT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "low",
+      "subject": {
+        "rule": {
+          "chain": "USR",
+          "family": "ip",
+          "fingerprint": "5ddd21043259ba1d",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A USR #1 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "listen: unknown",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "8f826c0b926ce4eea27e97cb",
+      "message": "Chain INPUT không có DROP/REJECT tổng quát ở cuối",
+      "policy_code": "NO-FINAL-DROP",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "chain": "INPUT",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    }
+  ],
+  "input_hash": "5a5545faca757ae9aeafb51c8bc4aab421814f321788b45aa87febb7ebe73938",
+  "policy_set_version": "04bc3e3eef6a5f38370a196d273c235bcab6918127f12d24696f4f22aa7ac88e",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "192.0.2.10",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "ROUTES",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "PUB-MGMT",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

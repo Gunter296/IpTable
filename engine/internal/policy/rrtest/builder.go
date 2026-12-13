@@ -81,8 +81,8 @@ func RS(family string, chains ...ChainSpec) []model.Ruleset {
 	}
 	return []model.Ruleset{{
 		SchemaVersion: "canonical-ruleset/1.0", ServerIP: "192.0.2.10", CollectedAt: "2026-12-09T00:00:00Z",
-		Source:         model.Source{Backend: "iptables", Origin: "runtime", SectionCode: "RULESET_RUNTIME_" + family},
-		CaptureQuality: model.CaptureQuality{Status: "ok"}, Chains: out, Sets: []model.Set{},
+		Source:         model.Source{Backend: "iptables-legacy", Origin: "runtime", SectionCode: "IPTABLES_SAVE"},
+		CaptureQuality: model.CaptureQuality{Status: "complete"}, Chains: out, Sets: []model.Set{},
 	}}
 }
 

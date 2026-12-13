@@ -1,0 +1,73 @@
+{
+  "edges": [
+    {
+      "blocked_by": [],
+      "dport": null,
+      "dst": null,
+      "edge_key": "58a0554da88e1d945ae5872f",
+      "effectiveness": "uncertain",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": null,
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "834ef30c01ed1439",
+        "occurrence": 1,
+        "position": 2,
+        "raw": "-A INPUT #2 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "192.0.2.0/24"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "listen: unknown",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "8f826c0b926ce4eea27e97cb",
+      "message": "Chain INPUT không có DROP/REJECT tổng quát ở cuối",
+      "policy_code": "NO-FINAL-DROP",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "chain": "INPUT",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    }
+  ],
+  "input_hash": "d7920b1311a0b01ae69760aef88cf129333b6cdfbc55bf5842c895552e98aa30",
+  "policy_set_version": "04bc3e3eef6a5f38370a196d273c235bcab6918127f12d24696f4f22aa7ac88e",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "192.0.2.10",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "ROUTES",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "PUB-MGMT",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}
