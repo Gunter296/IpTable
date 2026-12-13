@@ -65,7 +65,7 @@
 <div class="b done">canon + input_hash<small>canon/: canonical JSON, bỏ counters/comment/file_line/collected_at, engine_version + policy sha256</small></div></div>
 <div class="f">
 <div class="b done">walk<small>walk/: base chain theo hook/priority (inet vào cả ip và ip6, D-149), jump/goto/return, chống vòng lặp</small></div><span class="a">→</span>
-<div class="b done">policy<small>policy/: DUPLICATE, PUB-MGMT (nguồn hiệu lực theo chuỗi, D-038/D-133), NO-FINAL-DROP (D-040/D-042); thiếu section → skipped</small></div>
+<div class="b done">policy<small>policy/: DUPLICATE, PUB-MGMT (nguồn hiệu lực theo chuỗi, D-038/D-133), NO-FINAL-DROP (D-040/D-042), SHADOWED/REDUNDANT/DEAD-AFTER-DROP (reach/: che cộng dồn theo đường jump, D-246/D-247); thiếu section → skipped</small></div>
 <span class="a">+</span>
 <div class="b done">edges<small>edges/: cạnh input/publish, effective/partial/uncertain, netset trừ CIDR/port</small></div><span class="a">→</span>
 <div class="b done">evaluator<small>evaluator/: finding chính/phụ (D-036), evidence bản trùng (D-016), sắp theo key; CLI <code>itable-engine eval</code></small></div><span class="a">→</span>
@@ -78,7 +78,7 @@
 <div class="b done">hướng input/forward/output<small>ip_forward, địa chỉ local</small></div><span class="a">→</span>
 <div class="b done">duyệt chain có điều kiện<small>trace/match.go (Yes/No/Unknown), runner.go: ACCEPT kết thúc base chain, DROP kết thúc trace</small></div><span class="a">→</span>
 <div class="b done">Result<small>verdict, NAT, steps, confidence full/partial, reasons</small></div></div>
-<p>Engine chưa có: các policy còn lại (feature 005-policies-*), golden 4 server thật. Việc cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Engine M2).</p>
+<p>Engine chưa có: các policy còn lại (feature 005-policies-*, trừ nhóm quan hệ rule đã xong), golden server thật (kể cả rr-* thật). Việc cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Engine M2).</p>
 <h2>Engine DB run: snapshot trong DB → engine_run/finding/edge (M4, D-231…D-235; fixture giả)</h2>
 <div class="f">
 <div class="b done">itable-engine run --snapshot-id N<small>cmd/itable-engine/run.go; DSN ITABLE_DSN, schemas ITABLE_SCHEMAS; stdout một dòng JSON; mã thoát 0/1/2/3</small></div><span class="a">→</span>
