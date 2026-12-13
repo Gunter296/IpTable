@@ -93,7 +93,7 @@
       const ROUTE_MIN_ROLE = {
         overview: 'viewer', hosts: 'viewer', host: 'viewer', diff: 'viewer', rule: 'viewer',
         findings: 'viewer', anomaly: 'viewer', exceptions: 'viewer', search: 'viewer',
-        forensic: 'viewer', graph: 'viewer', 'risk-config': 'viewer', account: 'viewer',
+        forensic: 'viewer', graph: 'viewer', 'risk-config': 'viewer', account: 'viewer', 'change-password': 'viewer',
         ingest: 'operator', ops: 'operator',
         users: 'admin', audit: 'admin'
       };
@@ -204,7 +204,7 @@
           if (!res.user.must_change) { await loadBatches(); batchesLoaded.value = true; }
           if (res.user.must_change) {
             notify('Tài khoản dùng mật khẩu tạm — vui lòng đổi mật khẩu', 'err');
-            go('account');
+            go('change-password');
           } else {
             notify('Đăng nhập thành công');
             go('overview');
@@ -219,17 +219,24 @@
         go('login');
       };
 
-      const pwForm = reactive({ oldPw: '', newPw: '', err: '' });
+      const pwForm = reactive({ oldPw: '', newPw: '', confirmPw: '', err: '', busy: false });
+      // changeMyPassword kiểm tra form phía client rồi gọi POST /api/me/password; thành công thì nạp đợt và vào Tổng quan.
       const changeMyPassword = async () => {
         pwForm.err = '';
+        if (pwForm.newPw.length < 12) { pwForm.err = 'Mật khẩu mới phải có tối thiểu 12 ký tự.'; return; }
+        if (pwForm.newPw !== pwForm.confirmPw) { pwForm.err = 'Mật khẩu nhập lại không khớp.'; return; }
+        if (pwForm.newPw === pwForm.oldPw) { pwForm.err = 'Mật khẩu mới phải khác mật khẩu hiện tại.'; return; }
+        pwForm.busy = true;
         try {
           await API.request('POST', '/api/me/password', { body: { old_password: pwForm.oldPw, new_password: pwForm.newPw } });
           session.user.must_change = false;
-          pwForm.oldPw = ''; pwForm.newPw = '';
+          pwForm.oldPw = ''; pwForm.newPw = ''; pwForm.confirmPw = '';
           notify('Đã đổi mật khẩu thành công');
           // Sau khi đổi mật khẩu tạm mới được gọi API khác: nạp đợt rồi vào Tổng quan.
-          if (!batchesLoaded.value) { try { await loadBatches(); } catch (_) {} batchesLoaded.value = true; go('overview'); }
+          if (!batchesLoaded.value) { try { await loadBatches(); } catch (_) {} batchesLoaded.value = true; }
+          go('overview');
         } catch (err) { pwForm.err = err.message; }
+        finally { pwForm.busy = false; }
       };
 
       /* ==================== 2. OVERVIEW (Task 3) ==================== */
@@ -729,11 +736,12 @@
           try { await loadBatches(); } catch (err) { pageError.value = err.message; }
           batchesLoaded.value = true;
         }
-        refreshUnacked();
-        if (session.user?.must_change && route.page !== 'account' && route.page !== 'login') {
-          go('account');
+        // Mật khẩu tạm: chỉ cho ở trang đổi mật khẩu, mọi trang khác đều bị server chặn.
+        if (session.user?.must_change) {
+          if (route.page !== 'change-password' && route.page !== 'login') go('change-password');
           return;
         }
+        refreshUnacked();
         if (routeForbidden.value) {
           return;
         }
@@ -775,7 +783,8 @@
           const me = await API.request('GET', '/api/me');
           session.user = me.user;
           session.recentLogins = me.recent_logins || [];
-          if (route.page === 'login') go('overview');
+          if (me.user.must_change) go('change-password');
+          else if (route.page === 'login') go('overview');
         } catch (_) { /* 401: chưa có phiên */ }
         loadCurrentPage();
       };

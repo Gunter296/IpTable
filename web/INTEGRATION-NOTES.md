@@ -13,7 +13,7 @@ Frontend dựng từ prototype `prototype/` (hợp đồng API = mock-api.js, D-
 
 ## Khác prototype
 - Bỏ khung thử vai trò/500, tài khoản mẫu; thay `DB.*` bằng API; đợt nạp từ `GET /api/batches`; chưa có đợt thì hiện banner "Chưa có đợt dữ liệu nào".
-- Phiên: khôi phục bằng `GET /api/me`; mật khẩu tạm (must_change) chỉ đổi mật khẩu, nạp đợt sau khi đổi.
+- Phiên: khôi phục bằng `GET /api/me`; mật khẩu tạm (must_change) bị đưa về trang `#/change-password` (D-255), không gọi API nào khác; đổi xong mới nạp đợt rồi vào Tổng quan.
 - Sửa 3 chỗ D-215: `exportAuditCSV` (CSV từ server), `onFolderSelect` (`POST /api/uploads` nhiều file), nút "Đóng cưỡng bức" (`POST .../force-close`).
 - Host mặc định cho Chi tiết/So sánh/Graph = host đầu tiên của đợt.
 
