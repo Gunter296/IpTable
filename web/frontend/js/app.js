@@ -1,695 +1,813 @@
 /* ==========================================================================
-   FW Analyzer — frontend ItableV2 (D-253): prototype test3.1 nối API thật.
-   Vue 3.5 Composition API · Apache ECharts · Cytoscape · dữ liệu qua FWA_STORE.DataService.
-   Thứ tự đợt nối: 0 hạ tầng+đăng nhập → 1 tổng quan/host → 2 finding/anomaly/whitelist/rule/tìm rule
-   → 3 forensic/graph/diff → 4 nạp dữ liệu/cấu hình rủi ro/người dùng/vận hành/tài khoản/audit.
+   ItableV2 (007-web) — Main Vue 3.5 Application (17 Screens, 3 Roles, Batches)
    ========================================================================== */
 (function () {
   const { createApp, ref, reactive, computed, watch, onMounted, onUnmounted } = Vue;
-  const C = window.FWA_COMPONENTS;
-  const S = window.FWA_STORE;
   const API = window.FWA_API;
-  const svc = new S.DataService(API);
-
-  // Các tab của trang chi tiết host: [khoá route, nhãn, tab API].
-  const HOST_TABS = [
-    ['tong-quan', 'Tổng quan', 'overview'], ['rules', 'Rules', 'rules'], ['network', 'Mạng', 'network'],
-    ['services', 'Dịch vụ', 'services'], ['containers', 'Container', 'containers'],
-    ['access', 'Tài khoản & truy cập', 'access'], ['persistence', 'Duy trì & hoạt động', 'persistence'],
-    ['snapshots', 'Snapshots', 'snapshots'], ['parselog', 'Parse log', 'parselog']
-  ];
-  const QUERY_PRESETS = ['port = 22', 'severity = High', 'chain = INPUT', 'action = DROP', 'policy = PUB-MGMT', 'origin = docker'];
-  const SEV_PILLS = ['Critical', 'High', 'Medium', 'Low', 'Info'];
+  const C = window.FWA_COMPONENTS;
 
   createApp({
     components: {
-      AppIcon: C.AppIcon, StatusPill: C.StatusPill, MiniSparkline: C.MiniSparkline,
-      CategoryBar: C.CategoryBar, EChartBox: C.EChartBox, CytoGraph: C.CytoGraph
+      AppIcon: C.AppIcon,
+      SeverityPill: C.SeverityPill,
+      StatusPill: C.StatusPill,
+      ErrorState: C.ErrorState,
+      EmptyState: C.EmptyState,
+      Pager: C.Pager,
+      QueryBox: C.QueryBox,
+      HistoryStrip: C.HistoryStrip,
+      EvidenceView: C.EvidenceView,
+      ExceptionModal: C.ExceptionModal,
+      EChartBox: C.EChartBox,
+      NeighborhoodGraph: C.NeighborhoodGraph,
+      OverviewGraph20k: C.OverviewGraph20k
     },
     setup() {
-      /* ---------- Theme ---------- */
-      const dark = ref(localStorage.getItem('fwa31_theme') === 'dark');
-      // applyTheme áp class dark lên <html> và ghi lựa chọn vào localStorage.
+      /* ---------- Theme (Light / Dark) ---------- */
+      const dark = ref(localStorage.getItem('itable_proto_theme') === 'dark');
       const applyTheme = () => {
         document.documentElement.classList.toggle('dark', dark.value);
-        localStorage.setItem('fwa31_theme', dark.value ? 'dark' : 'light');
+        localStorage.setItem('itable_proto_theme', dark.value ? 'dark' : 'light');
       };
       onMounted(applyTheme);
       const toggleTheme = () => { dark.value = !dark.value; applyTheme(); };
 
-      /* ---------- Rail, palette ---------- */
+      /* ---------- Floating Rail ---------- */
       const railHovered = ref(false);
-      const mobileMenuOpen = ref(false);
-      const cmdOpen = ref(false);
-      const cmdQuery = ref('');
 
-      /* ---------- Toast ---------- */
+      /* ---------- Session & Role Permissions (D-091, D-208) ---------- */
+      const session = reactive({ user: null, recentLogins: [] });
+      const roleRank = computed(() => session.user ? (API.ROLE_RANK[session.user.role] || 0) : 0);
+      const isOperator = computed(() => roleRank.value >= 2);
+      const isAdmin = computed(() => roleRank.value >= 3);
+
+      /* ---------- Batches & URL `?batch=<id>` Sync (Scalable Date/Batch Popover) ---------- */
+      const batches = ref([]);
+      const batchPopoverOpen = ref(false);
+      const batchSearch = ref('');
+      const filteredBatches = computed(() => {
+        const q = batchSearch.value.trim().toLowerCase();
+        return q ? batches.value.filter(b => (b.id + ' ' + b.completed_at).toLowerCase().includes(q)) : batches.value;
+      });
+      const readUrlBatch = () => {
+        const sp = new URLSearchParams(location.search);
+        return sp.get('batch') || '';
+      };
+      const currentBatchId = ref(readUrlBatch());
+      const currentBatch = computed(() => batches.value.find(b => b.id === currentBatchId.value) || batches.value[0]);
+      // latestBatchId là đợt mới nhất (is_latest), rỗng khi chưa có đợt nào.
+      const latestBatchId = computed(() => (batches.value.find(b => b.is_latest) || batches.value[0] || {}).id || '');
+      // loadBatches nạp danh sách đợt; đợt đang chọn không còn tồn tại thì về đợt mới nhất.
+      const loadBatches = async () => {
+        batches.value = await API.request('GET', '/api/batches');
+        if (!currentBatchId.value || !batches.value.some(b => b.id === currentBatchId.value)) currentBatchId.value = latestBatchId.value;
+      };
+      // noBatch: DB chưa có đợt nào nên các màn theo đợt chưa có dữ liệu.
+      const noBatch = computed(() => !!session.user && batchesLoaded.value && !batches.value.length);
+      const batchesLoaded = ref(false);
+      // hostOptions là danh sách host (tối đa 200) của đợt đang xem cho ô chọn host ở So sánh và Graph.
+      const hostOptions = ref([]);
+      let hostOptionsBatch = null;
+      const loadHostOptions = async () => {
+        if (hostOptionsBatch === currentBatchId.value) return;
+        hostOptionsBatch = currentBatchId.value;
+        if (!currentBatchId.value) { hostOptions.value = []; return; }
+        try { hostOptions.value = (await API.request('GET', '/api/hosts', { query: { batch: currentBatchId.value, page: 1, page_size: 200 } })).items; }
+        catch (_) { hostOptions.value = []; }
+      };
+      const isLatestBatch = computed(() => !!currentBatch.value?.is_latest);
+
+      const selectBatch = (bId) => {
+        currentBatchId.value = bId;
+        batchPopoverOpen.value = false;
+        try {
+          const url = new URL(location.href);
+          if (bId === latestBatchId.value) url.searchParams.delete('batch');
+          else url.searchParams.set('batch', bId);
+          history.replaceState(null, '', url.toString());
+        } catch {}
+        loadCurrentPage();
+      };
+
+      /* ---------- Hash Router + Role Guard (Review Focus 2) ---------- */
+      const ROUTE_MIN_ROLE = {
+        overview: 'viewer', hosts: 'viewer', host: 'viewer', diff: 'viewer', rule: 'viewer',
+        findings: 'viewer', anomaly: 'viewer', exceptions: 'viewer', search: 'viewer',
+        forensic: 'viewer', graph: 'viewer', 'risk-config': 'viewer', account: 'viewer',
+        ingest: 'operator', ops: 'operator',
+        users: 'admin', audit: 'admin'
+      };
+
+      const parseHash = () => {
+        const raw = location.hash.replace(/^#\/?/, '') || 'overview';
+        const [pathPart, qPart] = raw.split('?');
+        const segs = pathPart.split('/').map(s => decodeURIComponent(s));
+        const query = Object.fromEntries(new URLSearchParams(qPart || ''));
+        // Support #/host/<h>/rules/<fp>
+        if (segs[0] === 'host' && segs[2] === 'rules' && segs[3]) {
+          return { page: 'rule', param: segs[1], sub: segs[3], query };
+        }
+        const page = segs[0] === 'dashboard' ? 'overview' : (segs[0] || 'overview');
+        return { page, param: segs[1] || '', sub: segs[2] || '', query };
+      };
+
+      const route = reactive(parseHash());
+      const go = (targetHash) => {
+        const clean = targetHash.startsWith('#/') ? targetHash : '#/' + targetHash.replace(/^\//, '');
+        if (location.hash === clean) loadCurrentPage();
+        else location.hash = clean;
+      };
+
+      const routeForbidden = computed(() => {
+        if (!session.user || route.page === 'login') return false;
+        const min = ROUTE_MIN_ROLE[route.page] || 'viewer';
+        return (API.ROLE_RANK[session.user.role] || 0) < (API.ROLE_RANK[min] || 1);
+      });
+
+      /* ---------- SideRail Menu (Exact 3 groups & role visibility per D-208) ---------- */
+      const navGroups = computed(() => {
+        const adminGroup = [];
+        if (isOperator.value) {
+          adminGroup.push({ id: 'ingest', label: 'Nạp dữ liệu', icon: 'upload-cloud' });
+          adminGroup.push({ id: 'ops', label: 'Vận hành', icon: 'activity', badge: unackedEventsCount.value });
+        }
+        adminGroup.push({ id: 'risk-config', label: 'Cấu hình rủi ro', icon: 'sliders-horizontal' });
+        if (isAdmin.value) {
+          adminGroup.push({ id: 'users', label: 'Tài khoản', icon: 'users' });
+          adminGroup.push({ id: 'audit', label: 'Audit', icon: 'file-clock' });
+        }
+        return [
+          {
+            title: 'Chung',
+            items: [
+              { id: 'overview', label: 'Tổng quan', icon: 'layout-dashboard' },
+              { id: 'hosts', label: 'Danh sách host', icon: 'server' },
+              { id: 'findings', label: 'Findings', icon: 'shield-alert', badge: openFindingsCount.value },
+              { id: 'anomaly', label: 'Anomaly', icon: 'git-branch' },
+              { id: 'search', label: 'Tìm rule', icon: 'terminal' }
+            ]
+          },
+          {
+            title: 'Phân tích',
+            items: [
+              { id: 'forensic', label: 'Forensic', icon: 'route' },
+              { id: 'graph', label: 'Graph liên server', icon: 'network' },
+              { id: 'diff', label: 'So sánh snapshot', icon: 'git-compare' },
+              { id: 'exceptions', label: 'Ngoại lệ', icon: 'shield-off' }
+            ]
+          },
+          { title: 'Quản trị', items: adminGroup }
+        ];
+      });
+
+      const activeNavId = computed(() => {
+        if (route.page === 'host') return 'hosts';
+        if (route.page === 'rule') return 'findings';
+        return route.page;
+      });
+
+      /* ---------- Toasts & Clipboard ---------- */
       const toasts = ref([]);
-      let tId = 0;
-      // notify hiện toast 3,2 giây; type 'err' cho lỗi.
+      let toastSeq = 0;
       const notify = (msg, type = 'ok') => {
-        const id = ++tId;
+        const id = ++toastSeq;
         toasts.value.push({ id, msg, type });
-        setTimeout(() => { toasts.value = toasts.value.filter((t) => t.id !== id); }, 3200);
+        setTimeout(() => { toasts.value = toasts.value.filter(t => t.id !== id); }, 3400);
       };
       const copyText = (t) => {
         if (navigator.clipboard) navigator.clipboard.writeText(String(t));
         notify('Đã sao chép vào bộ nhớ tạm');
       };
-      // download tải một chuỗi văn bản về máy dưới dạng file.
-      const download = (filename, text, mime) => {
-        const url = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain;charset=utf-8;' }));
-        const a = document.createElement('a');
-        a.href = url; a.download = filename; a.click();
-        URL.revokeObjectURL(url);
-        notify('Đã tải xuống ' + filename);
-      };
-      // exportCSV dựng CSV phía client từ các dòng đang hiển thị (finding, host).
-      const exportCSV = (filename, headers, rows) => {
-        const csv = [headers.join(','), ...rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
-        download(filename, csv, 'text/csv;charset=utf-8;');
-      };
 
-      /* ---------- Phiên đăng nhập (đợt 0) ---------- */
-      const auth = reactive({ status: 'loading', user: null, error: '', busy: false, form: { username: '', password: '' }, recent: [] });
-      // can kiểm tra vai trò hiện tại có đạt mức tối thiểu (viewer < operator < admin) không.
-      const can = (min) => (API.ROLE_RANK[auth.user && auth.user.role] || 0) >= API.ROLE_RANK[min];
-
-      /* ---------- Router băm ---------- */
-      // parseHash tách #/<page>/<param>/<sub>; "risks" là bí danh cũ của findings.
-      const parseHash = () => {
-        const raw = location.hash.replace(/^#\/?/, '');
-        const parts = raw ? raw.split('/') : ['dashboard'];
-        const page = parts[0] === 'risks' ? 'findings' : (parts[0] || 'dashboard');
-        return { page, param: parts[1] ? decodeURIComponent(parts[1]) : '', sub: parts[2] ? decodeURIComponent(parts[2]) : '' };
-      };
-      const route = reactive(parseHash());
-      const go = (path) => {
-        mobileMenuOpen.value = false;
-        cmdOpen.value = false;
-        const target = path.startsWith('#/') ? path : '#/' + path.replace(/^\//, '');
-        if (location.hash !== target) location.hash = target;
-      };
-      const onHashChange = () => {
-        const n = parseHash();
-        route.page = n.page; route.param = n.param; route.sub = n.sub;
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      };
-      // enc mã hoá một đoạn đường dẫn (tên host, fingerprint) cho URL băm.
-      const enc = encodeURIComponent;
-
-      /* ---------- Xử lý lỗi chung ---------- */
-      // handleError: 401 → về màn đăng nhập; must_change_password → trang tài khoản; còn lại báo toast.
-      const handleError = (e) => {
-        if (e instanceof API.ApiError) {
-          if (e.status === 401) {
-            auth.status = 'login';
-            auth.error = e.code === 'unauthorized' ? 'Phiên đã hết hạn, hãy đăng nhập lại.' : e.message;
-            return;
-          }
-          if (e.code === 'must_change_password') { go('account'); notify(e.message, 'err'); return; }
-          notify(e.message, 'err');
-          return;
-        }
-        console.error(e);
-        notify('Lỗi không mong đợi: ' + e.message, 'err');
-      };
-      // guard chạy một thao tác bất đồng bộ, bắt lỗi và trả undefined khi lỗi.
-      const guard = async (fn) => { try { return await fn(); } catch (e) { handleError(e); return undefined; } };
-
-      /* ---------- Kho dữ liệu ---------- */
-      const batches = ref([]);
-      const batchSel = ref('');
-      const curBatchId = computed(() => batchSel.value || ((batches.value.find((b) => b.is_latest) || batches.value[0] || {}).id || ''));
-      const dash = ref(null);
-      const hosts = ref([]);
-      const hostsInfo = reactive({ total: 0, truncated: false });
-      const risks = ref([]);
-      const risksInfo = reactive({ total: 0, truncated: false });
-      const anomalies = ref([]);
-      const whitelist = ref([]);
-      const users = ref([]);
-      const alerts = ref([]);
-      const opsStatus = ref(null);
-      const coreLoading = ref(false);
-      const loadErrors = ref([]);
-
-      // runLoaders chạy nhiều bộ nạp song song; lỗi 401 chuyển về đăng nhập, lỗi khác gom vào banner.
-      const runLoaders = async (jobs) => {
-        const res = await Promise.allSettled(jobs.map((j) => j.run()));
-        res.forEach((r, i) => {
-          if (r.status !== 'rejected') return;
-          if (r.reason instanceof API.ApiError && r.reason.status === 401) return handleError(r.reason);
-          loadErrors.value.push(jobs[i].label + ': ' + (r.reason && r.reason.message));
-        });
-      };
-      // loadCore nạp dữ liệu dùng chung (tổng quan, host, finding, anomaly, whitelist, vận hành) theo đợt đang chọn.
-      const loadCore = async () => {
-        coreLoading.value = true;
-        loadErrors.value = [];
-        const b = batchSel.value;
-        const jobs = [
-          { label: 'Tổng quan', run: async () => { dash.value = await svc.dashboard(curBatchId.value); } },
-          { label: 'Host', run: async () => { const r = await svc.hosts(b); hosts.value = r.items; hostsInfo.total = r.total; hostsInfo.truncated = r.truncated; } },
-          { label: 'Finding', run: async () => { const r = await svc.findings(b); risks.value = r.items; risksInfo.total = r.total; risksInfo.truncated = r.truncated; } },
-          { label: 'Anomaly', run: async () => { anomalies.value = await svc.anomalies(b); } },
-          { label: 'Whitelist', run: async () => { whitelist.value = await svc.exceptions(); } },
-          { label: 'Cấu hình rủi ro', run: loadRisk }
-        ];
-        if (can('operator')) jobs.push({ label: 'Vận hành', run: loadOps });
-        await runLoaders(jobs);
-        coreLoading.value = false;
-      };
-      // loadBatches nạp danh sách đợt; giữ lựa chọn cũ nếu còn tồn tại.
-      const loadBatches = async () => {
-        batches.value = await svc.batches();
-        if (batchSel.value && !batches.value.some((b) => b.id === batchSel.value)) batchSel.value = '';
-      };
-      watch(batchSel, () => { if (auth.status === 'ready') { loadCore(); loadRoute(); } });
-
-      // bootstrap khôi phục phiên (GET /api/me) rồi nạp đợt và dữ liệu chung.
-      const bootstrap = async () => {
+      /* ---------- Unacknowledged Ops Events & Open Findings Count ---------- */
+      const unackedEventsCount = ref(0);
+      const openFindingsCount = ref(0);
+      // refreshUnacked cập nhật số sự kiện chưa xác nhận (operator+) và số finding đang mở; lỗi thì bỏ qua.
+      const refreshUnacked = async () => {
         try {
-          const me = await svc.me();
-          auth.user = me.user; auth.recent = me.recent_logins || [];
-        } catch (e) {
-          auth.status = 'login';
-          if (!(e instanceof API.ApiError && e.status === 401)) auth.error = e.message;
-          return;
-        }
-        await enterApp();
+          if (isOperator.value) unackedEventsCount.value = (await API.request('GET', '/api/ops/status')).unacked_count;
+          if (currentBatchId.value) openFindingsCount.value = (await API.request('GET', '/api/findings', { query: { batch: currentBatchId.value, page_size: 1 } })).total;
+        } catch (_) { /* đếm huy hiệu không quan trọng bằng nội dung trang */ }
       };
-      // enterApp vào giao diện chính sau khi đã có phiên; người dùng phải đổi mật khẩu thì mở trang tài khoản.
-      const enterApp = async () => {
-        auth.status = 'ready';
-        if (auth.user.must_change) { go('account'); notify('Bạn cần đổi mật khẩu tạm trước khi dùng tiếp.', 'err'); return; }
-        await guard(loadBatches);
-        await loadCore();
-        loadRoute();
-      };
+
+      /* ---------- Page Error & Loading ---------- */
+      const pageError = ref('');
+
+      /* ==================== 1. LOGIN & ACCOUNT ==================== */
+      const loginForm = reactive({ username: '', password: '', error: '' });
       const doLogin = async () => {
-        auth.busy = true; auth.error = '';
+        loginForm.error = '';
         try {
-          const r = await svc.login(auth.form.username.trim(), auth.form.password);
-          auth.user = r.user; auth.form.password = '';
-          await enterApp();
-        } catch (e) {
-          auth.error = e instanceof API.ApiError ? e.message : 'Không kết nối được máy chủ.';
-        } finally { auth.busy = false; }
+          const res = await API.request('POST', '/api/login', { body: { username: loginForm.username.trim(), password: loginForm.password } });
+          session.user = res.user;
+          // Mật khẩu tạm: server chặn mọi API khác (403 must_change_password) nên chưa nạp đợt ở đây.
+          if (!res.user.must_change) { await loadBatches(); batchesLoaded.value = true; }
+          if (res.user.must_change) {
+            notify('Tài khoản dùng mật khẩu tạm — vui lòng đổi mật khẩu', 'err');
+            go('account');
+          } else {
+            notify('Đăng nhập thành công');
+            go('overview');
+          }
+        } catch (err) {
+          loginForm.error = err.message;
+        }
       };
       const doLogout = async () => {
-        await guard(() => svc.logout());
-        auth.user = null; auth.status = 'login'; API.state.csrf = '';
-        hosts.value = []; risks.value = []; dash.value = null;
+        await API.request('POST', '/api/logout');
+        session.user = null; batchesLoaded.value = false; batches.value = [];
+        go('login');
       };
 
-      /* ---------- Điều hướng và nhãn ---------- */
-      const highFindingCount = computed(() => risks.value.filter((r) => r.sev === 'High' || r.sev === 'Critical').length);
-      const openAlertCount = computed(() => (opsStatus.value ? opsStatus.value.unacked_count : alerts.value.filter((a) => !a.ack).length));
-      // navGroups là menu trái, ẩn mục theo vai trò (D-208): nạp/vận hành cần operator, người dùng/audit cần admin.
-      const navGroups = computed(() => {
-        const groups = [
-          { title: 'Chung', items: [
-            { id: 'dashboard', label: 'Tổng quan', icon: 'layout-dashboard' },
-            { id: 'hosts', label: 'Danh sách host', icon: 'server' },
-            { id: 'findings', label: 'Findings', icon: 'shield-alert', badge: highFindingCount.value },
-            { id: 'anomalies', label: 'Anomaly', icon: 'git-branch' },
-            { id: 'search', label: 'Tìm rule', icon: 'terminal' }] },
-          { title: 'Phân tích', items: [
-            { id: 'forensic', label: 'Forensic', icon: 'route' },
-            { id: 'graph', label: 'Graph liên server', icon: 'network' },
-            { id: 'diff', label: 'So sánh snapshot', icon: 'git-compare' },
-            { id: 'whitelist', label: 'Whitelist', icon: 'list-checks' }] },
-          { title: 'Quản trị', items: [
-            { id: 'ingest', label: 'Nạp dữ liệu', icon: 'upload-cloud', min: 'operator' },
-            { id: 'risk-config', label: 'Cấu hình rủi ro', icon: 'sliders-horizontal' },
-            { id: 'users', label: 'Người dùng', icon: 'users', min: 'admin' },
-            { id: 'audit', label: 'Audit', icon: 'scroll-text', min: 'admin' },
-            { id: 'ops', label: 'Giám sát', icon: 'activity', badge: openAlertCount.value, min: 'operator' }] }
-        ];
-        return groups.map((g) => ({ title: g.title, items: g.items.filter((i) => !i.min || can(i.min)) }));
-      });
-      const activeNavId = computed(() => (route.page === 'host' ? 'hosts' : route.page === 'rule' ? 'findings' : route.page));
-      const activePattern = computed(() => {
-        const p = route.page;
-        if (['dashboard', 'risk-config'].includes(p)) return { num: 1, name: 'Data-First Minimalism', ref: 'Tremor · ECharts' };
-        if (['findings', 'anomalies'].includes(p)) return { num: 2, name: 'Master–Detail Split View', ref: 'Linear · Sentry' };
-        if (['hosts', 'host', 'rule', 'whitelist', 'users', 'ingest', 'account'].includes(p)) return { num: 3, name: 'Wide Data Grid + Floating Rail', ref: 'TanStack · Rail' };
-        if (['search', 'forensic', 'diff', 'ops', 'audit'].includes(p)) return { num: 4, name: 'Query-Centric Workbench', ref: 'Grafana · ClickHouse' };
-        if (p === 'graph') return { num: 5, name: 'Full-Bleed Canvas + Floating Inspector', ref: 'Cilium · Cytoscape.js' };
-        return { num: 3, name: 'Workspace', ref: 'shadcn/ui' };
-      });
-      const initials = computed(() => String((auth.user && (auth.user.full_name || auth.user.username)) || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase());
+      const pwForm = reactive({ oldPw: '', newPw: '', err: '' });
+      const changeMyPassword = async () => {
+        pwForm.err = '';
+        try {
+          await API.request('POST', '/api/me/password', { body: { old_password: pwForm.oldPw, new_password: pwForm.newPw } });
+          session.user.must_change = false;
+          pwForm.oldPw = ''; pwForm.newPw = '';
+          notify('Đã đổi mật khẩu thành công');
+          // Sau khi đổi mật khẩu tạm mới được gọi API khác: nạp đợt rồi vào Tổng quan.
+          if (!batchesLoaded.value) { try { await loadBatches(); } catch (_) {} batchesLoaded.value = true; go('overview'); }
+        } catch (err) { pwForm.err = err.message; }
+      };
 
-      /* ---------- Tổng quan (đợt 1) ---------- */
-      const kpiCards = computed(() => (dash.value ? dash.value.cards : []));
-      const sevSegments = computed(() => (dash.value ? dash.value.segments : []));
-      const meta = computed(() => ({
-        updatedAt: dash.value && dash.value.batch ? dash.value.batch.completed_at : '—',
-        riskVersion: dash.value && dash.value.batch ? dash.value.batch.risk_version : '—',
-        batchName: dash.value && dash.value.batch ? dash.value.batch.name : '—'
-      }));
-      const codeBreakdown = computed(() => S.Mapper.codeBreakdown(risks.value, 8));
-      const tooltipBase = computed(() => ({
-        transitionDuration: 0.25,
-        backgroundColor: dark.value ? 'rgba(18, 24, 38, 0.94)' : 'rgba(15, 23, 42, 0.92)',
-        borderColor: dark.value ? 'rgba(148,163,184,0.22)' : 'transparent', borderWidth: 1, padding: [8, 12],
-        textStyle: { color: '#F8FAFC', fontSize: 12, fontFamily: 'Plus Jakarta Sans' }
-      }));
-      const trendChartOpt = computed(() => {
-        const txt = dark.value ? '#8B9BB4' : '#64748B';
-        const split = dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9';
-        const t = dash.value ? dash.value.trend : { dates: [], high: [], critical: [] };
+      /* ==================== 2. OVERVIEW (Task 3) ==================== */
+      const overview = ref(null);
+      const loadOverview = async () => {
+        overview.value = await API.request('GET', `/api/batches/${currentBatchId.value}/summary`);
+      };
+      const overviewBandsChart = computed(() => {
+        const sb = overview.value?.score_bands || { low: 0, medium: 0, high: 0, critical: 0 };
+        const txt = dark.value ? '#CBD5E1' : '#334155';
         return {
-          backgroundColor: 'transparent', tooltip: { trigger: 'axis', ...tooltipBase.value },
-          legend: { top: 0, right: 0, textStyle: { color: txt, fontSize: 11 }, itemWidth: 10, itemHeight: 10 },
-          grid: { left: 32, right: 12, top: 34, bottom: 24 },
-          xAxis: { type: 'category', boundaryGap: false, data: t.dates, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: txt, fontSize: 11 } },
-          yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: split } }, axisLabel: { color: txt, fontSize: 11 } },
+          backgroundColor: 'transparent',
+          tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+          grid: { left: 95, right: 28, top: 12, bottom: 24 },
+          xAxis: { type: 'value', axisLabel: { color: txt, fontSize: 11 }, splitLine: { lineStyle: { color: dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9' } } },
+          yAxis: { type: 'category', inverse: true, data: ['Critical (≥70)', 'High (40–69)', 'Medium (20–39)', 'Low (<20)'], axisLabel: { color: txt, fontSize: 11, fontWeight: 600 }, axisLine: { show: false }, axisTick: { show: false } },
+          series: [{
+            type: 'bar', barWidth: 20,
+            data: [
+              { value: sb.critical, itemStyle: { color: '#E11D48', borderRadius: [0, 7, 7, 0] } },
+              { value: sb.high, itemStyle: { color: '#F43F5E', borderRadius: [0, 7, 7, 0] } },
+              { value: sb.medium, itemStyle: { color: '#D97706', borderRadius: [0, 7, 7, 0] } },
+              { value: sb.low, itemStyle: { color: '#10B981', borderRadius: [0, 7, 7, 0] } }
+            ]
+          }]
+        };
+      });
+      const overviewTrendChart = computed(() => {
+        const tr = overview.value?.trend || [];
+        const txt = dark.value ? '#8B9BB4' : '#64748B';
+        return {
+          backgroundColor: 'transparent',
+          tooltip: { trigger: 'axis' },
+          legend: { top: 0, right: 0, textStyle: { color: txt, fontSize: 11 } },
+          grid: { left: 42, right: 14, top: 32, bottom: 24 },
+          xAxis: { type: 'category', data: tr.map(x => x.batch), axisLabel: { color: txt, fontSize: 11 }, axisLine: { show: false }, axisTick: { show: false } },
+          yAxis: { type: 'value', axisLabel: { color: txt, fontSize: 11 }, splitLine: { lineStyle: { color: dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9' } } },
           series: [
-            { name: 'Host High', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6, data: t.high, itemStyle: { color: '#E11D48' }, areaStyle: { color: 'rgba(225,29,72,0.12)' } },
-            { name: 'Host Critical', type: 'line', smooth: true, symbol: 'circle', symbolSize: 6, data: t.critical, itemStyle: { color: '#9F1239' }, areaStyle: { color: 'rgba(159,18,57,0.1)' } }
+            { name: 'Host Critical', type: 'line', smooth: true, data: tr.map(x => x.critical_hosts), itemStyle: { color: '#E11D48' }, areaStyle: { color: 'rgba(225,29,72,0.12)' } },
+            { name: 'Host High', type: 'line', smooth: true, data: tr.map(x => x.high_hosts), itemStyle: { color: '#D97706' }, areaStyle: { color: 'rgba(217,119,6,0.08)' } }
           ]
         };
       });
-      const codeChartOpt = computed(() => {
-        const txt = dark.value ? '#CBD5E1' : '#334155';
-        const split = dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9';
-        const rows = codeBreakdown.value;
+
+      // firstHostName lấy tên host đầu tiên của đợt đang xem (mặc định cho Chi tiết host, So sánh, Graph); rỗng nếu chưa có host.
+      const firstHostName = async () => {
+        const r = await API.request('GET', '/api/hosts', { query: { batch: currentBatchId.value, page: 1, page_size: 1 } });
+        return r.items.length ? r.items[0].host : '';
+      };
+
+      /* ==================== 3. HOSTS LIST (Task 4) ==================== */
+      const hostsState = reactive({ items: [], total: 0, page: 1, q: '', band: '', group: '', data: '', selected: [] });
+      const loadHosts = async (fromRoute = false) => {
+        if (fromRoute) {
+          hostsState.data = route.query.data || '';
+          hostsState.page = 1;
+        }
+        const res = await API.request('GET', '/api/hosts', {
+          query: { batch: currentBatchId.value, page: hostsState.page, page_size: 10, q: hostsState.q, band: hostsState.band, group: hostsState.group, data: hostsState.data }
+        });
+        hostsState.items = res.items;
+        hostsState.total = res.total;
+      };
+      const toggleSelectAllHosts = (ev) => {
+        hostsState.selected = ev.target.checked ? hostsState.items.map(h => h.host) : [];
+      };
+      const reanalyzeSelectedHosts = async () => {
+        if (!hostsState.selected.length) return;
+        try {
+          const res = await API.request('POST', '/api/hosts/reanalyze', { body: { hosts: hostsState.selected, batch: currentBatchId.value } });
+          notify(`Đã đưa ${res.queued.length} host vào hàng đợi eval_queue (scope='reanalyze')`);
+          hostsState.selected = [];
+          loadHosts();
+        } catch (err) { notify(err.message, 'err'); }
+      };
+
+      /* ==================== 4. HOST DETAIL 9 TABS, DIFF, RULE DETAIL (Task 5) ==================== */
+      const HOST_TABS = [
+        ['overview', 'Tổng quan'], ['rules', 'Rules'], ['network', 'Mạng'], ['services', 'Dịch vụ'],
+        ['containers', 'Container'], ['access', 'Tài khoản & truy cập'], ['persistence', 'Duy trì & hoạt động'],
+        ['snapshots', 'Snapshots'], ['parselog', 'Parse log']
+      ];
+      const hostDetail = reactive({ info: null, tab: 'overview', blocks: [], rules: [], ruleGroupFilter: '', revealed: {} });
+      const loadHostDetail = async () => {
+        const hName = route.param || await firstHostName();
+        if (!hName) { hostDetail.info = null; return; }
+        const tab = route.sub || 'overview';
+        hostDetail.tab = tab;
+        hostDetail.info = await API.request('GET', `/api/hosts/${hName}`, { query: { batch: currentBatchId.value } });
+        const tabRes = await API.request('GET', `/api/hosts/${hName}/tab/${tab}`, { query: { batch: currentBatchId.value } });
+        hostDetail.blocks = tabRes.blocks || [];
+        hostDetail.rules = tabRes.rules || [];
+      };
+      const reanalyzeSingleHost = async () => {
+        if (!hostDetail.info) return;
+        try {
+          await API.request('POST', '/api/hosts/reanalyze', { body: { hosts: [hostDetail.info.host], batch: currentBatchId.value } });
+          hostDetail.info.reanalyzing = true;
+          notify('Đang phân tích lại host ' + hostDetail.info.host + '...');
+          setTimeout(() => loadHostDetail(), 1200);
+        } catch (err) { notify(err.message, 'err'); }
+      };
+      const revealCell = async (table, secretKey) => {
+        try {
+          const res = await API.request('POST', `/api/hosts/${hostDetail.info.host}/reveal`, { body: { table, key: secretKey } });
+          hostDetail.revealed[secretKey] = res.value;
+          notify('Đã hiển thị giá trị đầy đủ (đã ghi audit_log)');
+        } catch (err) { notify(err.message, 'err'); }
+      };
+
+      const diffState = reactive({ host: '', from: '', to: '', data: null });
+      const loadDiff = async () => {
+        if (route.param) diffState.host = route.param;
+        if (!diffState.host) diffState.host = await firstHostName();
+        if (!diffState.host) { diffState.data = null; return; }
+        diffState.data = await API.request('GET', `/api/hosts/${diffState.host}/diff`, { query: { from: diffState.from, to: diffState.to } });
+      };
+
+      const ruleDetail = ref(null);
+      const loadRuleDetail = async () => {
+        if (!route.param || !route.sub) { ruleDetail.value = null; return; }
+        ruleDetail.value = await API.request('GET', `/api/hosts/${route.param}/rules/${route.sub}`, { query: { batch: currentBatchId.value } });
+      };
+
+      /* ==================== 5. FINDINGS, ANOMALY, EXCEPTIONS (Task 6) ==================== */
+      const findState = reactive({
+        items: [], total: 0, severity: '', policy: '', group: '', host: '', lifecycle: '', showWhitelisted: false,
+        selectedKey: 'F-9101', highlightedKey: null, highlightedEntered: false, fullModal: false, secondaryModal: null
+      });
+      const openFindingWithHighlight = (findingKey) => {
+        findState.severity = '';
+        findState.policy = '';
+        findState.group = '';
+        findState.host = '';
+        findState.lifecycle = '';
+        findState.selectedKey = findingKey;
+        findState.highlightedKey = findingKey;
+        findState.highlightedEntered = false;
+        go('findings');
+      };
+      const onFindingRowEnter = (key) => {
+        if (findState.highlightedKey === key) findState.highlightedEntered = true;
+        hoverFinding(key);
+      };
+      const onFindingRowLeave = (key) => {
+        if (findState.highlightedKey === key && findState.highlightedEntered) {
+          findState.highlightedKey = null;
+          findState.highlightedEntered = false;
+        }
+      };
+      const loadFindings = async (forcedGroup = null) => {
+        const res = await API.request('GET', '/api/findings', {
+          query: {
+            batch: currentBatchId.value,
+            severity: findState.severity,
+            policy: findState.policy,
+            group: forcedGroup || findState.group,
+            host: findState.host,
+            lifecycle: findState.lifecycle,
+            show_whitelisted: findState.showWhitelisted
+          }
+        });
+        findState.items = res.items;
+        findState.total = res.total;
+        if (res.items.length && !res.items.some(x => x.key === findState.selectedKey)) {
+          findState.selectedKey = res.items[0].key;
+        }
+      };
+      const activeFinding = computed(() => findState.items.find(f => f.key === findState.selectedKey) || findState.items[0] || null);
+      const findingCounts = computed(() => {
+        const base = findState.items;
         return {
-          backgroundColor: 'transparent', tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, ...tooltipBase.value },
-          grid: { left: 158, right: 24, top: 12, bottom: 22 },
-          xAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: split } }, axisLabel: { color: txt, fontSize: 11 } },
-          yAxis: { type: 'category', inverse: true, data: rows.map((x) => x.code), axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: txt, fontFamily: 'JetBrains Mono', fontSize: 11 } },
-          series: [{ type: 'bar', barWidth: 22, data: rows.map((x) => ({ value: x.count, itemStyle: { color: dark.value ? '#38BDF8' : '#4F46E5', borderRadius: [0, 8, 8, 0] } })) }]
+          total: findState.total,
+          Critical: base.filter(f => f.severity === 'Critical').length,
+          High: base.filter(f => f.severity === 'High').length,
+          Medium: base.filter(f => f.severity === 'Medium').length,
+          Low: base.filter(f => f.severity === 'Low').length,
+          Info: base.filter(f => f.severity === 'Info').length
         };
       });
+      let hoverTimer = null;
+      const hoverFinding = (k) => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => { findState.selectedKey = k; }, 45); };
 
-      /* ---------- Findings (đợt 2) ---------- */
-      const findFilter = reactive({ q: '', sev: 'Tất cả', code: '', nat: false });
-      const riskCodes = computed(() => Array.from(new Set(risks.value.map((r) => r.code))).sort());
-      const filteredFindings = computed(() => {
-        const q = findFilter.q.trim().toLowerCase();
-        return risks.value.filter((f) =>
-          (findFilter.sev === 'Tất cả' || f.sev === findFilter.sev) && (!findFilter.code || f.code === findFilter.code) &&
-          (!findFilter.nat || f.nat) && (f.id + f.host + f.hostName + f.code + f.why + f.subjId).toLowerCase().includes(q));
+      const anomViewMode = ref('by-shadower'); // 'by-shadower' | 'list'
+      const anomShadowerData = reactive({ groups: [], unreachable_chains: [] });
+      const loadAnomaly = async () => {
+        await loadFindings('anomaly');
+        const sh = await API.request('GET', '/api/anomalies/by-shadower', { query: { batch: currentBatchId.value } });
+        anomShadowerData.groups = sh.groups;
+        anomShadowerData.unreachable_chains = sh.unreachable_chains;
+      };
+
+      const exceptionsList = ref([]);
+      const excModal = reactive({ open: false, keys: [] });
+      const openExceptionModal = (keys) => { excModal.keys = Array.isArray(keys) ? keys : [keys]; excModal.open = true; };
+      const loadExceptions = async () => {
+        const res = await API.request('GET', '/api/exceptions');
+        exceptionsList.value = res.items;
+      };
+      const revokeException = async (id) => {
+        await API.request('POST', `/api/exceptions/${id}/revoke`);
+        notify('Đã thu hồi ngoại lệ ' + id);
+        loadExceptions();
+      };
+
+      /* ==================== 6. RULE SEARCH (Task 7: WHERE + 10 rows/page) ==================== */
+      const searchState = reactive({
+        q: "port = 22 AND policy = 'PUB-SVC'",
+        presets: [
+          "port = 22 AND policy = 'PUB-SVC'",
+          "severity = 'High' OR severity = 'Critical'",
+          "(src = '10.20.0.0/16' OR src = '0.0.0.0/0') AND action != 'DROP'",
+          "host LIKE 'dock-%'",
+          "port = 22; DROP TABLE x" // Demo chip to test SQLi Syntax Rejection!
+        ],
+        items: [], total: 0, page: 1, chart: [], error: null
       });
-      const selectedRiskId = ref('');
-      const activeRisk = computed(() => filteredFindings.value.find((f) => f.id === selectedRiskId.value) || filteredFindings.value[0] || null);
-      let riskHoverTimer = null;
-      const hoverRisk = (id) => { clearTimeout(riskHoverTimer); riskHoverTimer = setTimeout(() => { selectedRiskId.value = id; }, 45); };
-      // openRuleOf mở chi tiết rule gây ra finding (cần tên host và fingerprint).
-      const openRuleOf = (f) => go('rule/' + enc(f.hostName) + '/' + enc(f.rule));
-
-      const anomMode = ref('Loại chính');
-      const isDiag = (a) => a.kind === 'REDUNDANT_BY_POLICY' || a.kind === 'CORRELATION';
-      const anomFiltered = computed(() => anomalies.value.filter((a) => anomMode.value === 'Tất cả' || (anomMode.value === 'Loại chính' ? !isDiag(a) : isDiag(a))));
-      const anomSel = ref('');
-      const activeAnom = computed(() => anomFiltered.value.find((a) => a.id === anomSel.value) || anomFiltered.value[0] || null);
-      let anomHoverTimer = null;
-      const hoverAnom = (id) => { clearTimeout(anomHoverTimer); anomHoverTimer = setTimeout(() => { anomSel.value = id; }, 45); };
-
-      /* ---------- Hosts (đợt 1) ---------- */
-      const hostFilter = reactive({ q: '', status: 'Tất cả', sortKey: 'score', sortDir: 'desc' });
-      const toggleSort = (key) => {
-        if (hostFilter.sortKey === key) hostFilter.sortDir = hostFilter.sortDir === 'desc' ? 'asc' : 'desc';
-        else { hostFilter.sortKey = key; hostFilter.sortDir = 'desc'; }
-      };
-      const filteredHosts = computed(() => {
-        const q = hostFilter.q.trim().toLowerCase();
-        const dir = hostFilter.sortDir === 'desc' ? -1 : 1;
-        return hosts.value
-          .filter((h) => (hostFilter.status === 'Tất cả' || h.status === hostFilter.status) && (h.name + h.ip + h.role + h.cluster).toLowerCase().includes(q))
-          .sort((a, b) => {
-            const k = hostFilter.sortKey;
-            if (typeof a[k] === 'number') return (a[k] - b[k]) * dir || (b.med - a.med);
-            return String(a[k] || '').localeCompare(String(b[k] || '')) * dir;
-          });
-      });
-
-      // hostPage: trạng thái trang chi tiết host (host, tab đang xem, dữ liệu tab).
-      const hostPage = reactive({ loading: false, host: null, blocks: [], rules: [], overview: [], unreachable: [], error: '' });
-      const hostTabKey = computed(() => route.sub || 'tong-quan');
-      const hostOnlyFindings = ref(false);
-      const selectedChain = ref('');
-      const currentHostFindings = computed(() => risks.value.filter((f) => f.hostName === route.param));
-      const chainTree = computed(() => S.Mapper.chainTree(hostPage.rules, hostPage.unreachable));
-      const currentHostRules = computed(() => hostPage.rules.filter((r) => r.chain === selectedChain.value && (!hostOnlyFindings.value || r.risk)));
-      // loadHostPage nạp host và dữ liệu của tab hiện tại.
-      const loadHostPage = async () => {
-        const name = route.param;
-        if (!name) return;
-        hostPage.loading = true; hostPage.error = '';
+      const runRuleSearch = async (resetPage = false) => {
+        if (resetPage) searchState.page = 1;
+        searchState.error = null;
         try {
-          const b = batchSel.value;
-          if (!hostPage.host || hostPage.host.name !== name) {
-            hostPage.host = await svc.host(name, b);
-            hostPage.rules = []; hostPage.overview = [];
-            hostPage.unreachable = anomalies.value.filter((a) => a.host === name && a.kind === 'UNREACHABLE').map((a) => a.rule);
-          }
-          const tab = (HOST_TABS.find((t) => t[0] === hostTabKey.value) || HOST_TABS[0])[2];
-          if (tab === 'rules') {
-            hostPage.rules = await svc.hostRules(name, b);
-            if (!hostPage.rules.some((r) => r.chain === selectedChain.value)) {
-              const firstT = chainTree.value[0] && chainTree.value[0].tables[0];
-              selectedChain.value = firstT ? firstT.chains[0].name : '';
-            }
-          } else {
-            hostPage.blocks = await svc.hostBlocks(name, tab, b);
-          }
-        } catch (e) {
-          hostPage.error = e.message;
-          handleError(e);
-        } finally { hostPage.loading = false; }
+          const res = await API.request('GET', '/api/rules/search', { query: { q: searchState.q, page: searchState.page, batch: currentBatchId.value } });
+          searchState.items = res.items;
+          searchState.total = res.total;
+          searchState.chart = res.chart;
+        } catch (err) {
+          if (err.code === 'query_syntax') searchState.error = { message: err.message, pos: err.pos };
+          else pageError.value = err.message;
+        }
       };
-      // revealCell gọi API xem giá trị bị che của một ô (chỉ operator/admin) rồi thay vào bảng.
-      const revealCell = async (block, row, ci) => {
-        const key = row[block.columns.length];
-        if (!key) return;
-        const v = await guard(() => svc.reveal(route.param, block.table, key, batchSel.value));
-        if (v !== undefined) row[ci] = v;
-      };
-      const isMasked = (block, ci) => !!block.masked_cols && block.masked_cols.includes(ci);
-      // reanalyzeHost xếp hàng phân tích lại một host (operator).
-      const reanalyzeHost = async (name) => {
-        const r = await guard(() => svc.reanalyze([name], batchSel.value));
-        if (!r) return;
-        if (r.queued.length) notify('Đã xếp hàng phân tích lại ' + r.queued.join(', '));
-        else notify('Bỏ qua: ' + r.skipped.map((s) => s.reason).join(', '), 'err');
-        if (hostPage.host) hostPage.host.reanalyzing = true;
-      };
-
-      /* ---------- Chi tiết rule (đợt 2) ---------- */
-      const rulePage = reactive({ loading: false, rule: null, error: '' });
-      const currentRule = computed(() => rulePage.rule);
-      const loadRulePage = async () => {
-        rulePage.loading = true; rulePage.error = ''; rulePage.rule = null;
-        try { rulePage.rule = await svc.rule(route.param, route.sub, batchSel.value); }
-        catch (e) { rulePage.error = e.message; handleError(e); }
-        finally { rulePage.loading = false; }
-      };
-
-      /* ---------- Tìm rule (đợt 2) ---------- */
-      const search = reactive({ q: 'port = 22', page: 1, loading: false, items: [], total: 0, pageSize: 10, chart: [], error: null });
-      // runSearch gọi /api/rules/search; lỗi cú pháp (400 query_syntax) hiện kèm vị trí ký tự.
-      const runSearch = async (page) => {
-        search.loading = true; search.error = null; search.page = page || 1;
-        try {
-          const r = await svc.searchRules(search.q.trim(), search.page, batchSel.value);
-          Object.assign(search, { items: r.items, total: r.total, pageSize: r.pageSize, chart: r.chart });
-        } catch (e) {
-          if (e instanceof API.ApiError && e.code === 'query_syntax') search.error = { message: e.message, pos: e.pos };
-          else handleError(e);
-          search.items = []; search.total = 0;
-        } finally { search.loading = false; }
-      };
-      const searchPages = computed(() => Math.max(1, Math.ceil(search.total / (search.pageSize || 10))));
-      const queryHistogramOpt = computed(() => {
+      const searchChartOpt = computed(() => {
         const txt = dark.value ? '#8B9BB4' : '#64748B';
-        const split = dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9';
         return {
-          backgroundColor: 'transparent', tooltip: { trigger: 'axis', ...tooltipBase.value },
-          grid: { left: 32, right: 10, top: 10, bottom: 20 },
-          xAxis: { type: 'category', data: search.chart.map((c) => c.batch), axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: txt, fontSize: 10 } },
-          yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: split } }, axisLabel: { color: txt, fontSize: 10 } },
-          series: [{ name: 'Rule khớp', type: 'bar', barWidth: '48%', data: search.chart.map((c) => c.count), itemStyle: { color: dark.value ? '#38BDF8' : '#4F46E5', borderRadius: [5, 5, 0, 0] } }]
+          backgroundColor: 'transparent',
+          tooltip: { trigger: 'axis' },
+          grid: { left: 36, right: 12, top: 12, bottom: 22 },
+          xAxis: { type: 'category', data: searchState.chart.map(c => c.batch), axisLabel: { color: txt, fontSize: 11 }, axisLine: { show: false }, axisTick: { show: false } },
+          yAxis: { type: 'value', axisLabel: { color: txt, fontSize: 11 }, splitLine: { lineStyle: { color: dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9' } } },
+          series: [{ type: 'bar', barWidth: '42%', data: searchState.chart.map(c => c.count), itemStyle: { color: dark.value ? '#38BDF8' : '#4F46E5', borderRadius: [6, 6, 0, 0] } }]
         };
       });
 
-      /* ---------- Forensic (đợt 3) ---------- */
-      const forensicForm = reactive({ host: '', src: '', dst: '', proto: 'tcp', dport: '22' });
-      const forensic = reactive({ loading: false, result: null });
-      // runForensic ghép truy vấn trace (chỉ AND) từ form và gọi POST /api/trace.
+      /* ==================== 7. FORENSIC (Task 8) ==================== */
+      const forensicState = reactive({
+        q: "src = '203.0.113.7' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 8022 AND host = 'dock-hn-07'",
+        presets: [
+          "src = '203.0.113.7' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 8022 AND host = 'dock-hn-07'",
+          "src = '172.16.8.21' AND dst = '10.20.5.3' AND proto = 'tcp' AND dport = 6443 AND host = 'cmp-hn-12'",
+          "src = '10.250.1.5' AND dst = '10.20.0.0' AND proto = 'tcp' AND dport = 22 AND host LIKE '%'",
+          "src = '10.0.0.1' AND proto = 'tcp'" // Missing dst & dport test!
+        ],
+        error: null,
+        result: null
+      });
       const runForensic = async () => {
-        const f = forensicForm;
-        const parts = [['src', f.src], ['dst', f.dst], ['proto', f.proto], ['dport', f.dport], ['host', f.host]].filter((p) => String(p[1] || '').trim());
-        forensic.loading = true;
+        forensicState.error = null;
         try {
-          forensic.result = await svc.trace(parts.map((p) => p[0] + '=' + String(p[1]).trim()).join(' AND '));
-          notify('Đã hoàn tất truy vấn trace');
-        } catch (e) {
-          forensic.result = null;
-          if (e instanceof API.ApiError && (e.code === 'query_syntax' || e.code === 'validation_error')) notify(e.message + (e.pos != null ? ' (vị trí ' + e.pos + ')' : ''), 'err');
-          else handleError(e);
-        } finally { forensic.loading = false; }
+          forensicState.result = await API.request('POST', '/api/trace', { body: { q: forensicState.q } });
+        } catch (err) {
+          if (err.code === 'query_syntax') forensicState.error = { message: err.message, pos: err.pos };
+          else notify(err.message, 'err');
+        }
+      };
+      const drillForensicHost = (hName) => {
+        forensicState.q = `src = '10.250.1.5' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 22 AND host = '${hName}'`;
+        runForensic();
       };
 
-      /* ---------- Graph (đợt 3) ---------- */
-      const graph = reactive({ host: '', depth: 2, loading: false, nodes: [], edges: [], truncated: false });
-      // loadGraph nạp đồ thị lân cận quanh host trung tâm (D-206, D-211 chế độ Lân cận).
+      /* ==================== 8. GRAPH (Task 9: Neighborhood + 20k Overview) ==================== */
+      const graphState = reactive({
+        tab: 'neighborhood', // 'neighborhood' | 'overview'
+        host: '',
+        depth: 1,
+        onlyHigh: false,
+        onlyNat: false,
+        neighborhood: { nodes: [], edges: [], truncated: false },
+        overview: { total_nodes: 0, nodes: [], edges: [] }
+      });
       const loadGraph = async () => {
-        if (!graph.host && hosts.value.length) graph.host = hosts.value[0].name;
-        if (!graph.host) return;
-        graph.loading = true;
-        const r = await guard(() => svc.neighborhood(graph.host, graph.depth, false, false, batchSel.value));
-        if (r) Object.assign(graph, r);
-        graph.loading = false;
+        if (route.query.host) graphState.host = route.query.host;
+        if (route.query.tab) graphState.tab = route.query.tab;
+        if (graphState.tab === 'neighborhood') {
+          if (!graphState.host) graphState.host = await firstHostName();
+          if (!graphState.host) return;
+          graphState.neighborhood = await API.request('GET', '/api/graph/neighborhood', {
+            query: { host: graphState.host, depth: graphState.depth, only_high: graphState.onlyHigh, only_nat: graphState.onlyNat, batch: currentBatchId.value }
+          });
+        } else {
+          graphState.overview = await API.request('GET', '/api/graph/overview', { query: { batch: currentBatchId.value } });
+        }
       };
-      // openGraphHost mở chi tiết host khi bấm nút trong Inspector (nút dải mạng không có trang).
-      const openGraphHost = (n) => { if (n && n.kind !== 'range') go('host/' + enc(n.name)); };
-
-      /* ---------- So sánh snapshot (đợt 3) ---------- */
-      const diff = reactive({ host: '', snaps: [], from: '', to: '', data: null, loading: false });
-      // loadDiff nạp danh sách snapshot của host rồi so hai snapshot đã chọn (mặc định hai gần nhất).
-      const loadDiff = async (keepPick) => {
-        if (!diff.host) diff.host = route.param || (hosts.value[0] && hosts.value[0].name) || '';
-        if (!diff.host) return;
-        diff.loading = true;
-        try {
-          if (!keepPick) {
-            const blocks = await svc.hostBlocks(diff.host, 'snapshots', batchSel.value);
-            diff.snaps = blocks.length ? blocks[0].rows.map((r) => r[0]) : [];
-            diff.from = ''; diff.to = '';
-          }
-          diff.data = await svc.hostDiff(diff.host, diff.from, diff.to, batchSel.value);
-          diff.from = diff.data.from; diff.to = diff.data.to;
-        } catch (e) { diff.data = null; handleError(e); }
-        finally { diff.loading = false; }
+      watch(() => [graphState.tab, graphState.host, graphState.depth, graphState.onlyHigh, graphState.onlyNat], () => {
+        if (route.page === 'graph') loadGraph();
+      });
+      const expandGraphNode = (nodeId) => {
+        // Nút host có id là IP; tên host là dòng đầu của nhãn.
+        const node = graphState.neighborhood.nodes.find(n => n.id === nodeId);
+        if (node && node.kind === 'host') graphState.host = String(node.label).split('\n')[0];
+        else if (!node) graphState.host = nodeId;
+        graphState.depth = Math.min(6, graphState.depth + 1);
+        notify(`Đã mở rộng lân cận tầng ${graphState.depth} quanh ${graphState.host}`);
       };
-      const diffTotals = computed(() => (diff.data ? Object.entries(diff.data.summary) : []));
-
-      /* ---------- Whitelist (đợt 2) ---------- */
-      const modal = reactive({ open: false, kind: '' });
-      const wlForm = reactive({ keys: [], label: '', reason: '', expires: '' });
-      const isoDate = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
-      const openWlModal = (keys, label) => {
-        if (!keys || !keys.length) return notify('Chưa có finding để tạo ngoại lệ', 'err');
-        Object.assign(wlForm, { keys, label: label || keys.join(', '), reason: '', expires: isoDate(90) });
-        modal.kind = 'wl'; modal.open = true;
-      };
-      const saveWhitelist = async () => {
-        if (!wlForm.reason.trim()) return notify('Nhập lý do ngoại lệ', 'err');
-        const r = await guard(() => svc.createException(wlForm.keys, wlForm.reason.trim(), wlForm.expires));
-        if (!r) return;
-        modal.open = false;
-        notify('Đã tạo ngoại lệ ' + r.id);
-        whitelist.value = await svc.exceptions();
-      };
-      const revokeWhitelist = async (w) => {
-        if (!window.confirm('Thu hồi ngoại lệ ' + w.id + '?')) return;
-        if (await guard(() => svc.revokeException(w.id))) { notify('Đã thu hồi ' + w.id); whitelist.value = await svc.exceptions(); }
+      const relayoutOverview = async () => {
+        graphState.overview = await API.request('POST', '/api/graph/overview/relayout');
+        notify('Đã tính lại bố cục ForceAtlas2 cho 19.840 server');
       };
 
-      /* ---------- Nạp dữ liệu (đợt 4) ---------- */
-      const ingest = reactive({ files: [], picked: [], uploading: false, last: null, ips: '', script: '', closing: false });
+      /* ==================== 9. INGEST & OPS (Task 10) ==================== */
+      const ingestState = reactive({
+        statusFilter: 'error', errorType: '', serverQ: '', files: [], errorTypes: [], selectedIds: [],
+        uploadedCount: 0, uploading: false, ipInput: '10.20.4.27\n10.254.171.20\n10.30.1.9', generatedScript: ''
+      });
       const loadIngest = async () => {
-        if (!can('operator') || !curBatchId.value) return;
-        const f = await guard(() => svc.batchFiles(curBatchId.value));
-        if (f) ingest.files = f;
+        const res = await API.request('GET', `/api/batches/${currentBatchId.value}/files`, {
+          query: { status: ingestState.statusFilter, error_type: ingestState.errorType, server: ingestState.serverQ }
+        });
+        ingestState.files = res.items;
+        ingestState.errorTypes = res.error_types;
+        ingestState.selectedIds = [];
       };
-      const onFileChange = (e) => { ingest.picked = Array.from(e.target.files || []); };
-      // startUpload gửi các file đã chọn (multipart, D-216) và nạp lại danh sách file của đợt.
-      const startUpload = async () => {
-        if (!ingest.picked.length) return notify('Chọn file snapshot trước khi tải lên', 'err');
-        ingest.uploading = true;
-        const r = await guard(() => svc.upload(ingest.picked));
-        ingest.uploading = false;
-        if (!r) return;
-        ingest.last = r; ingest.picked = [];
-        notify('Đã nhận ' + r.files + ' file vào đợt ' + r.batch_id);
-        await guard(loadBatches);
-        batchSel.value = r.batch_id;
-        await loadIngest();
+      // onFolderSelect gửi mọi file của thư mục chọn trong một request multipart (D-216) rồi chuyển sang đợt mới.
+      const onFolderSelect = async (ev) => {
+        const files = Array.from(ev.target.files || []);
+        if (!files.length) return;
+        ingestState.uploading = true;
+        ingestState.uploadedCount = files.length;
+        try {
+          const form = new FormData();
+          files.forEach(f => form.append('files', f, f.webkitRelativePath || f.name));
+          const res = await API.request('POST', '/api/uploads', { form });
+          notify(`Đã nạp ${res.files} file snapshot vào đợt ${res.batch_id}`);
+          await loadBatches();
+          currentBatchId.value = res.batch_id;
+          await loadIngest();
+        } catch (err) { notify(err.message, 'err'); }
+        finally { ingestState.uploading = false; ev.target.value = ''; }
       };
-      const requeueFiles = async (ids) => {
-        const r = await guard(() => svc.requeue(curBatchId.value, ids));
-        if (r) { notify('Đã xếp hàng lại ' + r.requeued.length + ' file' + (r.skipped.length ? ', bỏ qua ' + r.skipped.length : '')); await loadIngest(); }
-      };
+      // forceCloseBatch đóng cưỡng bức đợt đang xem (POST /api/batches/{id}/force-close).
       const forceCloseBatch = async () => {
-        if (!window.confirm('Đóng cưỡng bức đợt ' + curBatchId.value + '? File chưa xử lý xong sẽ bị bỏ.')) return;
-        if (await guard(() => svc.forceClose(curBatchId.value))) { notify('Đã đóng đợt ' + curBatchId.value); await guard(loadBatches); await loadIngest(); }
+        if (!window.confirm('Đóng cưỡng bức đợt ' + currentBatchId.value + '? File chưa xử lý xong sẽ bị bỏ.')) return;
+        try {
+          await API.request('POST', `/api/batches/${currentBatchId.value}/force-close`);
+          notify('Đã đóng cưỡng bức đợt ' + currentBatchId.value);
+          await loadBatches();
+          loadIngest();
+        } catch (err) { notify(err.message, 'err'); }
       };
-      // genScript sinh script thu thập cho danh sách IP (Web không SSH, D-201).
-      const genScript = async () => {
-        const ips = ingest.ips.split(/[\s,;]+/).filter(Boolean);
-        if (!ips.length) return notify('Nhập ít nhất một IP', 'err');
-        const s = await guard(() => svc.collectScript(ips));
-        if (s !== undefined) { ingest.script = s; notify('Đã sinh script thu thập cho ' + ips.length + ' IP'); }
+      const selectAllRequeueable = () => {
+        ingestState.selectedIds = ingestState.files.filter(f => f.requeueable && f.status === 'error').map(f => f.id);
       };
-      const failedFileIds = computed(() => ingest.files.filter((f) => f.requeueable).map((f) => f.id));
-
-      /* ---------- Cấu hình rủi ro (đợt 4) ---------- */
-      const riskCfg = reactive({ active: null, draft: null, edit: null, saving: false });
-      const sensitivePorts = computed(() => String((riskCfg.active && riskCfg.active.content.sensitive_ports) || '').split(',').map((p) => p.trim()).filter(Boolean));
-      async function loadRisk() {
-        const r = await svc.riskConfig();
-        riskCfg.active = r.active; riskCfg.draft = r.draft;
-        riskCfg.edit = S.Mapper.cloneContent((r.draft || r.active).content);
-      }
-      const saveRiskDraft = async () => {
-        riskCfg.saving = true;
-        const r = await guard(() => svc.saveRiskDraft(riskCfg.edit));
-        riskCfg.saving = false;
-        if (r) { riskCfg.active = r.active; riskCfg.draft = r.draft; notify('Đã lưu bản nháp cấu hình'); }
+      const requeueSelected = async (allMatching = false) => {
+        const res = await API.request('POST', `/api/batches/${currentBatchId.value}/requeue`, {
+          body: { file_ids: ingestState.selectedIds, all_matching: allMatching }
+        });
+        notify(`Đã Requeue ${res.requeued.length} file` + (res.skipped.length ? ` (bỏ qua ${res.skipped.length} file không hỗ trợ requeue)` : ''));
+        loadIngest();
       };
-      const applyRisk = async () => {
-        if (!window.confirm('Áp dụng bản nháp? Cấu hình mới dùng cho các đợt sau.')) return;
-        const r = await guard(() => svc.applyRiskConfig());
-        if (r) { riskCfg.active = r.active; riskCfg.draft = r.draft; riskCfg.edit = S.Mapper.cloneContent(r.active.content); notify('Đã áp dụng cấu hình phiên bản ' + r.active.version); }
-      };
-      // reanalyzeAll xếp hàng phân tích lại tối đa 500 host đang hiển thị (D-210).
-      const reanalyzeAll = async () => {
-        const names = hosts.value.slice(0, 500).map((h) => h.name);
-        const r = await guard(() => svc.reanalyze(names, batchSel.value));
-        if (r) notify('Đã xếp hàng ' + r.queued.length + ' host' + (r.skipped.length ? ', bỏ qua ' + r.skipped.length : ''));
+      const genCollectScript = async () => {
+        const ips = ingestState.ipInput.split(/[\n,\s]+/).map(s => s.trim()).filter(Boolean);
+        const res = await API.request('POST', '/api/collect-script', { body: { ips } });
+        ingestState.generatedScript = res.script;
       };
 
-      /* ---------- Người dùng (đợt 4) ---------- */
-      const userForm = reactive({ u: '', n: '', role: 'viewer' });
-      const tempPw = reactive({ user: '', password: '' });
-      const ROLES = ['viewer', 'operator', 'admin'];
-      const loadUsers = async () => { if (can('admin')) { const u = await guard(() => svc.users()); if (u) users.value = u; } };
-      const openUserModal = () => { Object.assign(userForm, { u: '', n: '', role: 'viewer' }); modal.kind = 'user'; modal.open = true; };
-      const showTempPassword = (name, pw) => { Object.assign(tempPw, { user: name, password: pw }); modal.kind = 'temp'; modal.open = true; };
-      const saveUser = async () => {
-        if (!userForm.u.trim()) return notify('Nhập tên tài khoản', 'err');
-        const r = await guard(() => svc.createUser(userForm.u.trim(), userForm.n.trim(), userForm.role));
-        if (!r) return;
-        showTempPassword(r.user.username, r.temp_password);
-        await loadUsers();
+      const opsState = reactive({ events: [], status: null });
+      const loadOps = async () => {
+        const [evRes, stRes] = await Promise.all([
+          API.request('GET', '/api/ops/events'),
+          API.request('GET', '/api/ops/status')
+        ]);
+        opsState.events = evRes.items;
+        opsState.status = stRes;
+        refreshUnacked();
+        loadHostOptions();
       };
-      const resetUserPassword = async (u) => {
-        if (!window.confirm('Đặt lại mật khẩu của ' + u.u + '?')) return;
-        const r = await guard(() => svc.resetPassword(u.id));
-        if (r) { showTempPassword(u.u, r.temp_password); await loadUsers(); }
-      };
-      const unlockUser = async (u) => { if (await guard(() => svc.unlockUser(u.id))) { notify('Đã mở khoá ' + u.u); await loadUsers(); } };
-      const toggleUserDisabled = async (u) => {
-        if (await guard(() => svc.updateUser(u.id, { disabled: !u.disabled }))) { notify((u.disabled ? 'Đã bật ' : 'Đã vô hiệu ') + u.u); await loadUsers(); }
-      };
-      const changeUserRole = async (u, role) => { if (await guard(() => svc.updateUser(u.id, { role }))) { notify('Đã đổi quyền ' + u.u); await loadUsers(); } };
-
-      /* ---------- Vận hành (đợt 4) ---------- */
-      async function loadOps() {
-        const [ev, st] = await Promise.all([svc.opsEvents(), svc.opsStatus()]);
-        alerts.value = ev; opsStatus.value = st;
-      }
-      const ackAlert = async (a) => {
-        const ev = await guard(() => svc.ackEvent(a.id));
-        if (ev) { Object.assign(a, ev); notify('Đã xác nhận sự kiện'); await guard(async () => { opsStatus.value = await svc.opsStatus(); }); }
+      const ackEvent = async (id) => {
+        await API.request('POST', `/api/ops/events/${id}/ack`);
+        notify('Đã xác nhận sự kiện ' + id);
+        loadOps();
       };
       const toggleCleanup = async () => {
-        const r = await guard(() => svc.cleanupToggle(!opsStatus.value.cleanup.enabled));
-        if (r) { opsStatus.value.cleanup.enabled = r.enabled; notify(r.enabled ? 'Đã bật dọn dẹp tự động' : 'Đã tắt dọn dẹp tự động'); }
+        const next = !opsState.status.cleanup.enabled;
+        await API.request('POST', '/api/ops/cleanup-toggle', { body: { enabled: next } });
+        opsState.status.cleanup.enabled = next;
+        notify(next ? 'Đã bật lịch dọn dẹp tự động' : 'Đã tạm tắt lịch dọn dẹp');
       };
 
-      /* ---------- Tài khoản, audit (đợt 4) ---------- */
-      const pwForm = reactive({ old: '', next: '' });
-      const changePassword = async () => {
-        if (await guard(() => svc.changePassword(pwForm.old, pwForm.next))) {
-          Object.assign(pwForm, { old: '', next: '' });
-          if (auth.user) auth.user.must_change = false;
-          notify('Đã đổi mật khẩu thành công');
-          if (auth.status === 'ready' && !hosts.value.length) { await guard(loadBatches); await loadCore(); }
-        }
+      /* ==================== 10. RISK CONFIG (Task 11) ==================== */
+      const riskCfg = reactive({ activeVersion: 2, draft: null, form: null, showDiff: false, confirmApply: false });
+      const loadRiskConfig = async () => {
+        const res = await API.request('GET', '/api/risk-config');
+        riskCfg.activeVersion = res.active.version;
+        riskCfg.activeContent = res.active.content;
+        riskCfg.draft = res.draft;
+        riskCfg.form = JSON.parse(JSON.stringify(res.draft ? res.draft.content : res.active.content));
       };
-      const audit = reactive({ filter: { actor: '', action: '', result: '' }, page: 1, items: [], total: 0, pageSize: 15, loading: false });
-      // auditFilter bỏ trường rỗng khỏi bộ lọc trước khi gửi.
-      const auditFilter = () => Object.fromEntries(Object.entries(audit.filter).filter((e) => e[1]));
-      const loadAudit = async (page) => {
-        if (!can('admin')) return;
-        audit.loading = true; audit.page = page || 1;
-        const r = await guard(() => svc.audit(auditFilter(), audit.page));
-        audit.loading = false;
-        if (r) Object.assign(audit, { items: r.items, total: r.total, pageSize: r.page_size });
+      const saveRiskDraft = async () => {
+        await API.request('PUT', '/api/risk-config/draft', { body: { content: riskCfg.form } });
+        notify('Đã lưu bản nháp cấu hình rủi ro');
+        loadRiskConfig();
       };
-      const auditPages = computed(() => Math.max(1, Math.ceil(audit.total / audit.pageSize)));
-      // exportAuditCSV tải phản hồi POST /api/audit/export (CSV dựng ở server, D-214).
-      const exportAuditCSV = async () => {
-        const csv = await guard(() => svc.exportAudit(auditFilter()));
-        if (csv !== undefined) download('audit.csv', csv, 'text/csv;charset=utf-8;');
+      const applyRiskConfig = async () => {
+        await API.request('POST', '/api/risk-config/apply');
+        riskCfg.confirmApply = false;
+        notify('Đã áp dụng phiên bản cấu hình mới (hiệu lực từ đợt kế tiếp)');
+        loadRiskConfig();
       };
-
-      /* ---------- Nạp dữ liệu theo trang ---------- */
-      // loadRoute nạp phần dữ liệu riêng của trang đang mở (sau khi đã đăng nhập).
-      async function loadRoute() {
-        if (auth.status !== 'ready') return;
-        switch (route.page) {
-          case 'host': return loadHostPage();
-          case 'rule': return loadRulePage();
-          case 'search': return search.items.length || search.error ? undefined : runSearch(1);
-          case 'graph': return loadGraph();
-          case 'diff': diff.host = route.param || diff.host; return loadDiff(false);
-          case 'ingest': return loadIngest();
-          case 'users': return loadUsers();
-          case 'ops': return can('operator') ? guard(loadOps) : undefined;
-          case 'audit': return loadAudit(1);
-          case 'whitelist': { const w = await guard(() => svc.exceptions()); if (w) whitelist.value = w; return undefined; }
-          default: return undefined;
-        }
-      }
-      watch(() => [route.page, route.param, route.sub], loadRoute);
-
-      /* ---------- Command palette, phím tắt ---------- */
-      const cmdResults = computed(() => {
-        const q = cmdQuery.value.trim().toLowerCase();
-        const out = [];
-        navGroups.value.forEach((g) => g.items.forEach((it) => {
-          if (!q || it.label.toLowerCase().includes(q) || it.id.includes(q)) out.push({ type: 'Trang', title: it.label, sub: '#/' + it.id, icon: it.icon, action: () => go(it.id) });
-        }));
-        hosts.value.forEach((h) => {
-          if (!q || (h.name + h.ip + h.cluster).toLowerCase().includes(q)) out.push({ type: 'Host', title: h.name, sub: h.ip + ' · ' + h.cluster, icon: 'server', action: () => go('host/' + enc(h.name)) });
+      const riskDiffLines = computed(() => {
+        if (!riskCfg.activeContent || !riskCfg.form) return [];
+        const diffs = [];
+        const a = riskCfg.activeContent;
+        const b = riskCfg.form;
+        if (a.sensitive_ports !== b.sensitive_ports) diffs.push({ key: 'sensitive_ports', old: a.sensitive_ports, new: b.sensitive_ports });
+        if (a.tunnel_controlled !== b.tunnel_controlled) diffs.push({ key: 'tunnel.controlled', old: a.tunnel_controlled, new: b.tunnel_controlled });
+        Object.keys(a.thresholds).forEach(k => {
+          if (String(a.thresholds[k]) !== String(b.thresholds[k])) diffs.push({ key: `thresholds.${k}`, old: a.thresholds[k], new: b.thresholds[k] });
         });
-        return out.slice(0, 9);
+        Object.keys(a.weights).forEach(k => {
+          if (String(a.weights[k]) !== String(b.weights[k])) diffs.push({ key: `weights.${k}`, old: a.weights[k], new: b.weights[k] });
+        });
+        a.policy_severities.forEach((p, idx) => {
+          if (b.policy_severities[idx] && p.severity !== b.policy_severities[idx].severity) {
+            diffs.push({ key: `policy.${p.code}`, old: p.severity, new: b.policy_severities[idx].severity });
+          }
+        });
+        return diffs;
       });
-      const onKeydown = (e) => {
-        if (auth.status !== 'ready') return;
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-          e.preventDefault(); cmdOpen.value = !cmdOpen.value; cmdQuery.value = '';
-        } else if (e.key === 'Escape') {
-          cmdOpen.value = false; modal.open = false; mobileMenuOpen.value = false;
-        } else if (route.page === 'findings' && ['ArrowDown', 'ArrowUp'].includes(e.key) && document.activeElement.tagName !== 'INPUT') {
-          e.preventDefault();
-          const list = filteredFindings.value;
-          const idx = list.findIndex((x) => x.id === (activeRisk.value && activeRisk.value.id));
-          if (idx >= 0) selectedRiskId.value = list[e.key === 'ArrowDown' ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1)].id;
+
+      /* ==================== 11. USERS & AUDIT (Task 12) ==================== */
+      const usersState = reactive({ list: [], addOpen: false, newU: '', newName: '', newRole: 'viewer', oneTimePw: null, oneTimeUser: '' });
+      const loadUsers = async () => { usersState.list = await API.request('GET', '/api/users'); };
+      const createUser = async () => {
+        try {
+          const res = await API.request('POST', '/api/users', { body: { username: usersState.newU, full_name: usersState.newName, role: usersState.newRole } });
+          usersState.addOpen = false;
+          usersState.newU = ''; usersState.newName = '';
+          usersState.oneTimeUser = res.user.username;
+          usersState.oneTimePw = res.temp_password; // Shown ONCE!
+          loadUsers();
+        } catch (err) { notify(err.message, 'err'); }
+      };
+      const updateUserRole = async (u, newRole) => {
+        try {
+          await API.request('PATCH', `/api/users/${u.id}`, { body: { role: newRole } });
+          notify(`Đã đổi vai trò ${u.username} → ${newRole}`);
+          loadUsers();
+        } catch (err) {
+          notify(err.message, 'err');
+          loadUsers();
         }
+      };
+      const toggleLockUser = async (u) => {
+        try {
+          if (u.locked_minutes > 0) await API.request('POST', `/api/users/${u.id}/unlock`);
+          else await API.request('PATCH', `/api/users/${u.id}`, { body: { disabled: !u.disabled } });
+          notify('Đã cập nhật trạng thái tài khoản ' + u.username);
+          loadUsers();
+        } catch (err) { notify(err.message, 'err'); }
+      };
+      const resetUserPw = async (u) => {
+        const res = await API.request('POST', `/api/users/${u.id}/reset-password`);
+        usersState.oneTimeUser = u.username;
+        usersState.oneTimePw = res.temp_password;
+        loadUsers();
+      };
+      const closeOneTimePw = () => {
+        usersState.oneTimePw = null; // Wiped permanently upon closing!
+        usersState.oneTimeUser = '';
+      };
+
+      const auditState = reactive({ items: [], total: 0, page: 1, actor: '', action: '', result: '', object: '' });
+      const loadAudit = async () => {
+        const res = await API.request('GET', '/api/audit', {
+          query: { page: auditState.page, actor: auditState.actor, action: auditState.action, result: auditState.result, object: auditState.object }
+        });
+        auditState.items = res.items;
+        auditState.total = res.total;
+      };
+      // exportAuditCSV tải phản hồi CSV do server dựng (POST /api/audit/export, D-214) theo bộ lọc hiện tại.
+      const exportAuditCSV = async () => {
+        const filter = {};
+        ['actor', 'action', 'result', 'object'].forEach(k => { if (auditState[k]) filter[k] = auditState[k]; });
+        try {
+          const csv = await API.request('POST', '/api/audit/export', { body: filter });
+          const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+          const a = document.createElement('a'); a.href = url; a.download = 'audit_log.csv'; a.click();
+          URL.revokeObjectURL(url);
+          notify('Đã xuất CSV (server ghi audit export)');
+          loadAudit();
+        } catch (err) { notify(err.message, 'err'); }
+      };
+
+      /* ---------- Central Page Loader ---------- */
+      const loadCurrentPage = async () => {
+        pageError.value = '';
+        if (!session.user && route.page !== 'login') { go('login'); return; }
+        if (session.user && !session.user.must_change && !batchesLoaded.value) {
+          try { await loadBatches(); } catch (err) { pageError.value = err.message; }
+          batchesLoaded.value = true;
+        }
+        refreshUnacked();
+        if (session.user?.must_change && route.page !== 'account' && route.page !== 'login') {
+          go('account');
+          return;
+        }
+        if (routeForbidden.value) {
+          return;
+        }
+        try {
+          const p = route.page;
+          // Chưa có đợt: các màn theo đợt hiển thị banner thay vì gọi API.
+          if (!batches.value.length && ['overview', 'hosts', 'host', 'diff', 'rule', 'findings', 'anomaly', 'search', 'graph'].includes(p)) return;
+          if (p === 'overview') await loadOverview();
+          else if (p === 'hosts') await loadHosts(true);
+          else if (p === 'host') await loadHostDetail();
+          else if (p === 'diff') await loadDiff();
+          else if (p === 'rule') await loadRuleDetail();
+          else if (p === 'findings') await loadFindings();
+          else if (p === 'anomaly') await loadAnomaly();
+          else if (p === 'exceptions') await loadExceptions();
+          else if (p === 'search') await runRuleSearch();
+          else if (p === 'graph') await loadGraph();
+          else if (p === 'ingest') await loadIngest();
+          else if (p === 'ops') await loadOps();
+          else if (p === 'risk-config') await loadRiskConfig();
+          else if (p === 'users') await loadUsers();
+          else if (p === 'audit') await loadAudit();
+        } catch (err) {
+          if (err.status === 401) go('login');
+          else pageError.value = err.message;
+        }
+      };
+
+      const onHashChange = () => {
+        const n = parseHash();
+        route.page = n.page; route.param = n.param; route.sub = n.sub; route.query = n.query;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        loadCurrentPage();
+      };
+
+      // bootstrap khôi phục phiên (GET /api/me); chưa đăng nhập thì loadCurrentPage chuyển sang màn đăng nhập.
+      const bootstrap = async () => {
+        try {
+          const me = await API.request('GET', '/api/me');
+          session.user = me.user;
+          session.recentLogins = me.recent_logins || [];
+          if (route.page === 'login') go('overview');
+        } catch (_) { /* 401: chưa có phiên */ }
+        loadCurrentPage();
       };
       onMounted(() => {
         window.addEventListener('hashchange', onHashChange);
-        window.addEventListener('keydown', onKeydown);
         bootstrap();
       });
-      onUnmounted(() => { window.removeEventListener('hashchange', onHashChange); window.removeEventListener('keydown', onKeydown); });
+      onUnmounted(() => window.removeEventListener('hashchange', onHashChange));
 
       return {
-        dark, toggleTheme, railHovered, mobileMenuOpen, cmdOpen, cmdQuery, cmdResults,
-        toasts, notify, copyText, exportCSV, download,
-        auth, can, doLogin, doLogout, initials, route, go, enc, navGroups, activeNavId, activePattern, openAlertCount,
-        batches, batchSel, curBatchId, coreLoading, loadErrors, loadCore,
-        kpiCards, sevSegments, meta, codeBreakdown, trendChartOpt, codeChartOpt, dash,
-        hosts, hostsInfo, risks, risksInfo, anomalies, whitelist, users, alerts, opsStatus,
-        SEV_LIST: S.SEV_LIST, SEV_PILLS, riskCodes, findFilter, filteredFindings, selectedRiskId, activeRisk, hoverRisk, openRuleOf,
-        anomMode, anomFiltered, anomSel, activeAnom, hoverAnom,
-        hostFilter, toggleSort, filteredHosts, HOST_TABS, hostPage, hostTabKey, hostOnlyFindings, selectedChain, currentHostFindings, chainTree, currentHostRules,
-        revealCell, isMasked, reanalyzeHost, rulePage, currentRule,
-        QUERY_PRESETS, search, runSearch, searchPages, queryHistogramOpt,
-        forensicForm, forensic, runForensic, graph, loadGraph, openGraphHost, diff, loadDiff, diffTotals,
-        modal, wlForm, openWlModal, saveWhitelist, revokeWhitelist,
-        ingest, onFileChange, startUpload, requeueFiles, forceCloseBatch, genScript, failedFileIds,
-        riskCfg, sensitivePorts, saveRiskDraft, applyRisk, reanalyzeAll,
-        ROLES, userForm, tempPw, openUserModal, saveUser, resetUserPassword, unlockUser, toggleUserDisabled, changeUserRole,
-        ackAlert, toggleCleanup, pwForm, changePassword, audit, auditPages, loadAudit, exportAuditCSV
+        dark, toggleTheme, railHovered,
+        session, isOperator, isAdmin, noBatch, hostOptions,
+        batches, batchPopoverOpen, batchSearch, filteredBatches, currentBatchId, currentBatch, isLatestBatch, selectBatch,
+        route, go, routeForbidden, navGroups, activeNavId,
+        toasts, notify, copyText, unackedEventsCount, pageError, loadCurrentPage,
+        loginForm, doLogin, doLogout, pwForm, changeMyPassword,
+        overview, overviewBandsChart, overviewTrendChart,
+        hostsState, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
+        HOST_TABS, hostDetail, loadHostDetail, reanalyzeSingleHost, revealCell,
+        diffState, loadDiff, ruleDetail,
+        findState, loadFindings, activeFinding, findingCounts, hoverFinding,
+        openFindingWithHighlight, onFindingRowEnter, onFindingRowLeave,
+        anomViewMode, anomShadowerData,
+        exceptionsList, excModal, openExceptionModal, loadExceptions, revokeException,
+        searchState, runRuleSearch, searchChartOpt,
+        forensicState, runForensic, drillForensicHost,
+        graphState, expandGraphNode, relayoutOverview,
+        ingestState, loadIngest, onFolderSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
+        opsState, ackEvent, toggleCleanup,
+        riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines,
+        usersState, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
+        auditState, loadAudit, exportAuditCSV
       };
     }
   }).mount('#app');
