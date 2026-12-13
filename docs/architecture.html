@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>ItableV2 — Kiến trúc tổng quát</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0f1420;--card:#1a2233;--line:#3b4a68;--tx:#e6ebf5;--mut:#93a0ba;--c1:#4f8cff;--c2:#2fbf8f;--c3:#f0a23c;--c4:#c26bff;--c5:#ff6b81}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,sans-serif;display:grid;grid-template-columns:1fr 340px;height:100vh}
+main{overflow:auto;padding:18px}aside{border-left:1px solid var(--line);padding:18px;overflow:auto;background:#121a2b}
+h1{font-size:18px;margin:0 0 4px}.sub{color:var(--mut);margin-bottom:14px}
+.lane{margin:10px 0;padding:10px;border:1px dashed var(--line);border-radius:10px}
+.lane>b{display:block;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.n{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;min-width:140px;transition:.15s}
+.n:hover,.n.sel{transform:translateY(-2px);border-color:#fff}
+.n small{display:block;color:var(--mut)}
+.n[data-k=in]{border-color:var(--c3)}.n[data-k=py]{border-color:var(--c1)}.n[data-k=go]{border-color:var(--c2)}
+.n[data-k=db]{border-color:var(--c4)}.n[data-k=ui]{border-color:var(--c5)}
+.arrow{text-align:center;color:var(--mut);font-size:20px;line-height:1}
+.leg span{display:inline-block;margin-right:12px}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+a{color:var(--c1)}h2{margin:0 0 6px;font-size:16px}ul{padding-left:18px}code{background:#232e45;padding:1px 5px;border-radius:4px}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 8px;color:var(--mut)}
+.todo{color:var(--c3)}
+</style></head><body>
+<main>
+<h1>ItableV2 — kiến trúc tổng quát</h1>
+<div class="sub">Chỉ đọc snapshot, không chạy iptables/nft thật (D-001, D-002). Bấm vào khối để xem chi tiết.
+Đồ thị mã chi tiết (graphify): <a href="graph.html">graph.html</a> · <a href="GRAPH_TREE.html">GRAPH_TREE.html</a></div>
+<div class="leg"><span><i style="background:var(--c3)"></i>Dữ liệu vào</span><span><i style="background:var(--c1)"></i>Python</span><span><i style="background:var(--c2)"></i>Go</span><span><i style="background:var(--c4)"></i>PostgreSQL</span><span><i style="background:var(--c5)"></i>Giao diện / vận hành</span></div>
+
+<div class="lane"><b>1. Thu thập (ngoài hệ thống)</b><div class="row">
+<div class="n" data-k="in" data-id="snap">Snapshot .txt<small>74 file / 1 server mỗi file</small></div>
+<div class="n" data-k="in" data-id="assets">Danh sách tài sản<small>instance_services.json</small></div></div></div>
+<div class="arrow">▼</div>
+<div class="lane"><b>2. Nạp dữ liệu (Python)</b><div class="row">
+<div class="n" data-k="py" data-id="ingest">Ingestion<small>itable_ingest · hàng đợi, worker, đợt</small></div>
+<div class="n" data-k="py" data-id="parser">Parser<small>itable_parser · section → SnapshotDoc</small></div>
+<div class="n" data-k="py" data-id="loader">Loader<small>itable_loader · 3 tầng, vòng đời</small></div></div></div>
+<div class="arrow">▼</div>
+<div class="lane"><b>3. Lưu trữ</b><div class="row">
+<div class="n" data-k="db" data-id="db">PostgreSQL 16<small>schema v1.4 · migrations 0001–0002</small></div></div></div>
+<div class="arrow">▲▼</div>
+<div class="lane"><b>4. Phân tích (Go · engine/)</b><div class="row">
+<div class="n" data-k="go" data-id="adapter">Adapter<small>JSON hoặc DB → EngineInput</small></div>
+<div class="n" data-k="go" data-id="walk">Walk + Reach<small>duyệt chain, tập tới được</small></div>
+<div class="n" data-k="go" data-id="policy">Policy<small>~30 policy, finding/1.1</small></div>
+<div class="n" data-k="go" data-id="edges">Edges + Trace<small>cạnh publish, truy gói tin</small></div>
+<div class="n" data-k="go" data-id="runstore">Run store<small>input_hash, tái dùng run</small></div></div></div>
+<div class="arrow">▼</div>
+<div class="lane"><b>5. Web và vận hành</b><div class="row">
+<div class="n" data-k="ui" data-id="web">Web backend (Go)<small>itable-web · auth, API, graph, forensic</small></div>
+<div class="n" data-k="ui" data-id="front">Frontend tĩnh<small>prototype → web/static</small></div>
+<div class="n" data-k="ui" data-id="ops">Docker Compose<small>postgres · migrate · ingest · web · scheduler · proxy</small></div></div></div>
+</main>
+<aside id="info"><h2>Chọn một khối</h2><p class="sub">Nhấn vào bất kỳ khối nào để xem trách nhiệm, thư mục, đầu vào/ra và trạng thái.</p></aside>
+<script>
+const D={
+snap:["Snapshot","Đầu vào thô: mỗi file là một server, các section dạng <code>===== TIÊU ĐỀ =====</code>.","data/ (không đưa lên git)","Hợp đồng section: <code>config/sections.v1.json</code>","<span class='todo'>Dữ liệu thật chưa có; dùng fixture tự dựng.</span>"],
+assets:["Danh sách tài sản","Dịch vụ và mục đích của từng instance; nạp bằng <code>assets load</code> của Loader.","loader/itable_loader/assets.py","","<span class='todo'>Định dạng file thật cần xác minh.</span>"],
+ingest:["Ingestion (M6)","Nhận thư mục snapshot thành một đợt, hàng đợi PostgreSQL (SKIP LOCKED), supervisor, cầu chì, chốt đợt, dọn dữ liệu.","ingest/itable_ingest/","Vào: thư mục/upload Web · Ra: job load và eval","94 test pass; bench trên fixture."],
+parser:["Parser (M1)","Đọc file, tách section theo hợp đồng, chuẩn hoá rule iptables/nft thành canonical, dựng SnapshotDoc.","parser/itable_parser/","Vào: .txt · Ra: SnapshotDoc + canonical ruleset (schema trong schemas/)","195 test pass; số liệu thật (rules=110810) chưa kiểm."],
+loader:["Loader (M3)","Nạp snapshot vào 3 tầng, giữ vòng đời finding/edge, worker gọi Engine qua eval_queue.","loader/itable_loader/","Vào: SnapshotDoc · Ra: bảng DB, job Engine","131 test pass với PostgreSQL thật."],
+db:["PostgreSQL","Nguồn sự thật cho dữ liệu: snapshot, inventory, finding, edge, đợt, cấu hình rủi ro, tài khoản Web.","db/migrations/","schema-v1-draft v1.4 (+ snapshot_ruleset ở D-231)","edge.confidence (edge/1.1) chưa lưu DB."],
+adapter:["Adapter","Đọc EngineInput từ JSON hoặc DB, tính input_hash để biết khi nào dùng lại kết quả.","engine/internal/adapter","Parity DB ↔ JSON trên 4 server giả.",""],
+walk:["Walk + Reach","Duyệt chain theo hook, tính phần gói tin còn tới được sau khi bị che cộng dồn.","engine/internal/walk, reach","Nền cho SHADOWED, REDUNDANT, DEAD-AFTER-DROP.",""],
+policy:["Policy","Các nhóm: quan hệ rule, chain-host, ops, exposure, container, aggregate. Mỗi finding có severity, evidence, finding_key ổn định.","engine/internal/policy","Cấu hình: config/policy.v1.yaml, theo phiên bản từ DB (D-217)","Golden từ fixture TEST-NET; chưa xem trên dữ liệu thật."],
+edges:["Edges + Trace","Cạnh publish giữa nguồn và dịch vụ; hàm Trace truy một gói tin qua các chain.","engine/internal/edges, trace","Phục vụ Graph và Forensic trên Web.",""],
+runstore:["Run store + CLI","itable-engine run đọc DB, ghi engine_run/finding/edge trong một transaction.","engine/internal/runstore, writer, cmd/itable-engine","",""],
+web:["Web backend","API cho 17 màn hình: tổng quan, host, rule, finding, graph, forensic, upload, cấu hình rủi ro, tài khoản, audit.","engine/internal/web, cmd/itable-web","Auth argon2id, CSRF, RBAC, healthz, base path.","<span class='todo'>Graph overview lần đầu mỗi đợt ~10 giây.</span>"],
+front:["Frontend tĩnh","Prototype Mazer được chép sang web/static bằng tools/build_static.sh; api-client.js gọi API.","web/static (không commit bản chép)","","<span class='todo'>Chưa nối app.js vào API (D-244).</span>"],
+ops:["Docker Compose (M10)","Demo trên VM không build: docker load + compose up. Có profile proxy (Caddy TLS tự ký).","deploy/","Script: build, export, load, smoke","<span class='todo'>Chưa build/chạy Docker thật.</span>"]};
+document.querySelectorAll('.n').forEach(n=>n.onclick=()=>{
+ document.querySelectorAll('.n').forEach(x=>x.classList.remove('sel'));n.classList.add('sel');
+ const d=D[n.dataset.id];document.getElementById('info').innerHTML=
+ `<h2>${d[0]}</h2><p>${d[1]}</p><ul><li><b>Vị trí:</b> ${d[2]}</li>${d[3]?`<li>${d[3]}</li>`:''}</ul>${d[4]?`<p>${d[4]}</p>`:''}`;});
+</script></body></html>
