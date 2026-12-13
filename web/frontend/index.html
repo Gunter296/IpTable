@@ -142,6 +142,10 @@
 
       <!-- ==================== TRANG (5 mẫu giao diện) ==================== -->
       <main class="pb-10">
+        <div v-if="noBatch" class="ui-card p-4 mb-3 text-xs flex items-start gap-3" style="border-left:3px solid #D97706">
+          <app-icon name="inbox" :size="16" class="text-amber-500 mt-0.5"></app-icon>
+          <div class="flex-1"><div class="font-bold">Chưa có đợt dữ liệu nào</div><div class="text-[var(--muted)]">Hệ thống chưa nạp snapshot nên chưa có gì để hiển thị. <a href="#/ingest" @click.prevent="go('ingest')" class="text-[var(--accent)] font-semibold" v-if="can('operator')">Nạp dữ liệu →</a></div></div>
+        </div>
         <div v-if="loadErrors.length" class="ui-card p-3 mb-3 text-xs flex items-start gap-2" style="border-left:3px solid #E11D48">
           <app-icon name="alert-triangle" :size="15" class="text-rose-500 mt-0.5"></app-icon>
           <div class="flex-1"><div class="font-bold">Một số dữ liệu chưa tải được</div><div v-for="e in loadErrors" :key="e" class="font-mono text-[11px] text-[var(--muted)]">{{ e }}</div></div>

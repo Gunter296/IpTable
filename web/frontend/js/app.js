@@ -132,6 +132,8 @@
       const alerts = ref([]);
       const opsStatus = ref(null);
       const coreLoading = ref(false);
+      // noBatch: đã tải xong danh sách đợt nhưng DB chưa có đợt nào.
+      const noBatch = computed(() => auth.status === 'ready' && !coreLoading.value && !curBatchId.value);
       const loadErrors = ref([]);
 
       // runLoaders chạy nhiều bộ nạp song song; lỗi 401 chuyển về đăng nhập, lỗi khác gom vào banner.
@@ -148,14 +150,19 @@
         coreLoading.value = true;
         loadErrors.value = [];
         const b = batchSel.value;
+        // Chưa có đợt nào (DB trống): các API theo đợt trả "Không tìm thấy đợt", nên chỉ nạp phần không phụ thuộc đợt.
         const jobs = [
-          { label: 'Tổng quan', run: async () => { dash.value = await svc.dashboard(curBatchId.value); } },
-          { label: 'Host', run: async () => { const r = await svc.hosts(b); hosts.value = r.items; hostsInfo.total = r.total; hostsInfo.truncated = r.truncated; } },
-          { label: 'Finding', run: async () => { const r = await svc.findings(b); risks.value = r.items; risksInfo.total = r.total; risksInfo.truncated = r.truncated; } },
-          { label: 'Anomaly', run: async () => { anomalies.value = await svc.anomalies(b); } },
           { label: 'Whitelist', run: async () => { whitelist.value = await svc.exceptions(); } },
           { label: 'Cấu hình rủi ro', run: loadRisk }
         ];
+        if (curBatchId.value) {
+          jobs.unshift(
+            { label: 'Tổng quan', run: async () => { dash.value = await svc.dashboard(curBatchId.value); } },
+            { label: 'Host', run: async () => { const r = await svc.hosts(b); hosts.value = r.items; hostsInfo.total = r.total; hostsInfo.truncated = r.truncated; } },
+            { label: 'Finding', run: async () => { const r = await svc.findings(b); risks.value = r.items; risksInfo.total = r.total; risksInfo.truncated = r.truncated; } },
+            { label: 'Anomaly', run: async () => { anomalies.value = await svc.anomalies(b); } }
+          );
+        } else { dash.value = null; hosts.value = []; risks.value = []; anomalies.value = []; }
         if (can('operator')) jobs.push({ label: 'Vận hành', run: loadOps });
         await runLoaders(jobs);
         coreLoading.value = false;
@@ -624,6 +631,7 @@
       // loadRoute nạp phần dữ liệu riêng của trang đang mở (sau khi đã đăng nhập).
       async function loadRoute() {
         if (auth.status !== 'ready') return;
+        if (!curBatchId.value && ['host', 'rule', 'search', 'graph', 'diff'].includes(route.page)) return;
         switch (route.page) {
           case 'host': return loadHostPage();
           case 'rule': return loadRulePage();
@@ -676,7 +684,7 @@
         dark, toggleTheme, railHovered, mobileMenuOpen, cmdOpen, cmdQuery, cmdResults,
         toasts, notify, copyText, exportCSV, download,
         auth, can, doLogin, doLogout, initials, route, go, enc, navGroups, activeNavId, activePattern, openAlertCount,
-        batches, batchSel, curBatchId, coreLoading, loadErrors, loadCore,
+        batches, batchSel, curBatchId, coreLoading, noBatch, loadErrors, loadCore,
         kpiCards, sevSegments, meta, codeBreakdown, trendChartOpt, codeChartOpt, dash,
         hosts, hostsInfo, risks, risksInfo, anomalies, whitelist, users, alerts, opsStatus,
         SEV_LIST: S.SEV_LIST, SEV_PILLS, riskCodes, findFilter, filteredFindings, selectedRiskId, activeRisk, hoverRisk, openRuleOf,
