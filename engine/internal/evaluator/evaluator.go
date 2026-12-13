@@ -30,6 +30,7 @@ func EvaluateWith(in model.EngineInput, cfg *policyconfig.Config, engineVersion 
 	walkers := map[string]*walk.Walker{
 		"ip": walk.NewWalker(in.Rulesets, "ip"), "ip6": walk.NewWalker(in.Rulesets, "ip6")}
 	ctx := &policy.Context{In: &in, Cfg: cfg, Walkers: walkers}
+	ctx.Reach = policy.BuildReach(ctx)
 	findings, skipped := runPolicies(ctx, cfg, pols)
 	findings = dropDuplicatesOfOthers(findings)
 	assignPrimary(findings, cfg)

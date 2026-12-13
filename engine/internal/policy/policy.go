@@ -13,6 +13,9 @@ type Context struct {
 	In      *model.EngineInput
 	Cfg     *policyconfig.Config
 	Walkers map[string]*walk.Walker
+	// Reach là kết quả reach theo family (evaluator tính trước khi chạy policy).
+	Reach map[string]*ReachData
+	rel   *relations
 }
 
 // Policy là một policy đánh giá; Required là các section bắt buộc (mục 8 spec).
@@ -25,7 +28,7 @@ type Policy interface {
 
 // Registry trả các policy đã cài, theo thứ tự cấu hình mặc định.
 func Registry() []Policy {
-	return []Policy{&PubMgmt{}, &NoFinalDrop{}, &Duplicate{}}
+	return []Policy{&PubMgmt{}, &NoFinalDrop{}, &Duplicate{}, &Shadowed{}, &DeadAfterDrop{}, &Redundant{}}
 }
 
 // InScope cho biết origin_tag nằm trong phạm vi của policy (nil = mọi tag).

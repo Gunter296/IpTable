@@ -73,5 +73,4 @@ func newCtx(t *testing.T, ctxData model.Context, chains ...model.Chain) *Context
 		"ip": walk.NewWalker(in.Rulesets, "ip"), "ip6": walk.NewWalker(in.Rulesets, "ip6")}}
 }
 
-func strp(s string) *string { return &s }
-func intp(i int) *int       { return &i }
+func intp(i int) *int { return &i }
