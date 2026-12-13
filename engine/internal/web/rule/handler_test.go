@@ -149,7 +149,7 @@ func TestRuleDetailServices(t *testing.T) {
 	var d struct {
 		Services struct {
 			Host []struct {
-				IP, ServiceCode string `json:"service_code"`
+				ServiceCode string `json:"service_code"`
 			}
 		}
 	}
