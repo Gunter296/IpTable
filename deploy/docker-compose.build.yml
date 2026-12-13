@@ -1,0 +1,15 @@
+# Override build (CHỈ ở máy dev có mạng): docker compose -f docker-compose.yml -f docker-compose.build.yml build
+# Compose chạy (docker-compose.yml) không có build: để VM không build/không pull (D-102, D-251).
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+  migrate:
+    build: &ingest_build
+      context: ..
+      dockerfile: deploy/ingest.Dockerfile
+  ingest:
+    build: *ingest_build
+  scheduler:
+    build: *ingest_build

@@ -14,3 +14,7 @@ testdata/findings/
 parser/tests/fixtures/real/
 # Tài liệu thiết kế nằm trong Project files, không đưa lên repo
 claude/
+
+# Secret và gói image của deploy (M10): chỉ .env.example được commit
+.env
+*.tar
