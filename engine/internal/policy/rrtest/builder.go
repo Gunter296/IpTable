@@ -71,19 +71,45 @@ func User(table, name string, rules ...RuleSpec) ChainSpec {
 	return ChainSpec{Table: table, Name: name, OriginTag: "user", Rules: rules}
 }
 
-// RS dựng một ruleset cho family, điền position, fingerprint, occurrence, raw.
+// RS dựng một ruleset iptables cho family (server mặc định 192.0.2.10), điền position, fingerprint, occurrence, raw.
 func RS(family string, chains ...ChainSpec) []model.Ruleset {
+	return RSFor("192.0.2.10", family, chains...)
+}
+
+// RSFor như RS nhưng chọn IP server; chain đã có Family (vd `inet`) thì giữ nguyên.
+func RSFor(server, family string, chains ...ChainSpec) []model.Ruleset {
+	section, scope := "IPTABLES_SAVE", ""
+	if family == "ip6" {
+		section, scope = "IP6TABLES_SAVE", "ipv6"
+	}
+	return []model.Ruleset{buildRS(server, model.Source{Backend: "iptables-legacy", Origin: "runtime", SectionCode: section, FamilyScope: scope}, family, chains)}
+}
+
+// RSNft dựng ruleset nft (backend nft, family_scope both) cho các chain đã đặt Family (ip, ip6 hoặc inet).
+func RSNft(server string, chains ...ChainSpec) []model.Ruleset {
+	return []model.Ruleset{buildRS(server, model.Source{Backend: "nft", Origin: "runtime", SectionCode: "NFTABLES_JSON", FamilyScope: "both"}, "ip", chains)}
+}
+
+// Inet đặt family `inet` cho chain (bảng nft inet).
+func Inet(c ChainSpec) ChainSpec {
+	c.Family = "inet"
+	return c
+}
+
+// buildRS dựng một ruleset từ các chain, điền trường dẫn xuất.
+func buildRS(server string, src model.Source, family string, chains []ChainSpec) model.Ruleset {
 	out := make([]model.Chain, len(chains))
 	for i, c := range chains {
-		c.Family = family
+		if c.Family == "" {
+			c.Family = family
+		}
 		c.Rules = finish(c, c.Rules)
 		out[i] = c
 	}
-	return []model.Ruleset{{
-		SchemaVersion: "canonical-ruleset/1.0", ServerIP: "192.0.2.10", CollectedAt: "2026-12-09T00:00:00Z",
-		Source:         model.Source{Backend: "iptables-legacy", Origin: "runtime", SectionCode: "IPTABLES_SAVE"},
+	return model.Ruleset{
+		SchemaVersion: "canonical-ruleset/1.0", ServerIP: server, CollectedAt: "2026-12-09T00:00:00Z", Source: src,
 		CaptureQuality: model.CaptureQuality{Status: "complete"}, Chains: out, Sets: []model.Set{},
-	}}
+	}
 }
 
 // finish điền các trường dẫn xuất cho rule của một chain.

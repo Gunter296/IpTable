@@ -1,4 +1,4 @@
-// Command gen sinh 14 fixture rr-NN-*.json của nhóm policy quan hệ rule (spec mục 11).
+// Command gen sinh fixture engine-input theo nhóm policy (rr, ch, ops, ex, ct, ag; cờ -group).
 // Mọi địa chỉ nằm trong dải TEST-NET (RFC 5737); không dùng dữ liệu thật.
 package main
 
@@ -8,62 +8,29 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 
 	"itablev2/engine/internal/model"
 	. "itablev2/engine/internal/policy/rrtest"
 )
 
-// Các dải TEST-NET dùng trong fixture.
-const (
-	netA = "192.0.2.0/24"
-	netB = "198.51.100.0/24"
-	netC = "203.0.113.0/24"
-)
+// defaultServer là IP server của nhóm rr (mỗi nhóm khác dùng IP riêng để golden không đụng nhau).
+const defaultServer = "192.0.2.10"
 
-// fixture là một ca: tên file, trạng thái section ruleset và chain.
+// fixture là một ca: tên file, IP server, trạng thái section ruleset ip và các chain theo family.
 type fixture struct {
 	name   string
+	server string
 	status string
 	chains []ChainSpec
+	ip6    []ChainSpec
+	nft    []ChainSpec
+	opts   []CtxOpt
 }
 
-// in dựng chain INPUT policy accept.
-func in(rules ...RuleSpec) ChainSpec { return Base("filter", "INPUT", "input", 0, "accept", rules...) }
-
-// fixtures liệt kê 14 ca theo spec mục 11.
-func fixtures() []fixture {
-	ok := "ok"
-	return []fixture{
-		{"rr-01-accept-shadowed-by-drop", ok, []ChainSpec{in(R("drop", Src(netA)), R("accept", Src("192.0.2.64/26"), Proto("tcp"), Dport(22, 22)))}},
-		{"rr-02-drop-shadowed-by-accept", ok, []ChainSpec{in(R("accept", Src(netA)), R("drop", Src("192.0.2.64/26")))}},
-		{"rr-03-accept-redundant-by-accept", ok, []ChainSpec{in(R("accept", Src(netA)), R("accept", Src("192.0.2.64/26")))}},
-		{"rr-04-dead-after-drop", ok, []ChainSpec{in(R("drop"), R("accept", Proto("tcp"), Dport(80, 80))),
-			Base("filter", "FORWARD", "forward", 0, "accept", R("drop", InIf("eth9")), R("accept", Proto("tcp"), Dport(80, 80)))}},
-		{"rr-05-unreached-chains", ok, []ChainSpec{
-			Base("filter", "INPUT", "input", 0, "drop", R("accept", Proto("tcp"), Dport(22, 22)), R("drop"), R("jump", Target("TAIL"))),
-			User("filter", "ORPHAN", R("accept", Src(netA)), R("drop")),
-			User("filter", "STEP1", R("jump", Target("STEP2"))),
-			User("filter", "STEP2", R("accept", Src(netB)), R("drop", Src(netC))),
-			User("filter", "TAIL", R("accept", Src(netA)))}},
-		{"rr-06-cumulative-via-jump", ok, []ChainSpec{in(R("drop", Src(netA)), R("jump", Target("CHILD"))),
-			User("filter", "CHILD", R("accept", Src(netA)))}},
-		{"rr-07-two-paths-one-covered", ok, []ChainSpec{
-			in(R("drop", Src(netA)), R("jump", Src(netA), Target("CHILD"))),
-			Base("filter", "OUTPUT", "output", 0, "accept", R("jump", Target("CHILD"))),
-			User("filter", "CHILD", R("accept", Src(netA)))}},
-		{"rr-08-return-partial", ok, []ChainSpec{in(R("jump", Target("USR"))),
-			User("filter", "USR", R("return", Src("192.0.2.0/25")), R("drop", Src("192.0.2.128/25")), R("accept", Src(netA)))}},
-		{"rr-09-over-approx", ok, []ChainSpec{in(R("drop", Src(netA), OverApprox()), R("accept", Src(netA)),
-			R("accept", Src(netB)), R("accept", Src(netB), OverApprox()))}},
-		{"rr-10-side-condition-not-covering", ok, []ChainSpec{in(R("drop", Src(netA), InIf("eth0")), R("accept", Src(netA)))}},
-		{"rr-11-greedy-cover-set", ok, []ChainSpec{in(R("drop", Src("192.0.2.0/25")), R("accept", Src(netB)),
-			R("drop", Src("192.0.2.128/25")), R("accept", Src(netA)))}},
-		{"rr-12-unreachable-by-jump", ok, []ChainSpec{in(R("jump", Src(netA), Target("USR"))),
-			User("filter", "USR", R("accept", Src(netB)))}},
-		{"rr-13-key-stable-on-insert", ok, []ChainSpec{in(R("accept", Src(netC)), R("drop", Src(netA)),
-			R("accept", Src("192.0.2.64/26"), Proto("tcp"), Dport(22, 22)))}},
-		{"rr-14-truncated", "truncated", []ChainSpec{in(R("drop"), R("accept"))}},
-	}
+// groups ánh xạ tên nhóm tới hàm sinh danh sách ca.
+var groups = map[string]func() []fixture{
+	"rr": rrFixtures, "ch": chFixtures, "ops": opsFixtures, "ex": exFixtures, "ct": ctFixtures, "ag": agFixtures,
 }
 
 // emptyCtx là context rỗng hợp lệ theo engine-input schema.
@@ -75,34 +42,111 @@ func emptyCtx() model.Context {
 // build dựng EngineInput cho một ca.
 func build(f fixture) model.EngineInput {
 	one, ts := 1, "2026-12-09T00:00:00Z"
-	return model.EngineInput{
+	server := f.server
+	if server == "" {
+		server = defaultServer
+	}
+	in := model.EngineInput{
 		SchemaVersion: "engine-input/1.1",
-		Server:        model.Server{IP: "192.0.2.10"},
+		Server:        model.Server{IP: server},
 		Snapshot:      model.Snapshot{SnapshotID: &one, CollectedAt: ts, RulesetVersionID: &one},
 		PolicyConfig:  model.PolicyConfigRef{Version: "1.1", SHA256: "0000000000000000000000000000000000000000000000000000000000000000"},
-		SectionStatus: map[string]string{"RULESET_RUNTIME_ip": f.status},
-		Rulesets:      RS("ip", f.chains...), PersistentRulesets: []model.Ruleset{},
+		SectionStatus: map[string]string{"RULESET_RUNTIME_ip": statusOr(f.status)},
+		Rulesets:      []model.Ruleset{}, PersistentRulesets: []model.Ruleset{},
 		Context: emptyCtx(), Derived: map[string]any{"k8s_node_ranges": nil},
+	}
+	addRulesets(&in, f)
+	With(&in, f.opts...)
+	return in
+}
+
+// statusOr trả trạng thái section, mặc định "ok".
+func statusOr(s string) string {
+	if s == "" {
+		return "ok"
+	}
+	return s
+}
+
+// addRulesets gắn ruleset ip, ip6 và nft của ca vào input (ip6/nft có chain thì ghi section ok).
+func addRulesets(in *model.EngineInput, f fixture) {
+	if len(f.chains) > 0 {
+		in.Rulesets = append(in.Rulesets, RSFor(in.Server.IP, "ip", f.chains...)...)
+	}
+	if len(f.ip6) > 0 {
+		in.Rulesets = append(in.Rulesets, RSFor(in.Server.IP, "ip6", f.ip6...)...)
+		in.SectionStatus["RULESET_RUNTIME_ip6"] = "ok"
+	}
+	if len(f.nft) > 0 {
+		in.Rulesets = append(in.Rulesets, RSNft(in.Server.IP, f.nft...)...)
+		in.SectionStatus["RULESET_RUNTIME_ip6"] = "ok"
 	}
 }
 
-// main ghi từng fixture vào thư mục -out.
+// render trả JSON thụt lề (kết thúc bằng xuống dòng) của một ca.
+func render(f fixture) ([]byte, error) {
+	b, err := json.MarshalIndent(build(f), "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(b, '\n'), nil
+}
+
+// groupNames trả tên nhóm theo thứ tự chữ cái.
+func groupNames() []string {
+	names := make([]string, 0, len(groups))
+	for n := range groups {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// fixturesFor trả các ca của nhóm ("all" = mọi nhóm).
+func fixturesFor(group string) ([]fixture, error) {
+	if group == "all" {
+		var out []fixture
+		for _, n := range groupNames() {
+			out = append(out, groups[n]()...)
+		}
+		return out, nil
+	}
+	g, ok := groups[group]
+	if !ok {
+		return nil, fmt.Errorf("nhóm lạ %q (có %v hoặc all)", group, groupNames())
+	}
+	return g(), nil
+}
+
+// generate ghi fixture của nhóm vào thư mục out.
+func generate(group, out string) error {
+	fs, err := fixturesFor(group)
+	if err != nil {
+		return err
+	}
+	for _, f := range fs {
+		b, err := render(f)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(out, f.name+".json"), b, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// main đọc cờ và sinh fixture.
 func main() {
-	out := flag.String("out", "", "thư mục ghi rr-*.json")
+	out := flag.String("out", "", "thư mục ghi fixture")
+	group := flag.String("group", "all", "nhóm fixture: rr, ch, ops, ex, ct, ag hoặc all")
 	flag.Parse()
 	if *out == "" {
 		fmt.Fprintln(os.Stderr, "thiếu -out")
 		os.Exit(2)
 	}
-	for _, f := range fixtures() {
-		b, err := json.MarshalIndent(build(f), "", "  ")
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		if err := os.WriteFile(filepath.Join(*out, f.name+".json"), append(b, '\n'), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
+	if err := generate(*group, *out); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }
