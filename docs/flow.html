@@ -82,6 +82,9 @@
 <div class="f">
 <div class="b done">Đường publish<small>policy/publishpath.go: DNAT ở PREROUTING (raw → mangle → nat, trừ nguồn bị DROP sớm; bind 127.0.0.1 không có cạnh) <span class="a">→</span> filter FORWARD với gói thăm dò (đích = container, kết nối mới; rule -i/-o ảo, state, dst/port được đặc hoá) qua DOCKER-USER, DOCKER, KUBE-FORWARD, chain Docker 28; không ACCEPT khớp thì theo policy FORWARD; không rõ đường (CNI cùng node) giữ tập PREROUTING + CNIUnknown</small></div><span class="a">→</span>
 <div class="b done">DOCKER-EXPOSED, K8S-NODEPORT-EXPOSED<small>container.go: tập nguồn còn lại = mọi nguồn → High (Critical nếu port host/container nhạy cảm); thu hẹp nhưng khác rỗng → không báo hai mã này mà chấm PUB-*/BROAD* trên cạnh publish (subject = rule DNAT + <code>|dst=ip:port</code>); IPVS skipped, Calico/CNI partial</small></div></div>
+<div class="f">
+<div class="b done">MANY-PORTS<small>manyports.go: khối nguồn = mỗi prefix của nguồn hiệu lực; port của khối = hợp port (tcp/udp riêng) của mọi Visit tới được có nguồn bao trùm khối; bỏ rule ALL-PORTS (khối có ALL-PORTS không báo); &gt; max_ports_per_source → Medium, High nếu khối public hoặc giao sensitive_ports; khối lồng chỉ báo khối rộng nhất</small></div><span class="a">→</span>
+<div class="b done">Gộp ngang EXPOSURE-AGG<small>aggregate.go, evaluator chạy sau các policy phơi lộ: theo (family, proto, đoạn port) gộp nguồn khai báo trực tiếp liền nhau thành khối CIDR (≥ 2 rule, rộng hơn từng rule), chấm bằng bảng 5.3, chỉ sinh khi severity khối cao hơn hoặc mã mới so với finding của các rule góp vào (D-165); finding scope <code>exposure</code>, subject_key = family|proto|dải port|khối</small></div></div>
 <h2>Engine Trace: gói tin → verdict (D-218, D-220)</h2>
 <div class="f">
 <div class="b done">Packet + EngineInput<small>trace/types.go</small></div><span class="a">→</span>

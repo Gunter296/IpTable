@@ -14,10 +14,10 @@ import (
 // portProps là thuộc tính port của một Visit (spec exposure 5.2).
 type portProps struct{ mgmt, allports bool }
 
-// portProps tính mgmt (dport giao sensitive_ports của proto) và allports (không giới hạn port của tcp/udp) từ các hộp còn tới được.
+// portProps tính mgmt (dport còn tới được giao sensitive_ports của proto) và allports (rule không giới hạn port của tcp/udp, tính theo
+// điều kiện hiệu lực: rule mở mọi port vẫn là ALL-PORTS khi rule trước chỉ che một phần port).
 func portPropsOf(ctx *Context, vr reach.VisitResult) portProps {
-	var pp portProps
-	full := netset.NewPortSet([][2]int{{1, 65535}})
+	pp := portProps{allports: effectiveAllPorts(vr)}
 	for _, b := range vr.Reach {
 		for _, pr := range []string{"tcp", "udp"} {
 			if b.Proto.Intersect(reach.Protos(pr)).Empty() {
@@ -25,9 +25,6 @@ func portPropsOf(ctx *Context, vr reach.VisitResult) portProps {
 			}
 			if !b.Ports.Intersect(netset.NewPortSet(ctx.Cfg.SensitiveRanges(pr))).Empty() {
 				pp.mgmt = true
-			}
-			if b.Ports.Covers(full) {
-				pp.allports = true
 			}
 		}
 	}
