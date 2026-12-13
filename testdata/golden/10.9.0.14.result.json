@@ -116,6 +116,27 @@
         "scope": "chain",
         "table": "filter"
       }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "ip_forward: unknown",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "960e5f2423470e2f3f7313a6",
+      "message": "Chain FORWARD cho chuyển tiếp mà không có DROP/REJECT tổng quát ở cuối",
+      "policy_code": "FORWARD-OPEN",
+      "primary": true,
+      "primary_key": null,
+      "severity": "medium",
+      "subject": {
+        "chain": "FORWARD",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
     }
   ],
   "input_hash": "a90bb558e594fd847b31f3a92ccce597adeda8a372b976a2238547971dae8c65",
@@ -123,6 +144,17 @@
   "ruleset_version_id": null,
   "schema_version": "engine-result/1.0",
   "server_ip": "10.9.0.14",
-  "skipped": [],
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
   "snapshot_id": null
 }

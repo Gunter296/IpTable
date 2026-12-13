@@ -133,3 +133,9 @@ func fingerprint(r model.Rule) string {
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:8])
 }
+
+// OutIf đặt interface ra.
+func OutIf(i string) Opt { return func(r *model.Rule) { r.Match.OutIf = &i } }
+
+// State đặt state (conntrack).
+func State(s ...string) Opt { return func(r *model.Rule) { r.Match.State = s } }

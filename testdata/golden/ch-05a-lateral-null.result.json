@@ -1,0 +1,73 @@
+{
+  "edges": [],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "interface: br0",
+          "kind": "note"
+        },
+        {
+          "detail": "br_netfilter: chưa biết",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "a03ff92a203d05cc187cfb94",
+      "message": "Rule ACCEPT -i X -o X: máy cùng interface nói chuyện tự do qua host",
+      "policy_code": "FORWARD-LATERAL",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "FORWARD",
+          "family": "ip",
+          "fingerprint": "6f16791f49729fed",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A FORWARD #1 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    }
+  ],
+  "input_hash": "c67226cddc5afb06905d388c4002fd86eb162ef1cd40bc34facc7c9f5c6cdd89",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "192.0.2.20",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "ROUTES",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "PUB-MGMT",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

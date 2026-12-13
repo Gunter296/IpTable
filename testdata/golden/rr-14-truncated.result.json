@@ -35,6 +35,44 @@
           "status": "truncated"
         }
       ],
+      "policy_code": "FORWARD-LATERAL",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "FORWARD-OPEN",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
       "policy_code": "NO-FINAL-DROP",
       "reason": "required_section_unavailable"
     },

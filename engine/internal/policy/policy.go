@@ -5,6 +5,7 @@ import (
 	"itablev2/engine/internal/canon"
 	"itablev2/engine/internal/model"
 	"itablev2/engine/internal/policyconfig"
+	"itablev2/engine/internal/reach"
 	"itablev2/engine/internal/walk"
 )
 
@@ -16,6 +17,8 @@ type Context struct {
 	// Reach là kết quả reach theo family (evaluator tính trước khi chạy policy).
 	Reach map[string]*ReachData
 	rel   *relations
+	// fwd là cache kết quả reach của hook forward theo family (xem ForwardResults).
+	fwd map[string][]reach.VisitResult
 }
 
 // Policy là một policy đánh giá; Required là các section bắt buộc (mục 8 spec).
@@ -28,7 +31,7 @@ type Policy interface {
 
 // Registry trả các policy đã cài, theo thứ tự cấu hình mặc định.
 func Registry() []Policy {
-	return []Policy{&PubMgmt{}, &NoFinalDrop{}, &Duplicate{}, &Shadowed{}, &DeadAfterDrop{}, &Redundant{}}
+	return []Policy{&PubMgmt{}, &NoFinalDrop{}, &Ipv6Bypass{}, &ForwardOpen{}, &ForwardLateral{}, &Duplicate{}, &Shadowed{}, &DeadAfterDrop{}, &Redundant{}}
 }
 
 // InScope cho biết origin_tag nằm trong phạm vi của policy (nil = mọi tag).

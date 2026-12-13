@@ -351,6 +351,17 @@
   "ruleset_version_id": null,
   "schema_version": "engine-result/1.0",
   "server_ip": "10.9.0.11",
-  "skipped": [],
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
   "snapshot_id": null
 }

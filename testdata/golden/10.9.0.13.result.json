@@ -78,6 +78,16 @@
     {
       "missing_sections": [
         {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
           "code": "ROUTES",
           "status": "not_available"
         }

@@ -69,8 +69,10 @@ func newCtx(t *testing.T, ctxData model.Context, chains ...model.Chain) *Context
 		Rulesets:      []model.Ruleset{{Chains: chains}},
 		Context:       ctxData,
 	}
-	return &Context{In: in, Cfg: testConfig(t), Walkers: map[string]*walk.Walker{
+	c := &Context{In: in, Cfg: testConfig(t), Walkers: map[string]*walk.Walker{
 		"ip": walk.NewWalker(in.Rulesets, "ip"), "ip6": walk.NewWalker(in.Rulesets, "ip6")}}
+	c.Reach = BuildReach(c)
+	return c
 }
 
 func intp(i int) *int { return &i }

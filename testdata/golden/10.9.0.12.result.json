@@ -238,6 +238,27 @@
       "confidence": "full",
       "evidence": [
         {
+          "detail": "ipv6_forward: unknown",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "60d825f8cddd25ae1e1fc4cf",
+      "message": "Chain FORWARD cho chuyển tiếp mà không có DROP/REJECT tổng quát ở cuối",
+      "policy_code": "FORWARD-OPEN",
+      "primary": true,
+      "primary_key": null,
+      "severity": "medium",
+      "subject": {
+        "chain": "FORWARD",
+        "family": "ip6",
+        "scope": "chain",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
           "detail": "tcp/111",
           "kind": "listen_socket"
         }

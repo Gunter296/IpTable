@@ -6,6 +6,54 @@
       "confidence": "full",
       "evidence": [
         {
+          "detail": "ip_forward: unknown",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "041caa40e613b4dc97762d86",
+      "message": "Chain FORWARD cho chuyển tiếp mà không có DROP/REJECT tổng quát ở cuối",
+      "policy_code": "FORWARD-OPEN",
+      "primary": true,
+      "primary_key": null,
+      "severity": "medium",
+      "subject": {
+        "chain": "FORWARD",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "ip_forward: unknown",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "7970ced3eb1727445ec582f4",
+      "message": "Rule ACCEPT trong FORWARD không giới hạn nguồn/đích",
+      "policy_code": "FORWARD-OPEN",
+      "primary": true,
+      "primary_key": null,
+      "severity": "medium",
+      "subject": {
+        "rule": {
+          "chain": "FORWARD",
+          "family": "ip",
+          "fingerprint": "4721972f0ebb1879",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A FORWARD #2 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
           "detail": "listen: unknown",
           "kind": "note"
         }
@@ -67,6 +115,24 @@
   "schema_version": "engine-result/1.0",
   "server_ip": "192.0.2.10",
   "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    },
     {
       "missing_sections": [
         {

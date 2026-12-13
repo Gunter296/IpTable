@@ -1,0 +1,74 @@
+{
+  "edges": [],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "tcp/111 rpcbind",
+          "kind": "listen_socket"
+        },
+        {
+          "detail": "eth0 fe80::20/64 (link)",
+          "kind": "address"
+        },
+        {
+          "detail": "disable_ipv6: unknown",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "0ae55cadd9a9aef55e186dad",
+      "message": "IPv6 không có tường lửa trong khi có dịch vụ nghe IPv6",
+      "policy_code": "IPV6-BYPASS",
+      "primary": false,
+      "primary_key": "c921c5e3b406e4751ef7ea2a",
+      "severity": "low",
+      "subject": {
+        "chain": "INPUT",
+        "family": "ip6",
+        "scope": "chain",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "tcp/111 rpcbind",
+          "kind": "listen_socket"
+        }
+      ],
+      "finding_key": "c921c5e3b406e4751ef7ea2a",
+      "message": "Chain INPUT không có DROP/REJECT tổng quát ở cuối",
+      "policy_code": "NO-FINAL-DROP",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "chain": "INPUT",
+        "family": "ip6",
+        "scope": "chain",
+        "table": "filter"
+      }
+    }
+  ],
+  "input_hash": "97d416de9d43e62c337b36c8f86863f52fec0e939447d31deccc4abcc7bf6b75",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "192.0.2.20",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "ROUTES",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "PUB-MGMT",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

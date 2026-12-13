@@ -70,6 +70,9 @@
 <div class="b done">edges<small>edges/: cạnh input/publish, effective/partial/uncertain, netset trừ CIDR/port</small></div><span class="a">→</span>
 <div class="b done">evaluator<small>evaluator/: finding chính/phụ (D-036), evidence bản trùng (D-016), sắp theo key; CLI <code>itable-engine eval</code></small></div><span class="a">→</span>
 <div class="b done">EngineResult JSON + golden<small>testdata/golden/ (fixture tự dựng 10.9.0.x); schema engine-result/edge/finding</small></div></div>
+<h2>Policy M8: chain-host, vận hành, phơi lộ, container, gộp ngang (D-249)</h2>
+<div class="f">
+<div class="b done">Policy chain-host<small>FORWARD-OPEN (chain: policy ACCEPT không DROP cuối, hạ Low khi ip_forward=0 hoặc host k8s; rule: ACCEPT không giới hạn -s/-d, loại ESTABLISHED, -i=-o, virtual_ifaces), FORWARD-LATERAL (-i X -o X, theo bridge_nf_call_*), IPV6-BYPASS (ip6 INPUT trống + socket IPv6 + địa chỉ IPv6, ghép phụ với NO-FINAL-DROP); chain inet một finding lấy mức cao hơn (H3); đọc sysctl, virtual_ifaces (config 1.2)</small></div></div>
 <h2>Engine Trace: gói tin → verdict (D-218, D-220)</h2>
 <div class="f">
 <div class="b done">Packet + EngineInput<small>trace/types.go</small></div><span class="a">→</span>
