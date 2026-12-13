@@ -178,3 +178,83 @@ def test_build_override_only_adds_build():
 # Dockerfile web không chứa mật khẩu.
 def test_web_admin_password_not_in_image():
     assert "PASSWORD" not in (DEPLOY / "web.Dockerfile").read_text(encoding="utf-8").upper()
+
+
+# ---- Task 5: ngân sách RAM, chính sách khởi động ----
+import yaml  # noqa: E402
+from conftest import ROOT  # noqa: E402
+
+VM_RAM, OS_RESERVE = mem_bytes("7.5g"), mem_bytes("1g")
+ALL = {**PW}
+
+
+# tổng mem_limit mọi service (kể cả proxy) vừa VM trừ phần OS (Review Focus 3).
+def test_total_mem_limit_fits_vm():
+    total = sum(mem_bytes(s["mem_limit"]) for s in services(compose(env=ALL, profiles=("proxy",))).values())
+    assert total <= VM_RAM - OS_RESERVE
+
+
+# web + scheduler + proxy tổng ≤ 1 GB (D-099).
+def test_web_scheduler_proxy_within_1g():
+    s = services(compose(env=ALL, profiles=("proxy",)))
+    assert sum(mem_bytes(s[n]["mem_limit"]) for n in ("web", "scheduler", "proxy")) <= mem_bytes("1g")
+
+
+# shared_buffers khoảng 25% mem_limit postgres.
+def test_postgres_shared_buffers_about_quarter():
+    pg = services(compose(env=ALL))["postgres"]
+    sb = next(a.split("=")[1] for a in pg["command"] if a.startswith("shared_buffers="))
+    assert 0.20 <= mem_bytes(sb.lower()) / mem_bytes(pg["mem_limit"]) <= 0.30
+
+
+# worker ingest nằm trong mem_limit của ingest: (load+eval) × memory_limit_mb.
+def test_workers_memory_limit_matches_ingest_budget():
+    cfg = yaml.safe_load((ROOT / "config" / "ingest.v1.yaml").read_text(encoding="utf-8"))
+    need = (cfg["workers"]["load"] + cfg["workers"]["eval"]) * cfg["workers"]["memory_limit_mb"] * (1 << 20)
+    assert need <= mem_bytes(services(compose(env=ALL))["ingest"]["mem_limit"])
+
+
+# không có Redis (D-064, D-099).
+def test_no_redis_service():
+    s = services(compose(env=ALL, profiles=("proxy",)))
+    assert not any("redis" in n or "redis" in v.get("image", "") for n, v in s.items())
+
+
+# dịch vụ chạy dài tự khởi động lại; migrate chạy một lần.
+def test_long_running_services_restart_unless_stopped():
+    s = services(compose(env=ALL, profiles=("proxy",)))
+    for n in ("postgres", "ingest", "web", "scheduler", "proxy"):
+        assert s[n]["restart"] == "unless-stopped", n
+
+
+# migrate không restart.
+def test_one_shot_migrate_does_not_restart():
+    assert services(compose(env=ALL))["migrate"]["restart"] == "no"
+
+
+# không privileged, không host network, không mount docker.sock.
+def test_no_service_privileged_or_host_network():
+    for n, s in services(compose(env=ALL, profiles=("proxy",))).items():
+        assert not s.get("privileged") and s.get("network_mode") != "host", n
+        assert not any("docker.sock" in v for v in s.get("volumes", [])), n
+
+
+# ---- Task 7: tổng kết ----
+# tập service đúng.
+def test_service_set_is_exactly_expected():
+    assert set(services(compose(env=ALL))) == {"postgres", "migrate", "ingest", "web", "scheduler"}
+    assert set(services(compose(env=ALL, profiles=("proxy",)))) == {"postgres", "migrate", "ingest", "web", "scheduler", "proxy"}
+
+
+# không có mật khẩu cố định: mọi PASSWORD dùng biến.
+def test_no_secret_literal_in_compose():
+    raw = RUN_FILE.read_text(encoding="utf-8")
+    for line in raw.splitlines():
+        if "PASSWORD" in line.upper() and ":" in line and not line.strip().startswith("#"):
+            assert "${" in line, line
+    assert "password=${" in raw
+
+
+# volume khai báo đủ.
+def test_volumes_declared_and_named():
+    assert set(compose(env=ALL)["volumes"]) == {"pgdata", "inbox", "caddydata"}

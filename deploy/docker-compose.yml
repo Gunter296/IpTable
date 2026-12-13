@@ -30,6 +30,7 @@ services:
     image: itable/ingest:${ITABLE_TAG:-demo}
     pull_policy: never
     restart: "no"
+    mem_limit: 128m
     command: ["migrate"]
     environment:
       ITABLE_DSN: *dsn
@@ -98,6 +99,25 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  proxy:
+    profiles: ["proxy"]
+    image: caddy:2
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 192m
+    environment:
+      ITABLE_PUBLIC_HOST: ${ITABLE_PUBLIC_HOST:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on:
+      web:
+        condition: service_healthy
+
 volumes:
   pgdata:
   inbox:
+  caddydata:
