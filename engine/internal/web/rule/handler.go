@@ -49,8 +49,8 @@ func (h *Handler) search(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	pg := server.ParsePage(r, 10)
-	pg.Size = 10 // D-209: cố định 10 dòng/trang
+	pg := server.ParsePage(r, 15)
+	pg.Size = 15 // cố định 15 dòng/trang (đổi từ 10 của D-209 theo yêu cầu phân trang 15 dòng)
 	res, err := searchRules(r.Context(), h.Core, b, expr, pg)
 	if err != nil {
 		webcore.Internal(w, err)

@@ -42,7 +42,7 @@ func TestSearchBasics(t *testing.T) {
 		}
 	}
 	r.JSON(t, &p)
-	if r.Code != 200 || p.Total == 0 || p.PageSize != 10 {
+	if r.Code != 200 || p.Total == 0 || p.PageSize != 15 {
 		t.Fatalf("%d %s", r.Code, r.Body)
 	}
 	if len(p.Chart) != 3 || p.Chart[2].Batch != "08/12" {
@@ -87,8 +87,8 @@ func TestSearchSyntaxErrorsNoDB(t *testing.T) {
 	}
 }
 
-// TestSearchPageSize10: 24 kết quả → trang 3 có 4 dòng (nhân bản rule để đủ 24).
-func TestSearchPageSize10(t *testing.T) {
+// TestSearchPageSize15: 24 kết quả → trang 2 có 9 dòng (nhân bản rule để đủ 24).
+func TestSearchPageSize15(t *testing.T) {
 	e, c := client(t)
 	_, err := e.Pool.Exec(e.Ctx, `INSERT INTO fw_rule(chain_id,version_id,position,raw,fingerprint,occurrence,origin_tag,verdict_kind)
 		SELECT 24, 13, 100+g, '-A INPUT -j ACCEPT #'||g, 'dup'||lpad(g::text,13,'0'), 1, 'user','accept' FROM generate_series(1,18) g`)
@@ -100,8 +100,8 @@ func TestSearchPageSize10(t *testing.T) {
 		Total int
 		Page  int
 	}
-	search(c, "host = 'web-a' AND chain = 'INPUT'", "&page=3").JSON(t, &p)
-	if p.Total != 24 || p.Page != 3 || len(p.Items) != 4 {
+	search(c, "host = 'web-a' AND chain = 'INPUT'", "&page=2").JSON(t, &p)
+	if p.Total != 24 || p.Page != 2 || len(p.Items) != 9 {
 		t.Fatalf("%+v", p)
 	}
 }

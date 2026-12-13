@@ -804,7 +804,7 @@ paths:
       summary: Tìm rule bằng ngôn ngữ truy vấn
       description: |
         `q` là biểu thức điều kiện (trường: host, chain, table, port, src, dst, proto, action, severity, policy, origin; nối AND/OR).
-        Cú pháp sai trả 400 `query_syntax` kèm `field=q` và `pos`. Cố định 10 dòng/trang.
+        Cú pháp sai trả 400 `query_syntax` kèm `field=q` và `pos`. Cố định 15 dòng/trang.
       operationId: searchRules
       x-min-role: viewer
       parameters:

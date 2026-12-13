@@ -190,6 +190,11 @@
         } catch (_) { /* đếm huy hiệu không quan trọng bằng nội dung trang */ }
       };
 
+      /* ---------- Phân trang: mọi bảng truy vấn hiển thị 15 dòng/trang ---------- */
+      const PAGE_SIZE = 15;
+      // pageOf cắt một mảng đã nạp đủ theo trang (dùng cho bảng không có API phân trang).
+      const pageOf = (arr, page) => (arr || []).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
       /* ---------- Page Error & Loading ---------- */
       const pageError = ref('');
 
@@ -295,7 +300,7 @@
           hostsState.page = 1;
         }
         const res = await API.request('GET', '/api/hosts', {
-          query: { batch: currentBatchId.value, page: hostsState.page, page_size: 10, q: hostsState.q, band: hostsState.band, group: hostsState.group, data: hostsState.data }
+          query: { batch: currentBatchId.value, page: hostsState.page, page_size: PAGE_SIZE, q: hostsState.q, band: hostsState.band, group: hostsState.group, data: hostsState.data }
         });
         hostsState.items = res.items;
         hostsState.total = res.total;
@@ -363,7 +368,7 @@
 
       /* ==================== 5. FINDINGS, ANOMALY, EXCEPTIONS (Task 6) ==================== */
       const findState = reactive({
-        items: [], total: 0, severity: '', policy: '', group: '', host: '', lifecycle: '', showWhitelisted: false,
+        items: [], total: 0, page: 1, severity: '', policy: '', group: '', host: '', lifecycle: '', showWhitelisted: false,
         selectedKey: 'F-9101', highlightedKey: null, highlightedEntered: false, fullModal: false, secondaryModal: null
       });
       const openFindingWithHighlight = (findingKey) => {
@@ -387,7 +392,9 @@
           findState.highlightedEntered = false;
         }
       };
-      const loadFindings = async (forcedGroup = null) => {
+      // keepPage=true chỉ khi bấm chuyển trang; đổi bộ lọc thì về trang 1.
+      const loadFindings = async (forcedGroup = null, keepPage = false) => {
+        if (!keepPage) findState.page = 1;
         const res = await API.request('GET', '/api/findings', {
           query: {
             batch: currentBatchId.value,
@@ -396,7 +403,9 @@
             group: forcedGroup || findState.group,
             host: findState.host,
             lifecycle: findState.lifecycle,
-            show_whitelisted: findState.showWhitelisted
+            show_whitelisted: findState.showWhitelisted,
+            page: findState.page,
+            page_size: PAGE_SIZE
           }
         });
         findState.items = res.items;
@@ -430,11 +439,13 @@
       };
 
       const exceptionsList = ref([]);
+      const excPage = reactive({ page: 1, total: 0 });
       const excModal = reactive({ open: false, keys: [] });
       const openExceptionModal = (keys) => { excModal.keys = Array.isArray(keys) ? keys : [keys]; excModal.open = true; };
       const loadExceptions = async () => {
-        const res = await API.request('GET', '/api/exceptions');
+        const res = await API.request('GET', '/api/exceptions', { query: { page: excPage.page, page_size: PAGE_SIZE } });
         exceptionsList.value = res.items;
+        excPage.total = res.total;
       };
       const revokeException = async (id) => {
         await API.request('POST', `/api/exceptions/${id}/revoke`);
@@ -458,7 +469,7 @@
         if (resetPage) searchState.page = 1;
         searchState.error = null;
         try {
-          const res = await API.request('GET', '/api/rules/search', { query: { q: searchState.q, page: searchState.page, batch: currentBatchId.value } });
+          const res = await API.request('GET', '/api/rules/search', { query: { q: searchState.q, page: searchState.page, page_size: PAGE_SIZE, batch: currentBatchId.value } });
           searchState.items = res.items;
           searchState.total = res.total;
           searchState.chart = res.chart;
@@ -489,12 +500,14 @@
           "src = '10.0.0.1' AND proto = 'tcp'" // Missing dst & dport test!
         ],
         error: null,
-        result: null
+        result: null,
+        page: 1
       });
       const runForensic = async () => {
         forensicState.error = null;
         try {
           forensicState.result = await API.request('POST', '/api/trace', { body: { q: forensicState.q } });
+          forensicState.page = 1;
         } catch (err) {
           if (err.code === 'query_syntax') forensicState.error = { message: err.message, pos: err.pos };
           else notify(err.message, 'err');
@@ -546,16 +559,18 @@
 
       /* ==================== 9. INGEST & OPS (Task 10) ==================== */
       const ingestState = reactive({
-        statusFilter: 'error', errorType: '', serverQ: '', files: [], errorTypes: [], selectedIds: [],
+        statusFilter: 'error', errorType: '', serverQ: '', page: 1, total: 0, files: [], errorTypes: [], selectedIds: [],
         uploadedCount: 0, uploading: false, ipInput: '10.20.4.27\n10.254.171.20\n10.30.1.9', generatedScript: ''
       });
       // loadIngest nạp danh sách file của đợt đang xem; chưa có đợt thì để trống (vẫn tải thư mục lên được).
-      const loadIngest = async () => {
+      const loadIngest = async (keepPage = false) => {
+        if (keepPage !== true) ingestState.page = 1;
         if (!currentBatchId.value) { ingestState.files = []; ingestState.errorTypes = []; ingestState.selectedIds = []; return; }
         const res = await API.request('GET', `/api/batches/${currentBatchId.value}/files`, {
-          query: { status: ingestState.statusFilter, error_type: ingestState.errorType, server: ingestState.serverQ }
+          query: { status: ingestState.statusFilter, error_type: ingestState.errorType, server: ingestState.serverQ, page: ingestState.page, page_size: PAGE_SIZE }
         });
         ingestState.files = res.items;
+        ingestState.total = res.total;
         ingestState.errorTypes = res.error_types;
         ingestState.selectedIds = [];
       };
@@ -604,13 +619,14 @@
         ingestState.generatedScript = res.script;
       };
 
-      const opsState = reactive({ events: [], status: null });
+      const opsState = reactive({ events: [], total: 0, page: 1, status: null });
       const loadOps = async () => {
         const [evRes, stRes] = await Promise.all([
-          API.request('GET', '/api/ops/events'),
+          API.request('GET', '/api/ops/events', { query: { page: opsState.page, page_size: PAGE_SIZE } }),
           API.request('GET', '/api/ops/status')
         ]);
         opsState.events = evRes.items;
+        opsState.total = evRes.total;
         opsState.status = stRes;
         refreshUnacked();
         loadHostOptions();
@@ -669,8 +685,11 @@
       });
 
       /* ==================== 11. USERS & AUDIT (Task 12) ==================== */
-      const usersState = reactive({ list: [], addOpen: false, newU: '', newName: '', newRole: 'viewer', oneTimePw: null, oneTimeUser: '' });
-      const loadUsers = async () => { usersState.list = await API.request('GET', '/api/users'); };
+      const usersState = reactive({ page: 1, list: [], addOpen: false, newU: '', newName: '', newRole: 'viewer', oneTimePw: null, oneTimeUser: '' });
+      const loadUsers = async () => {
+        usersState.list = await API.request('GET', '/api/users');
+        usersState.page = Math.min(usersState.page, Math.max(1, Math.ceil(usersState.list.length / PAGE_SIZE)));
+      };
       const createUser = async () => {
         try {
           const res = await API.request('POST', '/api/users', { body: { username: usersState.newU, full_name: usersState.newName, role: usersState.newRole } });
@@ -809,6 +828,7 @@
         hostsState, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
         HOST_TABS, hostDetail, loadHostDetail, reanalyzeSingleHost, revealCell,
         diffState, loadDiff, ruleDetail,
+        PAGE_SIZE, pageOf, excPage,
         findState, loadFindings, activeFinding, findingCounts, hoverFinding,
         openFindingWithHighlight, onFindingRowEnter, onFindingRowLeave,
         anomViewMode, anomShadowerData,

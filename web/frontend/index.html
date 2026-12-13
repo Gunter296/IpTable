@@ -443,7 +443,7 @@
                     </table>
                   </div>
                   <empty-state v-if="!hostsState.items.length"></empty-state>
-                  <pager :page="hostsState.page" :page-size="10" :total="hostsState.total" @update:page="p => { hostsState.page = p; loadHosts(); }"></pager>
+                  <pager :page="hostsState.page" :page-size="PAGE_SIZE" :total="hostsState.total" @update:page="p => { hostsState.page = p; loadHosts(); }"></pager>
                 </div>
               </section>
 
@@ -778,6 +778,7 @@
                           </tr>
                         </tbody>
                       </table>
+                  <pager :page="findState.page" :page-size="PAGE_SIZE" :total="findState.total" @update:page="p => { findState.page = p; loadFindings(null, true); }"></pager>
                     </div>
                     <empty-state v-if="!findState.items.length"></empty-state>
                   </div>
@@ -895,6 +896,7 @@
                       </tr>
                     </tbody>
                   </table>
+                  <pager :page="findState.page" :page-size="PAGE_SIZE" :total="findState.total" @update:page="p => { findState.page = p; loadFindings('anomaly', true); }"></pager>
                 </div>
               </section>
 
@@ -927,17 +929,18 @@
                       </tr>
                     </tbody>
                   </table>
+                  <pager :page="excPage.page" :page-size="PAGE_SIZE" :total="excPage.total" @update:page="p => { excPage.page = p; loadExceptions(); }"></pager>
                 </div>
               </section>
 
               <!-- ============================================================
-                   TASK 7: TÌM RULE (#/search — WHERE QueryBox + 10 rows/page, NO 24h/7d/30d)
+                   TASK 7: TÌM RULE (#/search — WHERE QueryBox + 15 rows/page, NO 24h/7d/30d)
                    ============================================================ -->
               <section v-else-if="route.page === 'search'" class="space-y-4">
                 <div>
                   <h1 class="text-xl font-extrabold tracking-tight">Tìm Rule</h1>
                   <p class="text-xs text-[var(--muted)] mt-0.5">
-                    Cú pháp WHERE (<span class="font-mono">host, chain, table, port, src, dst, proto, action, severity, policy, origin</span>) · Phân trang cố định 10 dòng/trang
+                    Cú pháp WHERE (<span class="font-mono">host, chain, table, port, src, dst, proto, action, severity, policy, origin</span>) · Phân trang cố định 15 dòng/trang
                   </p>
                 </div>
 
@@ -973,7 +976,7 @@
                     </table>
                   </div>
                   <empty-state v-if="!searchState.items.length"></empty-state>
-                  <pager :page="searchState.page" :page-size="10" :total="searchState.total" @update:page="p => { searchState.page = p; runRuleSearch(false); }"></pager>
+                  <pager :page="searchState.page" :page-size="PAGE_SIZE" :total="searchState.total" @update:page="p => { searchState.page = p; runRuleSearch(false); }"></pager>
                 </div>
               </section>
 
@@ -1070,7 +1073,7 @@
                   <table class="data-grid">
                     <thead><tr><th>Host</th><th>Kết quả</th><th>Độ tin cậy</th><th>Rule quyết định</th><th></th></tr></thead>
                     <tbody>
-                      <tr v-for="r in forensicState.result.rows" :key="r.host" @click="drillForensicHost(r.host)" class="row-clk">
+                      <tr v-for="r in pageOf(forensicState.result.rows, forensicState.page)" :key="r.host" @click="drillForensicHost(r.host)" class="row-clk">
                         <td class="font-bold">{{ r.host }} <span class="font-mono text-xs text-[var(--muted)]">({{ r.ip }})</span></td>
                         <td><status-pill :value="r.verdict"></status-pill> <span v-if="r.nat" class="ui-badge b-med font-mono ml-1">{{ r.nat }}</span></td>
                         <td><status-pill :value="r.confidence" :label="r.confidence === 'full' ? 'Đủ' : 'Partial'"></status-pill></td>
@@ -1079,6 +1082,7 @@
                       </tr>
                     </tbody>
                   </table>
+                  <pager :page="forensicState.page" :page-size="PAGE_SIZE" :total="forensicState.result.rows.length" @update:page="p => { forensicState.page = p;  }"></pager>
                 </div>
               </section>
 
@@ -1201,6 +1205,7 @@
                       </tr>
                     </tbody>
                   </table>
+                  <pager :page="ingestState.page" :page-size="PAGE_SIZE" :total="ingestState.total" @update:page="p => { ingestState.page = p; loadIngest(true); }"></pager>
                 </div>
               </section>
 
@@ -1256,6 +1261,7 @@
                       </tr>
                     </tbody>
                   </table>
+                  <pager :page="opsState.page" :page-size="PAGE_SIZE" :total="opsState.total" @update:page="p => { opsState.page = p; loadOps(); }"></pager>
                 </div>
               </section>
 
@@ -1359,7 +1365,7 @@
                   <table class="data-grid">
                     <thead><tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th><th></th></tr></thead>
                     <tbody>
-                      <tr v-for="u in usersState.list" :key="u.id">
+                      <tr v-for="u in pageOf(usersState.list, usersState.page)" :key="u.id">
                         <td class="font-mono text-xs font-bold">{{ u.username }}</td>
                         <td>{{ u.full_name }}</td>
                         <td>
@@ -1383,6 +1389,7 @@
                       </tr>
                     </tbody>
                   </table>
+                  <pager :page="usersState.page" :page-size="PAGE_SIZE" :total="usersState.list.length" @update:page="p => { usersState.page = p;  }"></pager>
                 </div>
               </section>
 
@@ -1418,7 +1425,7 @@
                       </tr>
                     </tbody>
                   </table>
-                  <pager :page="auditState.page" :page-size="15" :total="auditState.total" @update:page="p => { auditState.page = p; loadAudit(); }"></pager>
+                  <pager :page="auditState.page" :page-size="PAGE_SIZE" :total="auditState.total" @update:page="p => { auditState.page = p; loadAudit(); }"></pager>
                 </div>
               </section>
 
