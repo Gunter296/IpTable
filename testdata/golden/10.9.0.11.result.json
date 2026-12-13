@@ -355,6 +355,59 @@
       "evidence": [
         {
           "data": {
+            "container_ip": "172.17.0.2",
+            "container_port": 80,
+            "host_ports": "8080",
+            "proto": "tcp"
+          },
+          "detail": "cạnh publish 8080/tcp → 172.17.0.2:80",
+          "kind": "exposure"
+        },
+        {
+          "detail": "DOCKER-USER không có rule",
+          "kind": "note"
+        },
+        {
+          "detail": "lệnh jump trên đường đi",
+          "kind": "related_rule",
+          "role": "via_jump",
+          "rule": {
+            "chain": "PREROUTING",
+            "family": "ip",
+            "file_line": 24,
+            "fingerprint": "fe2d371816346084",
+            "occurrence": 1,
+            "position": 1,
+            "raw": "-A PREROUTING -m addrtype --dst-type LOCAL -j DOCKER",
+            "table": "nat"
+          }
+        }
+      ],
+      "finding_key": "937234476ef6acff8a67469f",
+      "message": "Cổng publish 8080/tcp → 172.17.0.2:80 mở cho mọi nguồn",
+      "policy_code": "DOCKER-EXPOSED",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "DOCKER",
+          "family": "ip",
+          "file_line": 25,
+          "fingerprint": "1eb74e530af9dff6",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A DOCKER ! -i docker0 -p tcp -m tcp --dport 8080 -j DNAT --to-destination 172.17.0.2:80",
+          "table": "nat"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
             "cidrs": [
               "192.0.2.0/24"
             ]

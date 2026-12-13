@@ -30,6 +30,11 @@ func (c SourceClass) Empty() bool { return !c.All && c.Src.Empty() }
 // giao với dải `-m iprange` trên đường đi, rồi tách Priv/Pub/Fake/Tun.
 func ClassifySource(ctx *Context, fam string, vr reach.VisitResult) SourceClass {
 	s, partial, notes := effectiveSources(fam, vr)
+	return ClassifySet(ctx, fam, s, partial, notes, vr.Visit)
+}
+
+// ClassifySet phân loại một tập nguồn đã tính sẵn (v là Visit để xét interface tunnel).
+func ClassifySet(ctx *Context, fam string, s netset.PrefixSet, partial bool, notes []string, v walk.Visit) SourceClass {
 	if s.Empty() {
 		return SourceClass{}
 	}
@@ -39,7 +44,7 @@ func ClassifySource(ctx *Context, fam string, vr reach.VisitResult) SourceClass 
 	} else {
 		cl.splitPublic(ctx, fam)
 	}
-	cl.Tun = tunnelPart(ctx, vr.Visit, s)
+	cl.Tun = tunnelPart(ctx, v, s)
 	return cl
 }
 

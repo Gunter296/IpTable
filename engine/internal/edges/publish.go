@@ -109,3 +109,9 @@ func (c *computer) containerName(t dnatTarget) *string {
 	}
 	return nil
 }
+
+// ParseDnat đọc đích viết lại của rule DNAT (ip, port); ok=false nếu không có `to-destination` hợp lệ.
+func ParseDnat(r *model.Rule) (netip.Addr, int, bool) {
+	t, ok := parseDnat(r)
+	return t.ip, t.port, ok
+}

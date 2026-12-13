@@ -189,6 +189,43 @@
       "evidence": [
         {
           "data": {
+            "container_ip": "172.17.0.2",
+            "container_port": 80,
+            "host_ports": "8081",
+            "proto": "tcp"
+          },
+          "detail": "cạnh publish 8081/tcp → 172.17.0.2:80",
+          "kind": "exposure"
+        },
+        {
+          "detail": "DOCKER-USER không có rule",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "5f722a3b4f151eb00817757a",
+      "message": "Cổng publish 8081/tcp → 172.17.0.2:80 mở cho mọi nguồn",
+      "policy_code": "DOCKER-EXPOSED",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "PREROUTING",
+          "family": "ip",
+          "fingerprint": "1111111111111111",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A PREROUTING -p tcp -m tcp --dport 8081 -j DNAT --to-destination 172.17.0.2:80",
+          "table": "nat"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
             "cidrs": [
               "192.0.2.0/24"
             ]

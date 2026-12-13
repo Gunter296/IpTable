@@ -55,6 +55,16 @@
     {
       "missing_sections": [
         {
+          "code": "RULESET_RUNTIME_ip:nat",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DOCKER-EXPOSED",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
           "code": "LISTENING_SOCKETS",
           "status": "absent"
         },

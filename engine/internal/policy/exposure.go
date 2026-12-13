@@ -190,6 +190,7 @@ func (c *Context) RuleFindingPart(code, severity, confidence string, ch *model.C
 type expAgg struct {
 	rule     *model.Rule
 	visit    walk.Visit
+	pub      *PublishPath
 	hit      expHit
 	partial  bool
 	evidence []model.Evidence
@@ -209,6 +210,7 @@ func exposureOf(ctx *Context) *exposureSet {
 		for _, vr := range inputAccepts(ctx, fam) {
 			order = collectHits(ctx, fam, vr, aggs, order)
 		}
+		order = publishHits(ctx, fam, aggs, order)
 	}
 	ex := &exposureSet{byCode: map[string][]model.Finding{}}
 	for _, k := range order {
@@ -217,7 +219,7 @@ func exposureOf(ctx *Context) *exposureSet {
 		if a.partial {
 			conf = "partial"
 		}
-		f := ctx.RuleFindingPart(a.hit.code, a.hit.sev, conf, a.visit.Chain, a.rule, a.hit.part, a.hit.msg, dedupEvidence(a.evidence))
+		f := a.finding(ctx, conf)
 		ex.byCode[a.hit.code] = append(ex.byCode[a.hit.code], f)
 	}
 	ctx.expo = ex
@@ -332,4 +334,13 @@ func (p *exposurePolicy) DependsOnReach(string) bool { return true }
 func (p *exposurePolicy) Evaluate(ctx *Context) []model.Finding {
 	out := append([]model.Finding{}, exposureOf(ctx).byCode[p.code]...)
 	return out
+}
+
+// finding dựng finding của một kết luận gom: theo rule ACCEPT input, hoặc theo cạnh publish.
+func (a *expAgg) finding(ctx *Context, conf string) model.Finding {
+	ev := dedupEvidence(a.evidence)
+	if a.pub != nil {
+		return a.pub.Finding(ctx, a.hit.code, a.hit.sev, conf, a.hit.part, a.hit.msg, ev)
+	}
+	return ctx.RuleFindingPart(a.hit.code, a.hit.sev, conf, a.visit.Chain, a.rule, a.hit.part, a.hit.msg, ev)
 }

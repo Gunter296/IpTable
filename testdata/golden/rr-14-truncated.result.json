@@ -85,6 +85,16 @@
           "status": "truncated"
         }
       ],
+      "policy_code": "DOCKER-EXPOSED",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
       "policy_code": "DRIFT",
       "reason": "required_section_unavailable"
     },
@@ -148,6 +158,16 @@
         }
       ],
       "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "K8S-NODEPORT-EXPOSED",
       "reason": "required_section_unavailable"
     },
     {
