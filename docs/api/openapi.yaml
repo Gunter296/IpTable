@@ -1,0 +1,1906 @@
+openapi: 3.0.3
+info:
+  title: ItableV2 Web API (itable-web)
+  version: 1.0.0
+  description: |
+    API JSON của `itable-web`, phục vụ giao diện quản trị ItableV2 (xem dữ liệu đã phân tích từ snapshot iptables/nftables).
+
+    **Xác thực:** đăng nhập bằng `POST /api/login`; server đặt cookie phiên `itable_session`
+    (HttpOnly, SameSite=Strict, `Secure` khi bật TLS). Mọi request ghi (POST/PUT/PATCH/DELETE)
+    phải kèm header `X-CSRF-Token` lấy từ `csrf` trong phản hồi `login` hoặc `GET /api/me`.
+
+    **Vai trò:** `viewer` < `operator` < `admin`; mỗi operation ghi vai trò tối thiểu ở mục `x-min-role`.
+    Tài khoản đang ở trạng thái `must_change` chỉ dùng được `logout`, `me`, `me/password` cho tới khi đổi mật khẩu.
+
+    **Lỗi:** thân chuẩn `{"error": {"code", "message", "field?", "pos?"}}`.
+
+    **Đợt (batch):** nhiều endpoint nhận `?batch=<id>`; bỏ trống = đợt mới nhất.
+
+    **Phân trang:** `page` (từ 1) và `page_size` (kẹp 1..200; mặc định mỗi endpoint khác nhau).
+
+    Tài liệu này sinh/duy trì thủ công và được test Go (`engine/internal/web/contract`) đối chiếu với danh sách endpoint của contract.
+  license:
+    name: Nội bộ
+servers:
+  - url: /
+    description: |
+      Gốc của server. Khi chạy sau proxy dưới một tiền tố (`ITABLE_WEB_BASE_PATH`), thêm tiền tố đó vào mọi đường dẫn (trừ `/healthz` luôn ở gốc).
+tags:
+  - name: Health
+    description: Kiểm tra sức khoẻ.
+  - name: Auth
+    description: Phiên đăng nhập và tài khoản cá nhân.
+  - name: Users
+    description: Quản trị tài khoản (admin).
+  - name: Audit
+    description: Nhật ký thao tác (admin).
+  - name: Batches
+    description: Đợt nạp dữ liệu và tổng quan.
+  - name: Hosts
+    description: Host (server) và các tab chi tiết.
+  - name: Rules
+    description: Tìm kiếm và chi tiết rule.
+  - name: Findings
+    description: Finding, anomaly và ngoại lệ (whitelist).
+  - name: Graph
+    description: Đồ thị quan hệ giữa host.
+  - name: Forensic
+    description: Truy vết một luồng (src, dst, proto, dport) qua rule của snapshot.
+  - name: Ops
+    description: Nạp dữ liệu, hàng đợi, sự kiện vận hành.
+  - name: RiskConfig
+    description: Cấu hình rủi ro theo phiên bản (bản nháp và áp dụng).
+  - name: Reanalyze
+    description: Phân tích lại host.
+security:
+  - sessionCookie: []
+paths:
+  /healthz:
+    get:
+      tags: [Health]
+      summary: Kiểm tra sức khoẻ
+      description: Trả 200 khi PostgreSQL trả lời trong 2 giây; không cần đăng nhập. Luôn ở gốc, kể cả khi có base path.
+      operationId: healthz
+      security: []
+      responses:
+        '200':
+          description: Sẵn sàng.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: {type: boolean}
+        '503':
+          $ref: '#/components/responses/DbDown'
+  /api/login:
+    post:
+      tags: [Auth]
+      summary: Đăng nhập
+      description: Đặt cookie phiên. Không cần CSRF. Khoá tạm tài khoản sau nhiều lần sai liên tiếp.
+      operationId: login
+      security: []
+      x-min-role: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string, maxLength: 64}
+                password: {type: string, format: password}
+      responses:
+        '200':
+          description: Đăng nhập thành công.
+          headers:
+            Set-Cookie:
+              description: Cookie phiên `itable_session`.
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, csrf]
+                properties:
+                  user: {$ref: '#/components/schemas/User'}
+                  csrf: {type: string, description: 'Giá trị cho header X-CSRF-Token.'}
+        '401':
+          description: Sai thông tin (`bad_credentials`) hoặc mật khẩu tạm hết hạn (`temp_expired`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '423':
+          description: Tài khoản tạm khoá (`account_locked`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/logout:
+    post:
+      tags: [Auth]
+      summary: Đăng xuất
+      operationId: logout
+      x-min-role: viewer
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        '200': {$ref: '#/components/responses/Ok'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/me:
+    get:
+      tags: [Auth]
+      summary: Thông tin phiên hiện tại
+      description: Trả người dùng, token CSRF và 10 lần đăng nhập gần nhất. Dùng được cả khi phải đổi mật khẩu.
+      operationId: getMe
+      x-min-role: viewer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, csrf, recent_logins]
+                properties:
+                  user: {$ref: '#/components/schemas/User'}
+                  csrf: {type: string}
+                  recent_logins:
+                    type: array
+                    items:
+                      type: object
+                      required: [at, ip, ua, result]
+                      properties:
+                        at: {type: string, description: 'Giờ Sài Gòn dạng dd/mm/yyyy hh:mm.'}
+                        ip: {type: string}
+                        ua: {type: string}
+                        result: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/me/password:
+    post:
+      tags: [Auth]
+      summary: Đổi mật khẩu của chính mình
+      description: Mật khẩu mới tối thiểu 12 ký tự và khác mật khẩu cũ. Dùng được khi `must_change`.
+      operationId: changePassword
+      x-min-role: viewer
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [old_password, new_password]
+              properties:
+                old_password: {type: string, format: password}
+                new_password: {type: string, format: password, minLength: 12}
+      responses:
+        '200': {$ref: '#/components/responses/Ok'}
+        '400':
+          description: Mật khẩu yếu (`weak_password`) hoặc mật khẩu cũ sai (`bad_credentials`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/users:
+    get:
+      tags: [Users]
+      summary: Danh sách tài khoản
+      operationId: listUsers
+      x-min-role: admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [Users]
+      summary: Tạo tài khoản
+      description: Sinh mật khẩu tạm (chỉ trả một lần); tài khoản mới phải đổi mật khẩu khi đăng nhập.
+      operationId: createUser
+      x-min-role: admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, role]
+              properties:
+                username:
+                  type: string
+                  pattern: '^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$'
+                full_name: {type: string, maxLength: 200}
+                role: {$ref: '#/components/schemas/Role'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, temp_password]
+                properties:
+                  user: {$ref: '#/components/schemas/User'}
+                  temp_password: {type: string, description: 'Mật khẩu tạm, hiển thị một lần.'}
+        '400':
+          description: Tên đăng nhập sai dạng (`invalid_user`) hoặc vai trò/họ tên sai (`validation_error`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: Tên đăng nhập đã tồn tại (`username_taken`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/users/{id}:
+    patch:
+      tags: [Users]
+      summary: Đổi vai trò hoặc khoá/mở khoá tài khoản
+      description: Không cho hạ vai trò hoặc khoá admin hoạt động cuối cùng. Khoá tài khoản thu hồi mọi phiên.
+      operationId: patchUser
+      x-min-role: admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: {$ref: '#/components/schemas/Role'}
+                disabled: {type: boolean}
+      responses:
+        '200': {$ref: '#/components/responses/UserWrapped'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Admin hoạt động cuối cùng (`last_admin`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/users/{id}/reset-password:
+    post:
+      tags: [Users]
+      summary: Cấp lại mật khẩu tạm
+      operationId: resetUserPassword
+      x-min-role: admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [temp_password]
+                properties:
+                  temp_password: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/users/{id}/unlock:
+    post:
+      tags: [Users]
+      summary: Mở khoá tài khoản bị khoá tạm
+      operationId: unlockUser
+      x-min-role: admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200': {$ref: '#/components/responses/UserWrapped'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/audit:
+    get:
+      tags: [Audit]
+      summary: Nhật ký thao tác
+      operationId: listAudit
+      x-min-role: admin
+      parameters:
+        - {name: actor, in: query, schema: {type: string}}
+        - {name: action, in: query, schema: {type: string}}
+        - {name: object, in: query, schema: {type: string}}
+        - {name: result, in: query, schema: {type: string, enum: [ok, denied, error]}}
+        - {name: from, in: query, description: 'Ngày bắt đầu YYYY-MM-DD (giờ Sài Gòn).', schema: {type: string, format: date}}
+        - {name: to, in: query, description: 'Ngày kết thúc YYYY-MM-DD (gồm cả ngày này).', schema: {type: string, format: date}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK (mặc định 15 dòng/trang).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/AuditRow'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/audit/export:
+    post:
+      tags: [Audit]
+      summary: Xuất nhật ký ra CSV
+      description: Cùng bộ lọc với `GET /api/audit` nhưng trong thân JSON; tối đa 100.000 dòng (vượt thì `too_many_rows`).
+      operationId: exportAudit
+      x-min-role: admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {type: string}
+              properties:
+                actor: {type: string}
+                action: {type: string}
+                object: {type: string}
+                result: {type: string, enum: [ok, denied, error]}
+                from: {type: string, format: date}
+                to: {type: string, format: date}
+      responses:
+        '200':
+          description: Nội dung CSV (cột at,actor,role,action,object,result,ip).
+          content:
+            text/csv:
+              schema: {type: string}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/batches:
+    get:
+      tags: [Batches]
+      summary: Danh sách đợt
+      operationId: listBatches
+      x-min-role: viewer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Batch'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/batches/{id}/summary:
+    get:
+      tags: [Batches]
+      summary: Tổng quan một đợt
+      operationId: getBatchSummary
+      x-min-role: viewer
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [batch, cards, score_bands, top_hosts, trend, notices]
+                properties:
+                  batch: {$ref: '#/components/schemas/Batch'}
+                  cards:
+                    type: object
+                    additionalProperties: {type: integer}
+                    description: Số đếm (critical, high, whitelisted).
+                  score_bands:
+                    type: object
+                    additionalProperties: {type: integer}
+                    description: Số host theo dải điểm (low, medium, high, critical).
+                  top_hosts:
+                    type: array
+                    items: {$ref: '#/components/schemas/Host'}
+                  trend:
+                    type: array
+                    items:
+                      type: object
+                      required: [batch, high_hosts, critical_hosts]
+                      properties:
+                        batch: {type: string}
+                        high_hosts: {type: integer}
+                        critical_hosts: {type: integer}
+                  notices:
+                    type: object
+                    additionalProperties: {type: integer}
+                    description: Cảnh báo (collection_failed, exceptions_expiring_14d, partial, absent).
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/batches/{id}/files:
+    get:
+      tags: [Ops]
+      summary: File của một đợt
+      operationId: listBatchFiles
+      x-min-role: operator
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+        - {name: status, in: query, schema: {type: string}}
+        - {name: error_type, in: query, schema: {type: string}}
+        - {name: server, in: query, description: 'Lọc theo tên/IP server.', schema: {type: string}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK (mặc định 50 dòng/trang).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    required: [error_types]
+                    properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/BatchFile'}
+                      error_types:
+                        type: array
+                        items:
+                          type: object
+                          required: [type, count]
+                          properties:
+                            type: {type: string}
+                            count: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/batches/{id}/requeue:
+    post:
+      tags: [Ops]
+      summary: Đưa file lỗi về hàng đợi
+      operationId: requeueBatchFiles
+      x-min-role: operator
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Cần `file_ids` hoặc `all_matching=true` (khi đó dùng bộ lọc status/error_type/server).
+              properties:
+                file_ids:
+                  type: array
+                  items: {type: string, example: BF-12}
+                all_matching: {type: boolean}
+                status: {type: string}
+                error_type: {type: string}
+                server: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requeued, skipped]
+                properties:
+                  requeued:
+                    type: array
+                    items: {type: string}
+                  skipped:
+                    type: array
+                    items: {type: string}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/batches/{id}/force-close:
+    post:
+      tags: [Ops]
+      summary: Đóng cưỡng bức một đợt
+      description: Việc dở dang chuyển sang `failed`; đợt đã hoàn tất thì `batch_completed`.
+      operationId: forceCloseBatch
+      x-min-role: operator
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200': {$ref: '#/components/responses/Ok'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Đợt đã hoàn tất (`batch_completed`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/hosts:
+    get:
+      tags: [Hosts]
+      summary: Danh sách host
+      operationId: listHosts
+      x-min-role: viewer
+      parameters:
+        - $ref: '#/components/parameters/BatchQuery'
+        - {name: band, in: query, description: 'Lọc theo dải điểm.', schema: {type: string}}
+        - {name: group, in: query, description: 'Lọc theo nhóm/nhãn.', schema: {type: string}}
+        - {name: data, in: query, description: 'Lọc theo mức đầy đủ dữ liệu (full, partial, ...).', schema: {type: string}}
+        - {name: q, in: query, description: 'Tìm theo tên hoặc IP.', schema: {type: string}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK (mặc định 10 dòng/trang).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/Host'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/hosts/reanalyze:
+    post:
+      tags: [Reanalyze]
+      summary: Xếp hàng phân tích lại host
+      description: Chỉ áp dụng cho đợt mới nhất (khác thì 409 `latest_batch_only`). Tối đa 500 host.
+      operationId: reanalyzeHosts
+      x-min-role: operator
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hosts]
+              properties:
+                hosts:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: {type: string}
+                batch: {type: string, description: 'Bỏ trống = đợt mới nhất.'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [queued, skipped]
+                properties:
+                  queued:
+                    type: array
+                    items: {type: string}
+                  skipped:
+                    type: array
+                    items:
+                      type: object
+                      required: [host, reason]
+                      properties:
+                        host: {type: string}
+                        reason: {type: string, example: already_queued}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Không phải đợt mới nhất (`latest_batch_only`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/hosts/{h}:
+    get:
+      tags: [Hosts]
+      summary: Chi tiết một host
+      operationId: getHost
+      x-min-role: viewer
+      parameters:
+        - $ref: '#/components/parameters/HostName'
+        - $ref: '#/components/parameters/BatchQuery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Host'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/hosts/{h}/tab/{tab}:
+    get:
+      tags: [Hosts]
+      summary: Nội dung một tab của host
+      description: |
+        Tab `rules` trả `{rules: [...]}`; các tab còn lại trả `{blocks: [...]}`.
+        Giá trị secret trong block bị che; xem bằng `POST /api/hosts/{h}/reveal`.
+      operationId: getHostTab
+      x-min-role: viewer
+      parameters:
+        - $ref: '#/components/parameters/HostName'
+        - name: tab
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [rules, overview, network, services, containers, access, persistence, snapshots, parselog]
+        - $ref: '#/components/parameters/BatchQuery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [blocks]
+                    properties:
+                      blocks:
+                        type: array
+                        items: {$ref: '#/components/schemas/TabBlock'}
+                  - type: object
+                    required: [rules]
+                    properties:
+                      rules:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                          description: Rule của snapshot kèm `group`; xem `GET /api/hosts/{h}/rules/{fp}` cho chi tiết.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/hosts/{h}/diff:
+    get:
+      tags: [Hosts]
+      summary: So sánh hai snapshot của host
+      description: Bỏ `from`/`to` thì so hai snapshot gần nhất của đợt.
+      operationId: getHostDiff
+      x-min-role: viewer
+      parameters:
+        - $ref: '#/components/parameters/HostName'
+        - $ref: '#/components/parameters/BatchQuery'
+        - {name: from, in: query, description: 'Mã snapshot, ví dụ S-20261101-01.', schema: {type: string}}
+        - {name: to, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [from, to, summary, groups]
+                properties:
+                  from: {type: string}
+                  to: {type: string}
+                  summary:
+                    type: object
+                    description: Khoá là tên nhóm (Rules, Mạng, Dịch vụ, Container, Tài khoản & truy cập, Duy trì & hoạt động, Findings).
+                    additionalProperties:
+                      type: object
+                      required: [added, removed, changed]
+                      properties:
+                        added: {type: integer}
+                        removed: {type: integer}
+                        changed: {type: integer}
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, items]
+                      properties:
+                        name: {type: string}
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            required: [op, key]
+                            properties:
+                              op: {type: string, description: '"+", "-" hoặc "~".'}
+                              key: {type: string}
+                              old: {type: string}
+                              new: {type: string}
+                              kind: {type: string, description: 'Ví dụ "position".'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/hosts/{h}/reveal:
+    post:
+      tags: [Hosts]
+      summary: Hiện giá trị secret bị che
+      description: Hiện chỉ khoá `ssh_key:<id>` của bảng `access_secrets` thuộc đúng host; thao tác được ghi audit.
+      operationId: revealSecret
+      x-min-role: operator
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/HostName'
+        - $ref: '#/components/parameters/BatchQuery'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [table, key]
+              properties:
+                table: {type: string, enum: [access_secrets]}
+                key: {type: string, example: 'ssh_key:12'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [value]
+                properties:
+                  value: {type: string}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/hosts/{h}/rules/{fp}:
+    get:
+      tags: [Rules]
+      summary: Chi tiết một rule theo fingerprint
+      operationId: getRule
+      x-min-role: viewer
+      parameters:
+        - $ref: '#/components/parameters/HostName'
+        - {name: fp, in: path, required: true, description: 'Fingerprint của rule.', schema: {type: string}}
+        - $ref: '#/components/parameters/BatchQuery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RuleDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/rules/search:
+    get:
+      tags: [Rules]
+      summary: Tìm rule bằng ngôn ngữ truy vấn
+      description: |
+        `q` là biểu thức điều kiện (trường: host, chain, table, port, src, dst, proto, action, severity, policy, origin; nối AND/OR).
+        Cú pháp sai trả 400 `query_syntax` kèm `field=q` và `pos`. Cố định 10 dòng/trang.
+      operationId: searchRules
+      x-min-role: viewer
+      parameters:
+        - {name: q, in: query, schema: {type: string}}
+        - $ref: '#/components/parameters/BatchQuery'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    required: [chart]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [host, table_chain, raw, action, severity, policy, packets, fingerprint]
+                          properties:
+                            host: {type: string}
+                            table_chain: {type: string, example: 'filter:INPUT'}
+                            raw: {type: string}
+                            action: {type: string}
+                            severity: {type: string, nullable: true}
+                            policy: {type: string, nullable: true}
+                            packets: {type: integer, format: int64}
+                            fingerprint: {type: string}
+                      chart:
+                        type: array
+                        items:
+                          type: object
+                          required: [batch, count]
+                          properties:
+                            batch: {type: string}
+                            count: {type: integer}
+        '400':
+          description: Cú pháp truy vấn sai (`query_syntax`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '504':
+          description: Truy vấn quá 10 giây (`query_timeout`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/findings:
+    get:
+      tags: [Findings]
+      summary: Danh sách finding
+      operationId: listFindings
+      x-min-role: viewer
+      parameters:
+        - $ref: '#/components/parameters/BatchQuery'
+        - {name: severity, in: query, schema: {type: string}}
+        - {name: policy, in: query, schema: {type: string}}
+        - {name: group, in: query, schema: {type: string}}
+        - {name: lifecycle, in: query, description: 'Vòng đời (ví dụ new, open, closed).', schema: {type: string}}
+        - {name: host, in: query, schema: {type: string}}
+        - {name: show_whitelisted, in: query, description: '1 hoặc true để hiện cả finding đã whitelist.', schema: {type: string}}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK (mặc định 50 dòng/trang).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/Finding'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/anomalies/by-shadower:
+    get:
+      tags: [Findings]
+      summary: Anomaly gom theo rule che (shadower)
+      operationId: listAnomaliesByShadower
+      x-min-role: viewer
+      parameters:
+        - $ref: '#/components/parameters/BatchQuery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [groups, unreachable_chains]
+                properties:
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      required: [shadower_fp, host, chain, raw, count, findings]
+                      properties:
+                        shadower_fp: {type: string}
+                        host: {type: string}
+                        chain: {type: string}
+                        raw: {type: string}
+                        count: {type: integer}
+                        findings:
+                          type: array
+                          items:
+                            type: object
+                            required: [key, policy, severity, subject, title]
+                            properties:
+                              key: {type: string}
+                              policy: {type: string}
+                              severity: {$ref: '#/components/schemas/Severity'}
+                              subject: {type: string}
+                              title: {type: string}
+                  unreachable_chains:
+                    type: array
+                    items:
+                      type: object
+                      required: [host, table_chain, rules_count, note]
+                      properties:
+                        host: {type: string}
+                        table_chain: {type: string}
+                        rules_count: {type: integer}
+                        note: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/exceptions:
+    get:
+      tags: [Findings]
+      summary: Danh sách ngoại lệ (whitelist)
+      operationId: listExceptions
+      x-min-role: viewer
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK (mặc định 20 dòng/trang).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/Exception'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Findings]
+      summary: Tạo ngoại lệ cho finding
+      description: Hạn tối đa 2 năm, không ở quá khứ; mọi `finding_keys` phải tồn tại ở đợt mới nhất.
+      operationId: createException
+      x-min-role: admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [finding_keys, reason, expires_at]
+              properties:
+                finding_keys:
+                  type: array
+                  minItems: 1
+                  items: {type: string}
+                reason: {type: string}
+                expires_at: {type: string, format: date}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, example: EX-1}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/exceptions/{id}/revoke:
+    post:
+      tags: [Findings]
+      summary: Thu hồi ngoại lệ
+      operationId: revokeException
+      x-min-role: admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, example: EX-1}}
+      responses:
+        '200': {$ref: '#/components/responses/Ok'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Đã thu hồi trước đó (`already_revoked`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/graph/neighborhood:
+    get:
+      tags: [Graph]
+      summary: Lân cận của một host trong đồ thị
+      operationId: getGraphNeighborhood
+      x-min-role: viewer
+      parameters:
+        - {name: host, in: query, required: true, schema: {type: string}}
+        - {name: depth, in: query, description: 'Số bước (tối thiểu 1).', schema: {type: integer, minimum: 1, default: 1}}
+        - {name: only_high, in: query, description: 'Chỉ cạnh severity cao.', schema: {type: string}}
+        - {name: only_nat, in: query, description: 'Chỉ cạnh NAT.', schema: {type: string}}
+        - $ref: '#/components/parameters/BatchQuery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes, edges, truncated]
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, label, kind, ip, high, med, rules, data, labels]
+                      properties:
+                        id: {type: string}
+                        label: {type: string}
+                        kind: {type: string, example: host}
+                        ip: {type: string}
+                        high: {type: integer}
+                        med: {type: integer}
+                        rules: {type: integer}
+                        data: {type: string}
+                        labels:
+                          type: array
+                          items: {type: string}
+                  edges:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, source, target, label, nat, rule_fp, effectiveness, severity]
+                      properties:
+                        id: {type: string}
+                        source: {type: string}
+                        target: {type: string}
+                        label: {type: string, example: tcp/22}
+                        nat: {type: boolean}
+                        rule_fp: {type: string}
+                        effectiveness: {type: string, example: ALLOW}
+                        severity: {type: string, nullable: true}
+                  truncated: {type: boolean}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/graph/overview:
+    get:
+      tags: [Graph]
+      summary: Bố cục tổng quan của đồ thị
+      operationId: getGraphOverview
+      x-min-role: viewer
+      parameters:
+        - $ref: '#/components/parameters/BatchQuery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/graph/overview/relayout:
+    post:
+      tags: [Graph]
+      summary: Tính lại bố cục tổng quan
+      operationId: relayoutGraphOverview
+      x-min-role: operator
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - $ref: '#/components/parameters/BatchQuery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/trace:
+    post:
+      tags: [Forensic]
+      summary: Truy vết luồng gói (Forensic)
+      description: |
+        `q` gồm các điều kiện nối bằng AND: `src`, `dst` (một IP), `proto` (tcp/udp), `dport` là bắt buộc;
+        tuỳ chọn `host` (`=` hoặc LIKE) và `time` (YYYY-MM-DD HH:MM, giờ Sài Gòn).
+        `host = <tên>` cho phản hồi `mode=single`; còn lại `mode=multi` (tối đa 200 host).
+        Chỉ đọc dữ liệu snapshot đã nạp, không chạy lệnh trên host.
+      operationId: trace
+      x-min-role: viewer
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [q]
+              properties:
+                q: {type: string, example: 'src=198.51.100.7 AND dst=10.9.0.11 AND proto=tcp AND dport=22 AND host=web-a'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TraceResult'}
+        '400':
+          description: Cú pháp sai (`query_syntax`) hoặc khớp quá 200 host (`too_many_hosts`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/uploads:
+    post:
+      tags: [Ops]
+      summary: Tải lên một thư mục snapshot thành một đợt
+      description: |
+        multipart/form-data, nhiều file `.txt` trong một request. Phần không phải file `.txt` hợp lệ bị bỏ qua;
+        trùng tên file hoặc không có file hợp lệ là 400; vượt số file/dung lượng cho phép là 413 `too_large`.
+        File chỉ được lưu và xếp hàng cho Ingestion, Web không chạy bất kỳ lệnh nào trên chúng.
+      operationId: uploadSnapshots
+      x-min-role: operator
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items: {type: string, format: binary}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [batch_id, files]
+                properties:
+                  batch_id: {type: string, example: B-20261208}
+                  files: {type: integer}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413':
+          description: Vượt giới hạn số file hoặc dung lượng (`too_large`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/collect-script:
+    post:
+      tags: [Ops]
+      summary: Sinh script thu thập snapshot
+      description: Chỉ trả văn bản script cho các IP (tối đa 500); không chạy, không SSH.
+      operationId: generateCollectScript
+      x-min-role: operator
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ips]
+              properties:
+                ips:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [script]
+                properties:
+                  script: {type: string}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/ops/events:
+    get:
+      tags: [Ops]
+      summary: Sự kiện vận hành
+      operationId: listOpsEvents
+      x-min-role: operator
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK (mặc định 20 dòng/trang).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/OpsEvent'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/ops/events/{id}/ack:
+    post:
+      tags: [Ops]
+      summary: Xác nhận một sự kiện
+      description: Chỉ người đầu tiên được ghi; chỉ sự kiện mức lỗi/cảnh báo mới xác nhận được.
+      operationId: ackOpsEvent
+      x-min-role: operator
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, example: EV-1}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, event]
+                properties:
+                  ok: {type: boolean}
+                  event: {$ref: '#/components/schemas/OpsEvent'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Sự kiện không xác nhận được (`not_ackable`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/ops/status:
+    get:
+      tags: [Ops]
+      summary: Trạng thái worker, lịch dọn dẹp và đĩa inbox
+      operationId: getOpsStatus
+      x-min-role: operator
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workers, cleanup, inbox_disk, unacked_count]
+                properties:
+                  workers:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, status, processed_24h, mem_mb]
+                      properties:
+                        name: {type: string}
+                        status: {type: string}
+                        processed_24h: {type: integer}
+                        mem_mb: {type: integer}
+                  cleanup:
+                    type: object
+                    required: [enabled, next_run]
+                    properties:
+                      enabled: {type: boolean}
+                      next_run: {type: string}
+                  inbox_disk:
+                    type: object
+                    required: [used_gb, total_gb]
+                    properties:
+                      used_gb: {type: number}
+                      total_gb: {type: number}
+                  unacked_count: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/ops/cleanup-toggle:
+    post:
+      tags: [Ops]
+      summary: Bật/tắt lịch dọn dẹp hằng ngày
+      operationId: toggleCleanup
+      x-min-role: operator
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: {type: boolean}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled]
+                properties:
+                  enabled: {type: boolean}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/risk-config:
+    get:
+      tags: [RiskConfig]
+      summary: Cấu hình rủi ro đang áp dụng và bản nháp
+      description: Bản nháp chỉ hiện cho admin (viewer/operator nhận `draft = null`).
+      operationId: getRiskConfig
+      x-min-role: viewer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RiskConfigState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/risk-config/draft:
+    put:
+      tags: [RiskConfig]
+      summary: Lưu bản nháp cấu hình rủi ro
+      operationId: saveRiskConfigDraft
+      x-min-role: admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: {$ref: '#/components/schemas/RiskConfigContent'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RiskConfigState'}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/risk-config/apply:
+    post:
+      tags: [RiskConfig]
+      summary: Áp dụng bản nháp thành phiên bản mới
+      operationId: applyRiskConfig
+      x-min-role: admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RiskConfigState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: Chưa có bản nháp (`no_draft`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: itable_session
+      description: Cookie phiên do `POST /api/login` đặt (HttpOnly, SameSite=Strict).
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: |
+        Bắt buộc với mọi request ghi (trừ login). Lấy từ trường `csrf` của `login` hoặc `GET /api/me`.
+        Dùng cùng `sessionCookie` (khai báo cả hai trong `security`).
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Số trang, từ 1.
+      schema: {type: integer, minimum: 1, default: 1}
+    PageSize:
+      name: page_size
+      in: query
+      description: Số dòng mỗi trang, kẹp 1..200 (mặc định tuỳ endpoint).
+      schema: {type: integer, minimum: 1, maximum: 200}
+    BatchQuery:
+      name: batch
+      in: query
+      description: Mã đợt; bỏ trống = đợt mới nhất.
+      schema: {type: string, example: B-20261208}
+    BatchId:
+      name: id
+      in: path
+      required: true
+      description: Mã đợt.
+      schema: {type: string, example: B-20261208}
+    HostName:
+      name: h
+      in: path
+      required: true
+      description: Tên host.
+      schema: {type: string, example: web-a}
+    UserId:
+      name: id
+      in: path
+      required: true
+      description: 'Mã tài khoản dạng u<số>.'
+      schema: {type: string, example: u2}
+  responses:
+    Ok:
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok]
+            properties:
+              ok: {type: boolean}
+    UserWrapped:
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [user]
+            properties:
+              user: {$ref: '#/components/schemas/User'}
+    Unauthorized:
+      description: Chưa đăng nhập hoặc phiên hết hạn (`unauthorized`).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: Thiếu quyền (`forbidden`), phải đổi mật khẩu trước (`must_change_password`) hoặc CSRF sai (`csrf_invalid`).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: Không tìm thấy (`not_found`).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    ValidationError:
+      description: Dữ liệu không hợp lệ (`validation_error` và các mã chuyên biệt); `field` chỉ trường lỗi.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    DbDown:
+      description: Cơ sở dữ liệu chưa sẵn sàng (`db_down`).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string, example: validation_error}
+            message: {type: string}
+            field: {type: string}
+            pos: {type: integer, description: 'Vị trí ký tự lỗi (với `query_syntax`).'}
+    Role:
+      type: string
+      enum: [viewer, operator, admin]
+    Severity:
+      type: string
+      enum: [Critical, High, Medium, Low, Info]
+    PageEnvelope:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items: {type: array, items: {}}
+        total: {type: integer}
+        page: {type: integer}
+        page_size: {type: integer}
+    User:
+      type: object
+      required: [id, username, full_name, role, last_login, status, must_change, locked_minutes, disabled]
+      properties:
+        id: {type: string, example: u1}
+        username: {type: string}
+        full_name: {type: string}
+        role: {$ref: '#/components/schemas/Role'}
+        last_login: {type: string, nullable: true}
+        status:
+          type: string
+          description: Ưu tiên disabled > temp_locked > must_change > active.
+          enum: [active, must_change, temp_locked, disabled]
+        must_change: {type: boolean}
+        locked_minutes: {type: integer}
+        disabled: {type: boolean}
+    AuditRow:
+      type: object
+      required: [id, at, actor, role, action, object, result, ip]
+      properties:
+        id: {type: string, example: AU-1}
+        at: {type: string}
+        actor: {type: string}
+        role: {type: string}
+        action: {type: string}
+        object: {type: string}
+        result: {type: string, enum: [ok, denied, error]}
+        ip: {type: string}
+    Batch:
+      type: object
+      required: [id, name, completed_at, host_count, is_latest, risk_version]
+      properties:
+        id: {type: string, example: B-20261208}
+        name: {type: string}
+        completed_at: {type: string, nullable: true}
+        host_count: {type: integer}
+        is_latest: {type: boolean}
+        risk_version: {type: string, example: v1}
+    BatchFile:
+      type: object
+      required: [id, server, status, attempts, error_type, last_error, requeueable]
+      properties:
+        id: {type: string, example: BF-1}
+        server: {type: string, example: 'web-a (10.9.0.11)'}
+        status: {type: string}
+        attempts: {type: integer}
+        error_type: {type: string, nullable: true}
+        last_error: {type: string, nullable: true}
+        requeueable: {type: boolean}
+    Host:
+      type: object
+      required: [host, ip, score, band, critical, high, med, rules, labels, snapshot_at, data, reanalyzed_at, reanalyzing]
+      properties:
+        host: {type: string}
+        ip: {type: string}
+        score: {type: integer}
+        band: {type: string, example: Critical}
+        critical: {type: integer}
+        high: {type: integer}
+        med: {type: integer}
+        rules: {type: integer}
+        labels:
+          type: array
+          items: {type: string}
+        snapshot_at: {type: string, nullable: true}
+        data: {type: string, description: 'Mức đầy đủ dữ liệu', example: full}
+        reanalyzed_at: {type: string, nullable: true}
+        reanalyzing: {type: boolean}
+    TabBlock:
+      type: object
+      required: [title, columns, rows]
+      properties:
+        title: {type: string}
+        columns:
+          type: array
+          items: {type: string}
+        rows:
+          type: array
+          items:
+            type: array
+            items: {type: string}
+        table: {type: string, description: 'Bảng nguồn (ví dụ access_secrets) khi có cột bị che.'}
+        masked_cols:
+          type: array
+          items: {type: integer}
+    RuleDetail:
+      type: object
+      required: [fp, host, table, chain, pos, raw, understood, action, severity, policy, packets, bytes, ports, src, dst, proto, origin, disables_count, shadowed_by, jump_path, title, snapshot, findings, disables_rules, counters, history]
+      properties:
+        fp: {type: string}
+        host: {type: string}
+        table: {type: string}
+        chain: {type: string}
+        pos: {type: integer}
+        raw: {type: string}
+        understood: {type: string}
+        action: {type: string}
+        severity: {type: string, nullable: true}
+        policy: {type: string, nullable: true}
+        packets: {type: integer, format: int64}
+        bytes: {type: integer, format: int64}
+        ports:
+          type: array
+          items: {type: string}
+        src: {type: string}
+        dst: {type: string}
+        proto: {type: string}
+        origin: {type: string}
+        disables_count: {type: integer}
+        shadowed_by:
+          type: array
+          items:
+            type: object
+            required: [fp, chain, raw]
+            properties:
+              fp: {type: string}
+              chain: {type: string}
+              raw: {type: string}
+        jump_path:
+          type: array
+          items: {type: string}
+        title: {type: string}
+        snapshot: {type: string}
+        findings:
+          type: array
+          items: {type: object, additionalProperties: true}
+        disables_rules:
+          type: array
+          items:
+            type: object
+            required: [fp, finding_key, policy, severity, chain, raw, title]
+            properties:
+              fp: {type: string}
+              finding_key: {type: string}
+              policy: {type: string}
+              severity: {type: string}
+              chain: {type: string}
+              raw: {type: string}
+              title: {type: string}
+        counters:
+          type: object
+          properties:
+            packets: {type: integer, format: int64}
+            bytes: {type: integer, format: int64}
+        history:
+          type: array
+          items: {type: string}
+    Finding:
+      type: object
+      required: [key, host, ip, policy, severity, group, subject, title, rule_fp, lifecycle, open_batches, whitelisted, past_note, evidence, secondary, history]
+      properties:
+        key: {type: string}
+        host: {type: string}
+        ip: {type: string}
+        policy: {type: string, example: PUB-MGMT}
+        severity: {$ref: '#/components/schemas/Severity'}
+        group: {type: string, example: exposure}
+        subject: {type: string, example: 'filter:INPUT#2'}
+        title: {type: string}
+        rule_fp: {type: string}
+        shadower_fp: {type: string, description: 'Chỉ có với finding dạng anomaly bị che.'}
+        lifecycle: {type: string, example: new}
+        open_batches: {type: integer}
+        whitelisted: {type: boolean}
+        past_note: {type: string, nullable: true}
+        evidence:
+          type: array
+          items:
+            type: object
+            required: [role, label, data]
+            properties:
+              role: {type: string}
+              label: {type: string}
+              data: {type: object, additionalProperties: true, description: 'Nội dung tự do theo loại evidence.'}
+        secondary:
+          type: array
+          items:
+            type: object
+            required: [key, policy, severity, summary]
+            properties:
+              key: {type: string}
+              policy: {type: string}
+              severity: {$ref: '#/components/schemas/Severity'}
+              summary: {type: string}
+        history:
+          type: object
+          required: [cells, events]
+          properties:
+            cells:
+              type: array
+              items: {type: string, example: open}
+            events:
+              type: array
+              items:
+                type: object
+                required: [at, text]
+                properties:
+                  at: {type: string}
+                  text: {type: string}
+    Exception:
+      type: object
+      required: [id, finding_keys, host, policy, reason, created_by, valid_from_batch, expires_at, revoked_at, revoked_by]
+      properties:
+        id: {type: string, example: EX-1}
+        finding_keys:
+          type: array
+          items: {type: string}
+        host: {type: string}
+        policy: {type: string}
+        reason: {type: string}
+        created_by: {type: string}
+        valid_from_batch: {type: string}
+        expires_at: {type: string, format: date}
+        revoked_at: {type: string, nullable: true}
+        revoked_by: {type: string, nullable: true}
+    GraphOverview:
+      type: object
+      required: [total_nodes, clusters, nodes, edges]
+      properties:
+        total_nodes: {type: integer}
+        clusters:
+          type: array
+          items:
+            type: object
+            required: [name, cx, cy, r, count, highCount, totalNodes]
+            properties:
+              name: {type: string}
+              cx: {type: number}
+              cy: {type: number}
+              r: {type: number}
+              count: {type: integer}
+              highCount: {type: integer}
+              totalNodes: {type: integer}
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [id, ip, cluster, x, y, high, med, rules, data, labels, named]
+            properties:
+              id: {type: string}
+              ip: {type: string}
+              cluster: {type: string}
+              x: {type: number}
+              y: {type: number}
+              high: {type: integer}
+              med: {type: integer}
+              rules: {type: integer}
+              data: {type: string}
+              labels:
+                type: array
+                items: {type: string}
+              named: {type: boolean}
+        edges:
+          type: array
+          items:
+            type: object
+            required: [source, target, severity, nat]
+            properties:
+              source: {type: string}
+              target: {type: string}
+              severity: {type: string, nullable: true}
+              nat: {type: boolean}
+    TraceResult:
+      type: object
+      required: [mode]
+      properties:
+        mode: {type: string, enum: [single, multi]}
+        host: {type: string}
+        ip: {type: string}
+        verdict: {type: string, example: ALLOW}
+        nat: {type: object, nullable: true, additionalProperties: true}
+        confidence: {type: string, example: full}
+        reasons:
+          type: array
+          items: {type: string}
+        steps:
+          type: array
+          items:
+            type: object
+            required: [fingerprint, chain, action, raw]
+            properties:
+              fingerprint: {type: string}
+              chain: {type: string}
+              action: {type: string}
+              raw: {type: string}
+        on_host:
+          type: object
+          description: Thông tin trên host (interface, container, socket, process, file, flows) khi `mode=single`.
+          additionalProperties: true
+        query_params:
+          type: object
+          additionalProperties: true
+        rows:
+          type: array
+          description: Kết quả từng host khi `mode=multi`.
+          items:
+            type: object
+            required: [host, ip, verdict, nat, confidence, deciding_rule, fp]
+            properties:
+              host: {type: string}
+              ip: {type: string}
+              verdict: {type: string}
+              nat: {type: object, nullable: true, additionalProperties: true}
+              confidence: {type: string}
+              deciding_rule: {type: string}
+              fp: {type: string}
+    OpsEvent:
+      type: object
+      required: [id, level, message, at, ack_by, ack_at]
+      properties:
+        id: {type: string, example: EV-1}
+        level: {type: string, example: High}
+        message: {type: string}
+        at: {type: string}
+        ack_by: {type: string, nullable: true}
+        ack_at: {type: string, nullable: true}
+    RiskConfigContent:
+      type: object
+      required: [policy_severities, sensitive_ports, tunnel_controlled, thresholds, weights, bands]
+      properties:
+        policy_severities:
+          type: array
+          items:
+            type: object
+            required: [code, group, severity]
+            properties:
+              code: {type: string, example: PUB-MGMT}
+              group: {type: string, example: exposure}
+              severity: {$ref: '#/components/schemas/Severity'}
+        sensitive_ports: {type: string, example: '22,3306'}
+        tunnel_controlled: {type: string}
+        thresholds:
+          type: object
+          required: [pub_wide_prefix, broad_prefix, broad_iprange, max_ports_per_source, stale_snapshot_hours]
+          properties:
+            pub_wide_prefix: {type: integer}
+            broad_prefix: {type: integer}
+            broad_iprange: {type: integer}
+            max_ports_per_source: {type: integer}
+            stale_snapshot_hours: {type: integer}
+        weights:
+          type: object
+          description: Trọng số điểm theo severity (Critical, High, Medium, Low, Info).
+          additionalProperties: {type: integer}
+        bands:
+          type: object
+          required: [medium_min, high_min, critical_min]
+          properties:
+            medium_min: {type: integer}
+            high_min: {type: integer}
+            critical_min: {type: integer}
+    RiskConfigState:
+      type: object
+      required: [active, draft]
+      properties:
+        active:
+          type: object
+          required: [version, updated_by, updated_at, content]
+          properties:
+            version: {type: integer}
+            updated_by: {type: string}
+            updated_at: {type: string}
+            content: {$ref: '#/components/schemas/RiskConfigContent'}
+        draft:
+          type: object
+          nullable: true
+          required: [updated_by, updated_at, content]
+          properties:
+            updated_by: {type: string}
+            updated_at: {type: string}
+            content: {$ref: '#/components/schemas/RiskConfigContent'}

@@ -18,3 +18,4 @@ claude/
 # Secret và gói image của deploy (M10): chỉ .env.example được commit
 .env
 *.tar
+*.egg-info/

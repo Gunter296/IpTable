@@ -1,0 +1,15 @@
+# Phụ thuộc Python của ItableV2 (parser, loader, ingest). Cài từ thư mục gốc repo:
+#   python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+# Cần Python >= 3.11. Phụ thuộc test (pytest) nằm ở requirements-dev.txt.
+
+# Phụ thuộc chạy (gộp từ pyproject.toml của ba gói; dùng ~= để nhận bản vá nhưng không nhảy bản lớn).
+pydantic~=2.9
+jsonschema~=4.23
+psycopg[binary]~=3.2
+PyYAML~=6.0
+psutil~=6.0
+
+# Ba gói của repo, cài ở chế độ editable theo thứ tự phụ thuộc: parser <- loader <- ingest.
+-e ./parser
+-e ./loader
+-e ./ingest
