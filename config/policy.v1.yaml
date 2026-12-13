@@ -1,6 +1,6 @@
 # Cấu hình policy ItableV2 (D-027). Không có khối private_ranges (D-133).
 # sha256 của cấu hình = SHA-256 canonical JSON của nội dung này (D-217), không phải byte file.
-version: "1.0"
+version: "1.1"
 
 # Port quản trị/nhạy cảm (policy catalog mục 3). Cặp [thấp, cao].
 sensitive_ports:
@@ -53,10 +53,10 @@ policies:
   IPV6-BYPASS: {enabled: true}
   FORWARD-OPEN: {enabled: true}
   FORWARD-LATERAL: {enabled: true}
-  SHADOWED: {enabled: true}
-  DEAD-AFTER-DROP: {enabled: true}
+  SHADOWED: {enabled: true, group: anomaly, origin_scope: user, severity: {blocked_rule_ineffective: high, allowed_rule_ineffective: medium}}
+  DEAD-AFTER-DROP: {enabled: true, group: anomaly, origin_scope: user, severity: medium}
   DRIFT: {enabled: true, severity: low}
-  REDUNDANT: {enabled: true}
+  REDUNDANT: {enabled: true, group: anomaly, origin_scope: user, severity: low}
   DUPLICATE: {enabled: true}
   CAPTURE-INCOMPLETE: {enabled: true}
   COLLECTION-FAILED: {enabled: true}

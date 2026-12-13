@@ -24,6 +24,8 @@
         "additionalProperties": false,
         "properties": {
           "enabled": { "type": "boolean" },
+          "group": { "type": "string", "minLength": 1 },
+          "origin_scope": { "enum": ["user", "any"] },
           "severity": {
             "oneOf": [
               { "enum": ["critical", "high", "medium", "low", "info"] },

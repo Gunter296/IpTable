@@ -27,8 +27,12 @@ var defaultDisabled = map[string]bool{"STALE": true, "K8S-CONTROL-PLANE": true}
 
 // PolicySetting là cấu hình của một policy.
 type PolicySetting struct {
-	Enabled  bool
-	Severity string
+	Enabled bool
+	// Severity là mức chung (dạng chuỗi); SeverityBy là mức theo chiều (dạng object, D-136).
+	Severity    string
+	SeverityBy  map[string]string
+	Group       string
+	OriginScope string
 }
 
 // Config là cấu hình policy đã nạp.
@@ -44,8 +48,10 @@ type rawConfig struct {
 	Version        string              `json:"version"`
 	SensitivePorts map[string][][2]int `json:"sensitive_ports"`
 	Policies       map[string]struct {
-		Enabled  *bool `json:"enabled"`
-		Severity any   `json:"severity"`
+		Enabled     *bool  `json:"enabled"`
+		Severity    any    `json:"severity"`
+		Group       string `json:"group"`
+		OriginScope string `json:"origin_scope"`
 	} `json:"policies"`
 }
 
@@ -110,13 +116,58 @@ func build(generic any, body []byte) (*Config, error) {
 		if p.Enabled != nil {
 			s.Enabled = *p.Enabled
 		}
-		if sev, ok := p.Severity.(string); ok {
-			s.Severity = sev
-		}
+		s.Group, s.OriginScope = p.Group, p.OriginScope
+		s.Severity, s.SeverityBy = parseSeverity(p.Severity)
 		c.Policies[code] = s
 	}
 	return c, nil
 }
+
+// parseSeverity tách severity dạng chuỗi hoặc object theo chiều.
+func parseSeverity(v any) (string, map[string]string) {
+	switch x := v.(type) {
+	case string:
+		return x, nil
+	case map[string]any:
+		by := map[string]string{}
+		for k, e := range x {
+			if str, ok := e.(string); ok {
+				by[k] = str
+			}
+		}
+		return "", by
+	}
+	return "", nil
+}
+
+// defaultSeverity là mức mặc định của nhóm quan hệ rule khi file cấu hình không khai (spec mục 7).
+var defaultSeverity = map[string]map[string]string{
+	"SHADOWED":        {"blocked_rule_ineffective": "high", "allowed_rule_ineffective": "medium"},
+	"DEAD-AFTER-DROP": {"": "medium"},
+	"REDUNDANT":       {"": "low"},
+}
+
+// SeverityFor trả severity của policy theo chiều dir: object theo chiều nếu có, rồi chuỗi chung, rồi mặc định.
+func (c *Config) SeverityFor(code, dir string) string {
+	if s, ok := c.Policies[code]; ok {
+		if v := s.SeverityBy[dir]; v != "" {
+			return v
+		}
+		if s.Severity != "" {
+			return s.Severity
+		}
+	}
+	if d, ok := defaultSeverity[code]; ok {
+		if v := d[dir]; v != "" {
+			return v
+		}
+		return d[""]
+	}
+	return ""
+}
+
+// Group trả nhóm hiển thị của policy ("anomaly", ...), rỗng nếu không khai.
+func (c *Config) Group(code string) string { return c.Policies[code].Group }
 
 // Enabled cho biết policy có chạy không; thiếu cấu hình thì mặc định bật trừ STALE và K8S-CONTROL-PLANE.
 func (c *Config) Enabled(code string) bool {

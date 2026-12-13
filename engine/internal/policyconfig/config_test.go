@@ -124,3 +124,62 @@ func TestOrder_KnownBeforeUnknown(t *testing.T) {
 		t.Fatal("thứ tự policy sai")
 	}
 }
+
+func TestSeverityFor_Object(t *testing.T) {
+	c, err := Load(writeYAML(t, `version: "1.1"
+policies:
+  SHADOWED: {enabled: true, group: anomaly, origin_scope: user, severity: {blocked_rule_ineffective: high, allowed_rule_ineffective: medium}}
+`), schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.SeverityFor("SHADOWED", "blocked_rule_ineffective"); got != "high" {
+		t.Fatalf("blocked = %q", got)
+	}
+	if got := c.SeverityFor("SHADOWED", "allowed_rule_ineffective"); got != "medium" {
+		t.Fatalf("allowed = %q", got)
+	}
+}
+
+func TestSeverityFor_StringFallback(t *testing.T) {
+	c, err := Load(writeYAML(t, "version: \"1.1\"\npolicies:\n  REDUNDANT: {severity: low}\n"), schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.SeverityFor("REDUNDANT", "x"); got != "low" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestSeverityFor_DefaultWhenUnconfigured(t *testing.T) {
+	c, err := Load(writeYAML(t, "version: \"1.1\"\n"), schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.SeverityFor("SHADOWED", "blocked_rule_ineffective") != "high" ||
+		c.SeverityFor("SHADOWED", "allowed_rule_ineffective") != "medium" ||
+		c.SeverityFor("DEAD-AFTER-DROP", "") != "medium" || c.SeverityFor("REDUNDANT", "") != "low" {
+		t.Fatal("mặc định sai")
+	}
+}
+
+func TestGroup_Anomaly(t *testing.T) {
+	c, err := Load("../../../config/policy.v1.yaml", schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range []string{"SHADOWED", "DEAD-AFTER-DROP", "REDUNDANT"} {
+		if c.Group(code) != "anomaly" {
+			t.Fatalf("%s group = %q", code, c.Group(code))
+		}
+	}
+	if c.Version != "1.1" {
+		t.Fatalf("version = %q", c.Version)
+	}
+}
+
+func TestLoad_Version10StillAccepted(t *testing.T) {
+	if _, err := Load(writeYAML(t, "version: \"1.0\"\n"), schemaPath); err != nil {
+		t.Fatal(err)
+	}
+}
