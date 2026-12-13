@@ -11,6 +11,9 @@
 | [api.md](api.md) | Giới thiệu API, cookie/CSRF, quy ước lỗi, phân trang |
 | [api/openapi.yaml](api/openapi.yaml) | Đặc tả OpenAPI 3.0.3 của `itable-web` (42 endpoint + `/healthz`) |
 | [api/index.html](api/index.html) | Swagger UI nạp `openapi.yaml` (chỉ để xem; cần Internet để tải swagger-ui-dist từ CDN) |
-| [flow.html](flow.html) | Sơ đồ luồng chạy và tiến độ (HTML tĩnh) |
+| [diagrams/overview.architecture.html](diagrams/overview.architecture.html) | Kiến trúc tổng quát (tương tác; bấm node để sang sơ đồ con) |
+| [diagrams/dataflow.html](diagrams/dataflow.html) | Đường đi dữ liệu từ snapshot đến finding/edge |
+| [diagrams/ingest-sequence.html](diagrams/ingest-sequence.html) | Trình tự nạp một đợt |
+| [diagrams/graph.html](diagrams/graph.html) | Đồ thị mã dựng bằng graphify (nặng ~6 MB) |
 
 Xem Swagger UI cục bộ: `cd docs/api && python3 -m http.server 8000` rồi mở `http://127.0.0.1:8000/`.
