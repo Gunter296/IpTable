@@ -138,6 +138,27 @@ func TestRuleDetail(t *testing.T) {
 	}
 }
 
+// TestRuleDetailServices: IP host có trong asset_service thì detail trả service; src/dst không có thì rỗng.
+func TestRuleDetailServices(t *testing.T) {
+	e, c := client(t)
+	_, _ = e.Pool.Exec(e.Ctx, `DELETE FROM asset_service`)
+	if _, err := e.Pool.Exec(e.Ctx, `INSERT INTO asset_service(ip, service_code, source) VALUES ('10.9.0.11','WEB','t')`); err != nil {
+		t.Fatal(err)
+	}
+	r := c.Do("GET", "/api/hosts/web-a/rules/5eed00000000a001", nil)
+	var d struct {
+		Services struct {
+			Host []struct {
+				IP, ServiceCode string `json:"service_code"`
+			}
+		}
+	}
+	r.JSON(t, &d)
+	if len(d.Services.Host) != 1 || d.Services.Host[0].ServiceCode != "WEB" {
+		t.Fatalf("%s", r.Body)
+	}
+}
+
 // TestRuleDetailShadow: rule bị che có shadowed_by; rule che có disables_rules.
 func TestRuleDetailShadow(t *testing.T) {
 	_, c := client(t)

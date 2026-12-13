@@ -163,3 +163,33 @@ func (s *Store) List(ctx context.Context) (Summary, error) {
 	}
 	return sum, rows.Err()
 }
+
+// maxLookup là số dòng tối đa Lookup trả cho một IP/dải.
+const maxLookup = 50
+
+// Lookup trả các dòng danh bạ nằm trong target (IP đơn hoặc CIDR), tối đa maxLookup dòng.
+// target không phải IP/CIDR (any, dải iprange, nhiều giá trị...) thì trả rỗng: chỉ hiện nơi có service.
+func Lookup(ctx context.Context, pool *pgxpool.Pool, target string) ([]Asset, error) {
+	out := []Asset{}
+	target = strings.TrimSpace(target)
+	if p, err := netip.ParsePrefix(target); err == nil {
+		target = p.String()
+	} else if a, err := netip.ParseAddr(target); err == nil {
+		target = a.Unmap().String()
+	} else {
+		return out, nil
+	}
+	rows, err := pool.Query(ctx, `SELECT host(ip), service_code, service_name, purpose FROM asset_service WHERE ip <<= $1::inet ORDER BY ip LIMIT $2`, target, maxLookup)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var a Asset
+		if err = rows.Scan(&a.IP, &a.ServiceCode, &a.ServiceName, &a.Purpose); err != nil {
+			return out, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
