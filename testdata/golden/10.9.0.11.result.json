@@ -299,6 +299,41 @@
         {
           "data": {
             "cidrs": [
+              "10.20.30.128/25",
+              "10.20.30.64/26"
+            ],
+            "part": "priv"
+          },
+          "detail": "CIDR private: 10.20.30.128/25, 10.20.30.64/26",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "41b96327d3dd28474f068d88",
+      "message": "Nguồn private được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "BROAD-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "file_line": 35,
+          "fingerprint": "0e5771df8393f6a0",
+          "occurrence": 1,
+          "position": 4,
+          "raw": "-A INPUT -s 10.20.30.0/24 -p tcp -m tcp --dport 3306 -j ACCEPT",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
               "192.0.2.0/24"
             ]
           },
