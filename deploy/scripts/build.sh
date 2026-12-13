@@ -7,9 +7,7 @@ export ITABLE_TAG="${ITABLE_TAG:-demo}"
 # POSTGRES_PASSWORD chỉ cần để compose nội suy được khi build; giá trị không vào image.
 export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-build-only}"
 
-# Frontend tĩnh phải có sẵn (web/static do tools/build_static.sh dựng); thiếu vendor/ thì tải bản ghim.
-[ -f "$ROOT/web/static/index.html" ] || { echo "thiếu web/static/index.html: chạy tools/build_static.sh <prototype> trước" >&2; exit 1; }
-[ -d "$ROOT/web/static/vendor" ] || "$ROOT/tools/vendor.sh"
+# Frontend được dựng trong Dockerfile (stage static: vendor.sh + build_static.sh từ web/frontend, D-257); máy build cần mạng.
 
 cd "$ROOT/deploy"
 docker compose -f docker-compose.yml -f docker-compose.build.yml build

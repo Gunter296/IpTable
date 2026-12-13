@@ -9,7 +9,7 @@ Frontend dựng từ prototype `prototype/` (hợp đồng API = mock-api.js, D-
 - Sơ đồ luồng chạy: `docs/diagrams/frontend-flow.html`.
 
 ## Dựng bản chạy
-`tools/vendor.sh` (cần mạng) -> `tools/build_static.sh` (nguồn mặc định `web/frontend`) -> build image Web. `web/static/` và `vendor/` không commit.
+Stage `static` trong `deploy/web.Dockerfile` chạy `tools/vendor.sh` (cần mạng) rồi `tools/build_static.sh` (nguồn `web/frontend`), D-257; không cần chạy tay trước `up -d --build`. `web/static/` và `vendor/` không commit.
 
 ## Khác prototype
 - Bỏ khung thử vai trò/500, tài khoản mẫu; thay `DB.*` bằng API; đợt nạp từ `GET /api/batches`; chưa có đợt thì hiện banner "Chưa có đợt dữ liệu nào".
