@@ -2,6 +2,7 @@
   "edges": [
     {
       "blocked_by": [],
+      "confidence": "partial",
       "dport": [
         [
           22,
@@ -35,6 +36,7 @@
     },
     {
       "blocked_by": [],
+      "confidence": "partial",
       "dport": [
         [
           3306,
@@ -68,13 +70,56 @@
     }
   ],
   "engine_version": "0.1.0",
-  "findings": [],
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "captured": 3,
+            "expected": 9
+          },
+          "detail": "số rule kỳ vọng / thu được",
+          "kind": "count"
+        },
+        {
+          "detail": "nguồn đã dùng: IPTABLES_SAVE",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "fe7a5a9dc3a70251b44b1cce",
+      "message": "Dữ liệu thu thập thiếu rule ở ip/filter",
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "primary": true,
+      "primary_key": null,
+      "severity": "info",
+      "subject": {
+        "family": "ip",
+        "scope": "host",
+        "table": "filter"
+      }
+    }
+  ],
   "input_hash": "62af13d0822dcba9bb50767a15d3dfa23eff62cbb6540f673017777cd149c78e",
   "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
   "ruleset_version_id": null,
   "schema_version": "engine-result/1.0",
   "server_ip": "10.9.0.13",
   "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    },
     {
       "missing_sections": [
         {

@@ -21,6 +21,9 @@ func (*PubMgmt) Required() []string { return []string{SecRulesetIP, SecRoutes} }
 // OriginScope: PUB-MGMT áp cho mọi origin_tag (D-005).
 func (*PubMgmt) OriginScope() []string { return nil }
 
+// DependsOnReach: PUB-MGMT dùng nguồn hiệu lực (reach) nên partial khi bất kỳ table nào của family thiếu (D-152).
+func (*PubMgmt) DependsOnReach(string) bool { return true }
+
 // Evaluate duyệt hook input của từng family và sinh finding cho ACCEPT từ nguồn public tới port nhạy cảm.
 func (p *PubMgmt) Evaluate(ctx *Context) []model.Finding {
 	out := []model.Finding{}
@@ -60,7 +63,7 @@ func (p *PubMgmt) visitFinding(ctx *Context, fam string, v walk.Visit) (model.Fi
 		return model.Finding{}, false
 	}
 	conf := "full"
-	if partial || familyIncomplete(ctx, fam) {
+	if partial {
 		conf = "partial"
 	}
 	ev := pubEvidence(ctx, fam, v, pub)
@@ -144,16 +147,6 @@ func routedSet(ctx *Context, fam string) netset.PrefixSet {
 		ps = append(ps, pf)
 	}
 	return netset.FromPrefixes(ps)
-}
-
-// familyIncomplete cho biết có table nào của family bị CAPTURE-INCOMPLETE (D-152, policy "tới được").
-func familyIncomplete(ctx *Context, fam string) bool {
-	for _, c := range ctx.In.Context.Capture {
-		if c.Family == fam && c.ExpectedRules != nil && c.CapturedRules != nil && *c.CapturedRules < *c.ExpectedRules {
-			return true
-		}
-	}
-	return false
 }
 
 // pubEvidence dựng evidence: danh sách CIDR public và các lệnh jump trên đường đi.

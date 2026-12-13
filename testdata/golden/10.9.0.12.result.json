@@ -2,6 +2,7 @@
   "edges": [
     {
       "blocked_by": [],
+      "confidence": "full",
       "dport": [
         [
           22,
@@ -35,6 +36,7 @@
     },
     {
       "blocked_by": [],
+      "confidence": "full",
       "dport": [
         [
           443,
@@ -68,6 +70,7 @@
     },
     {
       "blocked_by": [],
+      "confidence": "full",
       "dport": [
         [
           5432,
@@ -101,6 +104,7 @@
     },
     {
       "blocked_by": [],
+      "confidence": "full",
       "dport": [
         [
           22,
@@ -134,6 +138,7 @@
     },
     {
       "blocked_by": [],
+      "confidence": "full",
       "dport": [
         [
           22,
@@ -282,6 +287,21 @@
   "ruleset_version_id": null,
   "schema_version": "engine-result/1.0",
   "server_ip": "10.9.0.12",
-  "skipped": [],
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    }
+  ],
   "snapshot_id": null
 }

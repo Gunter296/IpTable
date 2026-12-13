@@ -1,0 +1,78 @@
+{
+  "schema_version": "engine-input/1.1",
+  "server": {
+    "ip": "192.0.2.30"
+  },
+  "snapshot": {
+    "snapshot_id": 1,
+    "collected_at": "2026-12-09T00:00:00Z",
+    "ruleset_version_id": 1
+  },
+  "policy_config": {
+    "version": "1.1",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "section_status": {
+    "IPTABLES_COMPLETENESS": "ok",
+    "ROUTES": "ok",
+    "RULESET_RUNTIME_ip": "ok",
+    "RULESET_RUNTIME_ip6": "ok"
+  },
+  "rulesets": [
+    {
+      "schema_version": "canonical-ruleset/1.0",
+      "server_ip": "192.0.2.30",
+      "collected_at": "2026-12-09T00:00:00Z",
+      "source": {
+        "backend": "nft",
+        "origin": "runtime",
+        "section_code": "NFTABLES_JSON",
+        "family_scope": "both"
+      },
+      "capture_quality": {
+        "status": "complete"
+      },
+      "chains": [
+        {
+          "family": "inet",
+          "table": "filter",
+          "name": "input",
+          "builtin": true,
+          "hook": "input",
+          "priority": 0,
+          "policy": "accept",
+          "origin_tag": "user",
+          "rules": []
+        }
+      ],
+      "sets": []
+    }
+  ],
+  "persistent_rulesets": [],
+  "context": {
+    "interfaces": [],
+    "routes": [],
+    "ip_rules": [],
+    "listens": [],
+    "sysctl": {
+      "ip_forward": null,
+      "ipv6_forward": null,
+      "disable_ipv6": null,
+      "bridge_nf_call_iptables": null,
+      "bridge_nf_call_ip6tables": null
+    },
+    "docker_publish": [],
+    "capture": [
+      {
+        "family": "ip",
+        "table": "filter",
+        "expected_rules": 5,
+        "captured_rules": 4
+      }
+    ],
+    "processes": []
+  },
+  "derived": {
+    "k8s_node_ranges": null
+  }
+}

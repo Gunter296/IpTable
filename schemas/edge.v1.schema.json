@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://itablev2.local/schemas/edge.v1.schema.json",
-  "title": "ItableV2 Edge v1",
-  "description": "Cạnh đồ thị theo engine-input spec 9.2 (D-028, D-029): một rule ACCEPT có hiệu lực cho lưu lượng đi vào server.",
+  "title": "ItableV2 Edge v1.1",
+  "description": "Cạnh đồ thị theo engine-input spec 9.2 (D-028, D-029; 1.1 thêm confidence theo D-249 H4, bản 1.0 không có confidence vẫn hợp lệ): một rule ACCEPT có hiệu lực cho lưu lượng đi vào server.",
   "type": "object",
   "additionalProperties": false,
   "required": ["edge_key", "kind", "family", "src", "src_neg", "in_if", "dst", "proto", "dport", "publish_target", "effectiveness", "blocked_by", "rule", "path", "origin_tag"],
@@ -30,6 +30,7 @@
       }
     },
     "effectiveness": { "enum": ["effective", "partial", "uncertain"] },
+    "confidence": { "enum": ["full", "partial"], "description": "edge/1.1: partial khi dữ liệu thu thập của family bị thiếu (D-152)." },
     "blocked_by": {
       "type": "array",
       "items": {

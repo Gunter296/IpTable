@@ -1,0 +1,174 @@
+{
+  "schema_version": "engine-input/1.1",
+  "server": {
+    "ip": "192.0.2.30"
+  },
+  "snapshot": {
+    "snapshot_id": 1,
+    "collected_at": "2026-12-09T00:00:00Z",
+    "ruleset_version_id": 1
+  },
+  "policy_config": {
+    "version": "1.1",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "section_status": {
+    "PERSISTENT_IPTABLES": "ok",
+    "ROUTES": "ok",
+    "RULESET_RUNTIME_ip": "ok"
+  },
+  "rulesets": [
+    {
+      "schema_version": "canonical-ruleset/1.0",
+      "server_ip": "192.0.2.30",
+      "collected_at": "2026-12-09T00:00:00Z",
+      "source": {
+        "backend": "iptables-legacy",
+        "origin": "runtime",
+        "section_code": "IPTABLES_SAVE"
+      },
+      "capture_quality": {
+        "status": "complete"
+      },
+      "chains": [
+        {
+          "family": "ip",
+          "table": "filter",
+          "name": "INPUT",
+          "builtin": true,
+          "hook": "input",
+          "priority": 0,
+          "policy": "drop",
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A INPUT #1 -j accept",
+              "origin_tag": "user",
+              "match": {
+                "src": null,
+                "dst": null,
+                "proto": "tcp",
+                "sport": null,
+                "dport": [
+                  [
+                    80,
+                    80
+                  ]
+                ],
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "accept"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "4721972f0ebb1879",
+              "occurrence": 1
+            },
+            {
+              "position": 2,
+              "raw": "-A INPUT #2 -j accept",
+              "origin_tag": "user",
+              "match": {
+                "src": null,
+                "dst": null,
+                "proto": "tcp",
+                "sport": null,
+                "dport": [
+                  [
+                    443,
+                    443
+                  ]
+                ],
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "accept"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "f09265957d09f2e0",
+              "occurrence": 1
+            }
+          ]
+        }
+      ],
+      "sets": []
+    }
+  ],
+  "persistent_rulesets": [
+    {
+      "schema_version": "canonical-ruleset/1.0",
+      "server_ip": "192.0.2.30",
+      "collected_at": "2026-12-09T00:00:00Z",
+      "source": {
+        "backend": "iptables-legacy",
+        "origin": "persistent",
+        "section_code": "PERSISTENT_IPTABLES"
+      },
+      "capture_quality": {
+        "status": "complete"
+      },
+      "chains": [
+        {
+          "family": "ip",
+          "table": "filter",
+          "name": "INPUT",
+          "builtin": true,
+          "hook": "input",
+          "priority": 0,
+          "policy": "drop",
+          "origin_tag": "user",
+          "rules": [
+            {
+              "position": 1,
+              "raw": "-A INPUT #1 -j accept",
+              "origin_tag": "user",
+              "match": {
+                "src": null,
+                "dst": null,
+                "proto": "tcp",
+                "sport": null,
+                "dport": [
+                  [
+                    80,
+                    80
+                  ]
+                ],
+                "unmodeled_matches": []
+              },
+              "verdict": {
+                "kind": "accept"
+              },
+              "match_precision": "exact",
+              "effective_match": "normal",
+              "fingerprint": "4721972f0ebb1879",
+              "occurrence": 1
+            }
+          ]
+        }
+      ],
+      "sets": []
+    }
+  ],
+  "context": {
+    "interfaces": [],
+    "routes": [],
+    "ip_rules": [],
+    "listens": [],
+    "sysctl": {
+      "ip_forward": null,
+      "ipv6_forward": null,
+      "disable_ipv6": null,
+      "bridge_nf_call_iptables": null,
+      "bridge_nf_call_ip6tables": null
+    },
+    "docker_publish": [],
+    "capture": [],
+    "processes": []
+  },
+  "derived": {
+    "k8s_node_ranges": null
+  }
+}

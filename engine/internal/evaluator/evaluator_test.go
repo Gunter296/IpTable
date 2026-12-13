@@ -181,3 +181,30 @@ func TestEvaluate_RegistryDuplicateAndHash(t *testing.T) {
 		t.Fatalf("want 1 DUPLICATE, got %d", n)
 	}
 }
+
+// skipPolicy là policy giả cài Skipper.
+type skipPolicy struct {
+	fakePolicy
+	miss []model.MissingSection
+}
+
+// SkipReason trả các section thiếu cấu hình sẵn.
+func (s *skipPolicy) SkipReason(*policy.Context) []model.MissingSection { return s.miss }
+
+func TestEvaluate_SkipperSkipsPolicy(t *testing.T) {
+	ran := false
+	cfg := testCfg(t, `{"version":"1.0"}`)
+	p := &skipPolicy{fakePolicy: fakePolicy{code: "DUPLICATE", severity: "low", ran: &ran},
+		miss: []model.MissingSection{{Code: "PERSISTENT_IPTABLES", Status: "absent"}}}
+	res, err := EvaluateWith(mkInput(mkRule(1, "aaaaaaaaaaaaaaaa", 1)), cfg, "0.1.0", []policy.Policy{p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ran || len(res.Findings) != 0 || len(res.Skipped) != 1 || res.Skipped[0].MissingSections[0].Code != "PERSISTENT_IPTABLES" {
+		t.Fatalf("ran=%v %+v", ran, res)
+	}
+	p.miss = nil
+	if res, _ = EvaluateWith(mkInput(mkRule(1, "aaaaaaaaaaaaaaaa", 1)), cfg, "0.1.0", []policy.Policy{p}); !ran || len(res.Findings) == 0 {
+		t.Fatal("Skipper rỗng phải chạy policy")
+	}
+}

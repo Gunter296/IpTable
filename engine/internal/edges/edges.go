@@ -140,7 +140,7 @@ func (c *computer) makeEdge(kind string, a visitInfo, st *accState) model.Edge {
 	e := model.Edge{
 		EdgeKey: canon.EdgeKey(c.in.Server.IP, kind, c.family, ch.Table, ch.Name, r.Fingerprint, r.Occurrence),
 		Kind:    kind, Family: c.family, SrcNeg: anySrcNeg(a.v),
-		InIf: a.c.inIf, Dst: a.c.dst, Effectiveness: eff, BlockedBy: nonNilBlocked(st.blocked),
+		InIf: a.c.inIf, Dst: a.c.dst, Effectiveness: eff, Confidence: "full", BlockedBy: nonNilBlocked(st.blocked),
 		Rule: model.RuleRefOf(ch, r), Path: nonNilPath(a.v.Path), OriginTag: r.OriginTag,
 	}
 	if a.c.proto != "" {

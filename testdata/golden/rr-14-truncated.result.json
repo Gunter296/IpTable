@@ -11,11 +11,31 @@
     {
       "missing_sections": [
         {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
           "code": "RULESET_RUNTIME_ip",
           "status": "truncated"
         }
       ],
       "policy_code": "DEAD-AFTER-DROP",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
+      "policy_code": "DRIFT",
       "reason": "required_section_unavailable"
     },
     {

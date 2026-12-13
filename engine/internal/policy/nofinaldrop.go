@@ -22,6 +22,9 @@ func (*NoFinalDrop) Required() []string { return []string{SecRulesetIP} }
 // OriginScope: xét chain, không theo rule.
 func (*NoFinalDrop) OriginScope() []string { return nil }
 
+// DependsOnReach: NO-FINAL-DROP là kiểm tra cấu trúc chain, chỉ partial khi đúng table thiếu (D-152).
+func (*NoFinalDrop) DependsOnReach(string) bool { return false }
+
 // Evaluate kiểm từng family có base chain hook input.
 func (p *NoFinalDrop) Evaluate(ctx *Context) []model.Finding {
 	out := []model.Finding{}
@@ -52,12 +55,8 @@ func (p *NoFinalDrop) familyFinding(ctx *Context, fam string) (model.Finding, bo
 		}
 	}
 	ch := pickChain(bases)
-	conf := "full"
-	if ctx.TableIncomplete(ch.Family, ch.Table) {
-		conf = "partial"
-	}
 	ev := listenEvidence(ctx, fam, w)
-	return ctx.ChainFinding(p.Code(), "high", conf, ch, "Chain INPUT không có DROP/REJECT tổng quát ở cuối", ev), true
+	return ctx.ChainFinding(p.Code(), "high", "full", ch, "Chain INPUT không có DROP/REJECT tổng quát ở cuối", ev), true
 }
 
 // pickChain chọn chain gắn finding: ưu tiên bảng filter, rồi base chain đầu tiên.

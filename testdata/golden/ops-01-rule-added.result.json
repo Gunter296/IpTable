@@ -1,0 +1,140 @@
+{
+  "edges": [
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          443,
+          443
+        ]
+      ],
+      "dst": null,
+      "edge_key": "2f1f785dde6fa5021e46d664",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "f09265957d09f2e0",
+        "occurrence": 1,
+        "position": 2,
+        "raw": "-A INPUT #2 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "0.0.0.0/0"
+      ],
+      "src_neg": false
+    },
+    {
+      "blocked_by": [],
+      "confidence": "full",
+      "dport": [
+        [
+          80,
+          80
+        ]
+      ],
+      "dst": null,
+      "edge_key": "7302f7c015b46a55f1a2f685",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "4721972f0ebb1879",
+        "occurrence": 1,
+        "position": 1,
+        "raw": "-A INPUT #1 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "0.0.0.0/0"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "detail": "rule chỉ có ở runtime",
+          "kind": "related_rule",
+          "role": "added",
+          "rule": {
+            "chain": "INPUT",
+            "family": "ip",
+            "fingerprint": "f09265957d09f2e0",
+            "occurrence": 1,
+            "position": 2,
+            "raw": "-A INPUT #2 -j accept",
+            "table": "filter"
+          }
+        }
+      ],
+      "finding_key": "b1fb240e310ba17d10a96fb5",
+      "message": "Rule đang chạy khác cấu hình lưu: reboot sẽ đổi hành vi",
+      "policy_code": "DRIFT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "low",
+      "subject": {
+        "chain": "INPUT",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    }
+  ],
+  "input_hash": "35b1dd45a9ce1acff00a63e5c06fe6e0ebd7e4921293f9159dcd5c84cb9dd4a4",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "192.0.2.30",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}

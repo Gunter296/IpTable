@@ -15,6 +15,7 @@
           "src_cidr": "192.0.2.128/25"
         }
       ],
+      "confidence": "full",
       "dport": null,
       "dst": null,
       "edge_key": "56ea00009a7ea7a75ed636e7",
@@ -132,6 +133,30 @@
   "schema_version": "engine-result/1.0",
   "server_ip": "192.0.2.10",
   "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "IPTABLES_COMPLETENESS",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    },
     {
       "missing_sections": [
         {

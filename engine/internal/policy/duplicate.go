@@ -14,6 +14,9 @@ func (*Duplicate) Required() []string { return []string{SecRulesetIP} }
 // OriginScope giới hạn DUPLICATE ở rule do người dùng viết (D-005).
 func (*Duplicate) OriginScope() []string { return []string{"user"} }
 
+// DependsOnReach: DUPLICATE so fingerprint trong chain, không dùng reach (D-152).
+func (*Duplicate) DependsOnReach(string) bool { return false }
+
 // Evaluate sinh finding cho mọi bản trùng (occurrence > 1) của rule user.
 func (d *Duplicate) Evaluate(ctx *Context) []model.Finding {
 	out := []model.Finding{}

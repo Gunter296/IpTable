@@ -31,7 +31,7 @@ type Policy interface {
 
 // Registry trả các policy đã cài, theo thứ tự cấu hình mặc định.
 func Registry() []Policy {
-	return []Policy{&PubMgmt{}, &NoFinalDrop{}, &Ipv6Bypass{}, &ForwardOpen{}, &ForwardLateral{}, &Duplicate{}, &Shadowed{}, &DeadAfterDrop{}, &Redundant{}}
+	return []Policy{&PubMgmt{}, &NoFinalDrop{}, &Ipv6Bypass{}, &ForwardOpen{}, &ForwardLateral{}, &Duplicate{}, &CaptureIncomplete{}, &Drift{}, &Shadowed{}, &DeadAfterDrop{}, &Redundant{}}
 }
 
 // InScope cho biết origin_tag nằm trong phạm vi của policy (nil = mọi tag).
@@ -50,9 +50,8 @@ func InScope(p Policy, tag string) bool {
 
 // TableIncomplete cho biết family/table bị CAPTURE-INCOMPLETE (D-047).
 func (c *Context) TableIncomplete(family, table string) bool {
-	for _, cp := range c.In.Context.Capture {
-		if cp.Family == family && cp.Table == table && cp.ExpectedRules != nil && cp.CapturedRules != nil &&
-			*cp.CapturedRules < *cp.ExpectedRules {
+	for _, cp := range c.IncompleteTables() {
+		if cp.Family == family && cp.Table == table {
 			return true
 		}
 	}

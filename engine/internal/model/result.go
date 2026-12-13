@@ -69,7 +69,7 @@ type PublishTarget struct {
 	ContainerName *string `json:"container_name"`
 }
 
-// Edge theo edge/1.0.
+// Edge theo edge/1.1 (thêm confidence so với 1.0, D-249 H4).
 type Edge struct {
 	EdgeKey       string         `json:"edge_key"`
 	Kind          string         `json:"kind"`
@@ -82,10 +82,12 @@ type Edge struct {
 	Dport         [][2]int       `json:"dport"`
 	PublishTarget *PublishTarget `json:"publish_target"`
 	Effectiveness string         `json:"effectiveness"`
-	BlockedBy     []BlockedBy    `json:"blocked_by"`
-	Rule          RuleRef        `json:"rule"`
-	Path          []PathStep     `json:"path"`
-	OriginTag     string         `json:"origin_tag"`
+	// Confidence là độ tin cậy của cạnh (edge/1.1): partial khi dữ liệu thu thập của family bị thiếu (D-152).
+	Confidence string      `json:"confidence"`
+	BlockedBy  []BlockedBy `json:"blocked_by"`
+	Rule       RuleRef     `json:"rule"`
+	Path       []PathStep  `json:"path"`
+	OriginTag  string      `json:"origin_tag"`
 }
 
 // MissingSection là một section bắt buộc bị thiếu.

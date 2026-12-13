@@ -73,6 +73,9 @@
 <h2>Policy M8: chain-host, vận hành, phơi lộ, container, gộp ngang (D-249)</h2>
 <div class="f">
 <div class="b done">Policy chain-host<small>FORWARD-OPEN (chain: policy ACCEPT không DROP cuối, hạ Low khi ip_forward=0 hoặc host k8s; rule: ACCEPT không giới hạn -s/-d, loại ESTABLISHED, -i=-o, virtual_ifaces), FORWARD-LATERAL (-i X -o X, theo bridge_nf_call_*), IPV6-BYPASS (ip6 INPUT trống + socket IPv6 + địa chỉ IPv6, ghép phụ với NO-FINAL-DROP); chain inet một finding lấy mức cao hơn (H3); đọc sysctl, virtual_ifaces (config 1.2)</small></div></div>
+<div class="f">
+<div class="b done">Policy vận hành<small>DRIFT (so chain user runtime ↔ persistent theo (family, table, chain): rule thêm/mất, policy lỏng hơn → Medium, đổi chỗ chỉ khi có ý nghĩa D-153; persistent không ok/empty → skipped qua interface Skipper), CAPTURE-INCOMPLETE (Info, mỗi family/table thu thiếu)</small></div><span class="a">→</span>
+<div class="b done">markPartial<small>evaluator/partial.go sau policy: policy cấu trúc partial khi đúng family/table thiếu, policy tới được (ReachAware) khi bất kỳ table nào của family thiếu; cạnh mang confidence (edge/1.1, D-249 H4)</small></div></div>
 <h2>Engine Trace: gói tin → verdict (D-218, D-220)</h2>
 <div class="f">
 <div class="b done">Packet + EngineInput<small>trace/types.go</small></div><span class="a">→</span>

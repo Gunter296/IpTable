@@ -32,6 +32,7 @@ func EvaluateWith(in model.EngineInput, cfg *policyconfig.Config, engineVersion 
 	ctx := &policy.Context{In: &in, Cfg: cfg, Walkers: walkers}
 	ctx.Reach = policy.BuildReach(ctx)
 	findings, skipped := runPolicies(ctx, cfg, pols)
+	markPartial(ctx, policyIndex(pols), findings)
 	findings = dropDuplicatesOfOthers(findings)
 	assignPrimary(findings, cfg)
 	attachDuplicateEvidence(in, findings)
@@ -39,6 +40,7 @@ func EvaluateWith(in model.EngineInput, cfg *policyconfig.Config, engineVersion 
 	if err != nil {
 		return model.EngineResult{}, err
 	}
+	markEdgesPartial(ctx, es)
 	sort.Slice(findings, func(i, j int) bool { return findings[i].FindingKey < findings[j].FindingKey })
 	sort.Slice(skipped, func(i, j int) bool { return skipped[i].PolicyCode < skipped[j].PolicyCode })
 	return model.EngineResult{
@@ -77,9 +79,21 @@ func runPolicies(ctx *policy.Context, cfg *policyconfig.Config, pols []policy.Po
 			skipped = append(skipped, model.Skipped{PolicyCode: p.Code(), MissingSections: miss, Reason: "required_section_unavailable"})
 			continue
 		}
+		if miss := skipReason(ctx, p); len(miss) > 0 {
+			skipped = append(skipped, model.Skipped{PolicyCode: p.Code(), MissingSections: miss, Reason: "required_section_unavailable"})
+			continue
+		}
 		findings = append(findings, p.Evaluate(ctx)...)
 	}
 	return findings, skipped
+}
+
+// skipReason hỏi policy có Skipper về điều kiện bỏ qua động; policy thường không bao giờ bỏ qua ở bước này.
+func skipReason(ctx *policy.Context, p policy.Policy) []model.MissingSection {
+	if sk, ok := p.(policy.Skipper); ok {
+		return sk.SkipReason(ctx)
+	}
+	return nil
 }
 
 // before so thứ tự hai policy theo cấu hình, rồi theo mã.

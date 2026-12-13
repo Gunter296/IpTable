@@ -1,0 +1,161 @@
+{
+  "edges": [
+    {
+      "blocked_by": [],
+      "confidence": "partial",
+      "dport": [
+        [
+          22,
+          22
+        ]
+      ],
+      "dst": null,
+      "edge_key": "03707a7469bed1bf60e682d8",
+      "effectiveness": "effective",
+      "family": "ip",
+      "in_if": null,
+      "kind": "input",
+      "origin_tag": "user",
+      "path": [],
+      "proto": "tcp",
+      "publish_target": null,
+      "rule": {
+        "chain": "INPUT",
+        "family": "ip",
+        "fingerprint": "6be09a9ed718958a",
+        "occurrence": 1,
+        "position": 1,
+        "raw": "-A INPUT #1 -j accept",
+        "table": "filter"
+      },
+      "src": [
+        "203.0.113.0/24"
+      ],
+      "src_neg": false
+    }
+  ],
+  "engine_version": "0.1.0",
+  "findings": [
+    {
+      "confidence": "partial",
+      "evidence": [
+        {
+          "detail": "listen: unknown",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "4c21a6880a859489949beb05",
+      "message": "Chain INPUT không có DROP/REJECT tổng quát ở cuối",
+      "policy_code": "NO-FINAL-DROP",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "chain": "INPUT",
+        "family": "ip",
+        "scope": "chain",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "captured": 4,
+            "expected": 5
+          },
+          "detail": "số rule kỳ vọng / thu được",
+          "kind": "count"
+        },
+        {
+          "detail": "nguồn đã dùng: IPTABLES_SAVE",
+          "kind": "note"
+        }
+      ],
+      "finding_key": "59967848d068033de70c4460",
+      "message": "Dữ liệu thu thập thiếu rule ở ip/filter",
+      "policy_code": "CAPTURE-INCOMPLETE",
+      "primary": true,
+      "primary_key": null,
+      "severity": "info",
+      "subject": {
+        "family": "ip",
+        "scope": "host",
+        "table": "filter"
+      }
+    },
+    {
+      "confidence": "partial",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "203.0.113.0/24"
+            ]
+          },
+          "detail": "CIDR public: 203.0.113.0/24",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "ba5ac05acda01bbefafa7827",
+      "message": "IP public được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "PUB-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "critical",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "6be09a9ed718958a",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A INPUT #1 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    }
+  ],
+  "input_hash": "323eb467271f3034bb3cf928a2a6606f84ed96368dcb2c0522e8feccf7391c90",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
+  "ruleset_version_id": 1,
+  "schema_version": "engine-result/1.0",
+  "server_ip": "192.0.2.30",
+  "skipped": [
+    {
+      "missing_sections": [
+        {
+          "code": "PERSISTENT_IPTABLES",
+          "status": "absent"
+        },
+        {
+          "code": "PERSISTENT_NFT",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "DRIFT",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "LISTENING_SOCKETS",
+          "status": "absent"
+        },
+        {
+          "code": "NET_INTERFACES",
+          "status": "absent"
+        },
+        {
+          "code": "RULESET_RUNTIME_ip6",
+          "status": "absent"
+        }
+      ],
+      "policy_code": "IPV6-BYPASS",
+      "reason": "required_section_unavailable"
+    }
+  ],
+  "snapshot_id": 1
+}
