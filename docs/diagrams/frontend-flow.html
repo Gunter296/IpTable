@@ -30,18 +30,17 @@
 
   <h2>1. Khởi động và đăng nhập</h2>
   <div class="flow">
-    <div class="box"><b>Trình duyệt</b>Nạp <code>index.html</code> rồi <code>api-client.js</code>, <code>store.js</code>, <code>components.js</code>, <code>app.js</code></div><div class="arrow">→</div>
+    <div class="box"><b>Trình duyệt</b>Nạp <code>index.html</code> rồi <code>query-parser.js</code>, <code>api-client.js</code>, <code>components.js</code>, <code>app.js</code></div><div class="arrow">→</div>
     <div class="box"><b>bootstrap()</b><code>GET /api/me</code>. Có phiên → vào app; 401 → màn đăng nhập</div><div class="arrow">→</div>
     <div class="box"><b>doLogin()</b><code>POST /api/login</code> → lưu <code>user</code> + <code>csrf</code> trong <code>FWA_API.state</code></div><div class="arrow">→</div>
-    <div class="box"><b>enterApp()</b>Đổi mật khẩu tạm trước nếu <code>must_change</code>; sau đó <code>loadBatches</code>, <code>loadCore</code>, <code>loadRoute</code></div>
+    <div class="box"><b>enterApp()</b><code>must_change</code>: chỉ đổi mật khẩu, chưa nạp đợt; còn lại <code>GET /api/batches</code> rồi tải trang</div>
   </div>
 
   <h2>2. Các lớp</h2>
-  <div class="flow">
-    <div class="box"><b>FWA_API (api-client.js)</b>fetch, cookie, header <code>X-CSRF-Token</code>, <code>ApiError</code> (status, code, field, pos), upload <code>form</code></div><div class="arrow">→</div>
-    <div class="box"><b>DataService (store.js)</b>Mỗi endpoint một hàm; <code>fetchAll</code> tải trang 200 dòng tới trần 1.000</div><div class="arrow">→</div>
-    <div class="box"><b>Mapper (store.js)</b>Hàm thuần: host, finding, rule, anomaly, graph, trace, dashboard… đổi sang hình dạng giao diện</div><div class="arrow">→</div>
-    <div class="box"><b>app.js (Vue setup)</b>Trạng thái từng màn, <code>guard()</code> bắt lỗi, router băm, <code>loadRoute()</code></div>
+  <div class="flex">
+    <div class="box"><b>FWA_API (api-client.js)</b>fetch, cookie, header <code>X-CSRF-Token</code>, <code>ApiError</code>, upload <code>form</code></div><div class="arrow">→</div>
+    <div class="box"><b>app.js (Vue setup, prototype)</b>Trạng thái từng màn, <code>loadCurrentPage()</code>, role guard, đợt đang chọn (<code>?batch=</code>)</div><div class="arrow">→</div>
+    <div class="box"><b>components.js</b>Biểu đồ, bảng, Cytoscape/WebGL graph, ô truy vấn tô màu (<code>query-parser.js</code>)</div>
   </div>
 
   <h2>3. Dữ liệu nạp khi vào app và khi đổi đợt (<code>loadCore</code>, chạy song song)</h2>
