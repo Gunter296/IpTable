@@ -14,6 +14,14 @@
     }
   }
 
+  // detectBase suy ra tiền tố đường dẫn (base path) từ URL của chính script này (…/<base>/js/api-client.js); rỗng khi ở gốc.
+  function detectBase() {
+    const el = typeof document !== 'undefined' ? document.currentScript : null;
+    const m = el && el.src ? /^(?:[a-z]+:\/\/[^/]*)?(\/.*?)\/js\/api-client\.js(?:[?#].*)?$/i.exec(el.src) : null;
+    return m ? m[1].replace(/\/+$/, '') : '';
+  }
+  const BASE = detectBase();
+
   const ROLE_RANK = { viewer: 1, operator: 2, admin: 3 };
   const state = { csrf: '', user: null, simulate500: false };
 
@@ -58,7 +66,7 @@
     }
     let res;
     try {
-      res = await fetch(buildURL(path, o.query), init);
+      res = await fetch(BASE + buildURL(path, o.query), init);
     } catch (_) {
       throw new ApiError(0, 'network_error', 'Không kết nối được máy chủ.');
     }

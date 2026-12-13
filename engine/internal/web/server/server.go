@@ -23,6 +23,7 @@ type Config struct {
 	LockMinutes    int
 	SessionHours   int
 	TempPwHours    int
+	BasePath       string // đường dẫn gốc khi chạy sau reverse proxy (vd "/itable"); rỗng = phục vụ ở "/"
 	TLS            bool
 	TrustProxy     bool
 	MaxUploadFiles int
@@ -41,6 +42,7 @@ func (c Config) withDefaults() Config {
 			*p = v
 		}
 	}
+	c.BasePath, _ = NormalizeBasePath(c.BasePath)
 	def(&c.LockThreshold, 10)
 	def(&c.LockMinutes, 15)
 	def(&c.SessionHours, 8)
@@ -62,12 +64,13 @@ func ConfigFromEnv() Config {
 		ListenAddr: envOr("ITABLE_WEB_LISTEN", "127.0.0.1:8080"), DSN: os.Getenv("ITABLE_WEB_DSN"),
 		LockThreshold: num("ITABLE_WEB_LOCK_THRESHOLD"), LockMinutes: num("ITABLE_WEB_LOCK_MINUTES"),
 		SessionHours: num("ITABLE_WEB_SESSION_HOURS"), TempPwHours: num("ITABLE_WEB_TEMPPW_HOURS"),
-		TLS: os.Getenv("ITABLE_WEB_TLS") == "1", TrustProxy: os.Getenv("ITABLE_WEB_TRUST_PROXY") == "1",
+		BasePath: os.Getenv("ITABLE_WEB_BASE_PATH"),
+		TLS:      os.Getenv("ITABLE_WEB_TLS") == "1", TrustProxy: os.Getenv("ITABLE_WEB_TRUST_PROXY") == "1",
 		MaxUploadFiles: num("ITABLE_WEB_MAX_UPLOAD_FILES"),
 		MaxUploadBytes: int64(num("ITABLE_WEB_MAX_UPLOAD_MB")) << 20,
 		UploadDir:      envOr("ITABLE_WEB_UPLOAD_DIR", "/data/inbox/_upload"),
 		InboxDir:       envOr("ITABLE_WEB_INBOX", "/data/inbox"),
-		MaintDailyAt:   envOr("ITABLE_WEB_MAINT_DAILY_AT", "02:00"),
+		MaintDailyAt:   envOr("ITABLE_WEB_MAINT_DAILY_AT", "03:00"),
 		SchemasDir:     envOr("ITABLE_SCHEMAS", "schemas"),
 		PolicyYAML:     envOr("ITABLE_POLICY_YAML", "config/policy.v1.yaml"),
 	}
@@ -155,5 +158,5 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "same-origin")
 	h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'")
-	s.mux.ServeHTTP(w, r)
+	s.withBasePath(s.mux).ServeHTTP(w, r)
 }

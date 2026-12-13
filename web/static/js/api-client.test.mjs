@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 // load nạp api-client.js vào một sandbox với fetch giả và trả window.FWA_API.
-function load(fetchImpl) {
+function load(fetchImpl, doc) {
   const win = {};
-  const ctx = vm.createContext({ window: win, fetch: fetchImpl, URLSearchParams, console });
+  const ctx = vm.createContext({ window: win, fetch: fetchImpl, URLSearchParams, console, document: doc });
   vm.runInContext(readFileSync(new URL('./api-client.js', import.meta.url), 'utf8'), ctx);
   return win.FWA_API;
 }
@@ -57,4 +57,20 @@ test('lỗi mạng/không phải JSON -> ApiError status 0 hoặc mã HTTP', asy
   await assert.rejects(api.request('GET', '/api/me', {}), (e) => e.status === 0 && e.code === 'network_error');
   const api2 = load(async () => reply(502, '<html>', 'text/html'));
   await assert.rejects(api2.request('GET', '/api/me', {}), (e) => e.status === 502);
+});
+
+test('base path suy ra từ URL của script api-client.js', async () => {
+  const calls = [];
+  const doc = { currentScript: { src: 'https://h.example/itable/js/api-client.js?v=1' } };
+  const api = load(async (url) => { calls.push(url); return reply(200, '{}'); }, doc);
+  await api.request('GET', '/api/hosts', { query: { page: 1 } });
+  assert.equal(calls[0], '/itable/api/hosts?page=1');
+});
+
+test('script ở gốc thì không thêm tiền tố', async () => {
+  const calls = [];
+  const doc = { currentScript: { src: 'http://h/js/api-client.js' } };
+  const api = load(async (url) => { calls.push(url); return reply(200, '{}'); }, doc);
+  await api.request('GET', '/api/hosts');
+  assert.equal(calls[0], '/api/hosts');
 });

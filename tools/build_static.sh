@@ -16,19 +16,20 @@ for f in "$SRC"/js/*.js; do
   cp "$f" "$DST/js/"
 done
 
+# Đường dẫn vendor/ để TƯƠNG ĐỐI (không có '/' đầu) để chạy được dưới base path (M10).
 # Thay thẻ CDN bằng bản tự host (tools/vendor.sh) và nạp api-client.js thay mock.
 python3 - "$DST/index.html" <<'PY'
 import re, sys
 p = sys.argv[1]
 s = open(p, encoding='utf-8').read()
 s = re.sub(r'\s*<link rel="preconnect"[^>]*>', '', s)
-s = re.sub(r'<link href="https://fonts\.googleapis\.com[^>]*>', '<link rel="stylesheet" href="/vendor/fonts/fonts.css">', s)
+s = re.sub(r'<link href="https://fonts\.googleapis\.com[^>]*>', '<link rel="stylesheet" href="vendor/fonts/fonts.css">', s)
 rep = {
-  r'https://cdn\.jsdelivr\.net/npm/@tailwindcss/browser@4': '/vendor/tailwindcss-browser.js',
-  r'https://unpkg\.com/vue@[\d.]+/dist/vue\.global\.prod\.js': '/vendor/vue.global.prod.js',
-  r'https://cdn\.jsdelivr\.net/npm/echarts@[\d.]+/dist/echarts\.min\.js': '/vendor/echarts.min.js',
-  r'https://cdn\.jsdelivr\.net/npm/cytoscape@[\d.]+/dist/cytoscape\.min\.js': '/vendor/cytoscape.min.js',
-  r'https://unpkg\.com/lucide@latest/dist/umd/lucide\.min\.js': '/vendor/lucide.min.js',
+  r'https://cdn\.jsdelivr\.net/npm/@tailwindcss/browser@4': 'vendor/tailwindcss-browser.js',
+  r'https://unpkg\.com/vue@[\d.]+/dist/vue\.global\.prod\.js': 'vendor/vue.global.prod.js',
+  r'https://cdn\.jsdelivr\.net/npm/echarts@[\d.]+/dist/echarts\.min\.js': 'vendor/echarts.min.js',
+  r'https://cdn\.jsdelivr\.net/npm/cytoscape@[\d.]+/dist/cytoscape\.min\.js': 'vendor/cytoscape.min.js',
+  r'https://unpkg\.com/lucide@latest/dist/umd/lucide\.min\.js': 'vendor/lucide.min.js',
   r'js/(mock-api|data)\.js': 'js/api-client.js',
 }
 for a, b in rep.items():

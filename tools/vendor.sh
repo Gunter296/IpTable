@@ -24,6 +24,6 @@ n=0
 for u in $(grep -o 'https://fonts.gstatic.com[^)]*' "$CSS" | sort -u); do
   n=$((n+1)); f="font$n.woff2"
   fetch "$u" "$OUT/fonts/$f"
-  sed -i "s|$u|/vendor/fonts/$f|g" "$CSS"
+  sed -i "s|$u|$f|g" "$CSS"   # tương đối: fonts.css nằm cùng thư mục với file font (chạy được dưới base path)
 done
 echo "vendor xong: $OUT"

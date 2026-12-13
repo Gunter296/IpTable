@@ -80,7 +80,7 @@ func (h *Handler) loginError(w http.ResponseWriter, err error) {
 
 // setCookie đặt cookie phiên (HttpOnly, SameSite=Strict, Secure khi TLS).
 func (h *Handler) setCookie(w http.ResponseWriter, tok string, maxAge int) {
-	http.SetCookie(w, &http.Cookie{Name: server.SessionCookie, Value: tok, Path: "/", MaxAge: maxAge,
+	http.SetCookie(w, &http.Cookie{Name: server.SessionCookie, Value: tok, Path: h.Svc.Cfg.CookiePath(), MaxAge: maxAge,
 		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: h.Svc.Cfg.TLS})
 }
 

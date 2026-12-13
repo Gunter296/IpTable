@@ -26,6 +26,12 @@ func main() {
 // run là thân của main để dễ trả lỗi.
 func run() error {
 	cfg := server.ConfigFromEnv()
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		return probe(probeURL(cfg.ListenAddr))
+	}
+	if _, err := server.NormalizeBasePath(cfg.BasePath); err != nil {
+		return err
+	}
 	if cfg.DSN == "" {
 		return fmt.Errorf("thiếu ITABLE_WEB_DSN")
 	}
