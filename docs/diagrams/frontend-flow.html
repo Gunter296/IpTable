@@ -33,7 +33,7 @@
     <div class="box"><b>Trình duyệt</b>Nạp <code>index.html</code> rồi <code>query-parser.js</code>, <code>api-client.js</code>, <code>components.js</code>, <code>app.js</code></div><div class="arrow">→</div>
     <div class="box"><b>bootstrap()</b><code>GET /api/me</code>. Có phiên → vào app; 401 → màn đăng nhập</div><div class="arrow">→</div>
     <div class="box"><b>doLogin()</b><code>POST /api/login</code> → lưu <code>user</code> + <code>csrf</code> trong <code>FWA_API.state</code></div><div class="arrow">→</div>
-    <div class="box"><b>enterApp()</b><code>must_change</code>: chỉ đổi mật khẩu, chưa nạp đợt; còn lại <code>GET /api/batches</code> rồi tải trang</div>
+    <div class="box"><b>enterApp()</b><code>must_change</code>: về <code>#/change-password</code>, chưa nạp đợt; còn lại <code>GET /api/batches</code> rồi tải trang</div>
   </div>
 
   <h2>2. Các lớp</h2>
@@ -67,13 +67,14 @@
     <tr><td><code>#/ingest</code> <span class="tag">operator+</span></td><td><code>POST /api/uploads</code>, <code>GET /api/batches/{id}/files</code>, <code>POST …/requeue</code>, <code>…/force-close</code>, <code>POST /api/collect-script</code></td><td>Upload nhiều file một request</td></tr>
     <tr><td><code>#/risk-config</code></td><td><code>PUT /api/risk-config/draft</code>, <code>POST …/apply</code></td><td>Sửa: admin</td></tr>
     <tr><td><code>#/users</code>, <code>#/audit</code> <span class="tag">admin</span></td><td><code>/api/users…</code>, <code>GET /api/audit</code>, <code>POST /api/audit/export</code></td><td>Mật khẩu tạm chỉ hiện một lần; CSV dựng ở server</td></tr>
-    <tr><td><code>#/account</code></td><td><code>POST /api/me/password</code>, <code>POST /api/logout</code></td><td>Hiện đăng nhập gần đây từ <code>/api/me</code></td></tr>
+    <tr><td><code>#/change-password</code></td><td><code>POST /api/me/password</code>, <code>POST /api/logout</code></td><td>Trang toàn màn: mật khẩu cũ, mới (≥12), nhập lại; thành công thì nạp đợt và vào Tổng quan</td></tr>
+    <tr><td><code>#/account</code></td><td><code>POST /api/logout</code></td><td>Nút mở trang đổi mật khẩu; hiện đăng nhập gần đây từ <code>/api/me</code></td></tr>
   </table>
 
   <h2>5. Xử lý lỗi</h2>
   <div class="flow">
     <div class="box"><b>401</b>Về màn đăng nhập</div>
-    <div class="box"><b>403 must_change_password</b>Mở trang Tài khoản</div>
+    <div class="box"><b>403 must_change_password</b>Mở trang đổi mật khẩu (<code>#/change-password</code>)</div>
     <div class="box"><b>400 query_syntax</b>Hiện thông báo + vị trí (Tìm rule, Forensic)</div>
     <div class="box"><b>Lỗi khác</b>Toast; lỗi khi nạp dữ liệu chung gom vào banner "Thử lại"</div>
   </div>

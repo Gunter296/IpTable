@@ -55,6 +55,53 @@
     </div>
   </div>
 
+  <!-- ==================== MÀN ĐỔI MẬT KHẨU (#/change-password) ==================== -->
+  <div v-else-if="route.page === 'change-password'" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md ui-card p-7 space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-sm" style="background: linear-gradient(135deg, #4F46E5, #0EA5E9)">
+          <app-icon name="key-round" :size="21"></app-icon>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight">Đổi mật khẩu</h1>
+          <p class="text-xs text-[var(--muted)]">Tài khoản: <span class="font-mono">{{ session.user.username }}</span></p>
+        </div>
+      </div>
+
+      <div v-if="session.user.must_change" class="p-3 rounded-xl b-med text-xs font-bold">
+        Bạn đang dùng mật khẩu tạm. Hãy đặt mật khẩu mới để tiếp tục sử dụng hệ thống.
+      </div>
+
+      <form @submit.prevent="changeMyPassword" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-[var(--muted)] mb-1">Mật khẩu hiện tại</label>
+          <input v-model="pwForm.oldPw" type="password" required class="ui-input w-full" autocomplete="current-password">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[var(--muted)] mb-1">Mật khẩu mới (tối thiểu 12 ký tự)</label>
+          <input v-model="pwForm.newPw" type="password" required minlength="12" class="ui-input w-full" autocomplete="new-password">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[var(--muted)] mb-1">Nhập lại mật khẩu mới</label>
+          <input v-model="pwForm.confirmPw" type="password" required class="ui-input w-full" autocomplete="new-password">
+        </div>
+
+        <div v-if="pwForm.err" class="p-3 rounded-xl b-high text-xs font-semibold flex items-center gap-2">
+          <app-icon name="alert-triangle" :size="15"></app-icon>
+          <span>{{ pwForm.err }}</span>
+        </div>
+
+        <button type="submit" :disabled="pwForm.busy" class="ui-btn ui-btn-primary w-full py-2.5">Cập nhật mật khẩu</button>
+      </form>
+
+      <div class="flex items-center justify-between text-xs">
+        <button v-if="!session.user.must_change" type="button" @click="go('account')" class="ui-btn !py-1.5">Quay lại</button>
+        <span v-else></span>
+        <button type="button" @click="doLogout" class="ui-btn !py-1.5">Đăng xuất</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== KHUNG CHUNG (test3.1 FLOATING RAIL + TOPBAR) ==================== -->
   <template v-else>
     <!-- SideRail (3 nhóm: Chung · Phân tích · Quản trị, tự ẩn mục theo vai trò) -->
@@ -118,11 +165,11 @@
           <div class="relative flex items-center gap-2">
             <button @click="batchPopoverOpen = !batchPopoverOpen" class="ui-btn !py-1.5 text-xs font-mono">
               <app-icon name="calendar" :size="14" class="text-[var(--accent)]"></app-icon>
-              <span>{{ currentBatch.completed_at }}</span>
-              <span class="text-[var(--muted)] hidden sm:inline">({{ currentBatch.id }})</span>
+              <span>{{ currentBatch ? currentBatch.completed_at : 'Chưa có đợt' }}</span>
+              <span v-if="currentBatch" class="text-[var(--muted)] hidden sm:inline">({{ currentBatch.id }})</span>
               <app-icon name="chevron-down" :size="13" class="text-[var(--muted)]"></app-icon>
             </button>
-            <template v-if="!isLatestBatch">
+            <template v-if="currentBatch && !isLatestBatch">
               <span class="ui-badge b-med">Đợt cũ</span>
               <button @click="selectBatch(batches[0].id)" class="ui-btn !py-1 !px-2.5 text-xs text-[var(--accent)]">
                 Về mới nhất
@@ -1381,13 +1428,11 @@
                   <div v-if="session.user.must_change" class="p-3.5 rounded-2xl b-med text-xs font-bold">
                     Bạn đang đăng nhập bằng mật khẩu tạm — bắt buộc đổi mật khẩu trước khi sử dụng hệ thống!
                   </div>
-                  <form @submit.prevent="changeMyPassword" class="ui-card p-5 space-y-3.5">
-                    <div class="font-bold text-sm">Đổi mật khẩu ({{ session.user.username }})</div>
-                    <div><label class="block text-xs text-[var(--muted)] mb-1">Mật khẩu hiện tại</label><input type="password" v-model="pwForm.oldPw" required class="ui-input w-full"></div>
-                    <div><label class="block text-xs text-[var(--muted)] mb-1">Mật khẩu mới (tối thiểu 12 ký tự)</label><input type="password" v-model="pwForm.newPw" required class="ui-input w-full"></div>
-                    <div v-if="pwForm.err" class="p-2.5 rounded-xl b-high text-xs font-semibold">{{ pwForm.err }}</div>
-                    <button type="submit" class="ui-btn ui-btn-primary">Cập nhật mật khẩu</button>
-                  </form>
+                  <div class="ui-card p-5 space-y-3.5">
+                    <div class="font-bold text-sm">Mật khẩu ({{ session.user.username }})</div>
+                    <p class="text-xs text-[var(--muted)]">Mật khẩu mới cần tối thiểu 12 ký tự.</p>
+                    <button type="button" @click="go('change-password')" class="ui-btn ui-btn-primary">Đổi mật khẩu</button>
+                  </div>
                 </div>
                 <div class="lg:col-span-7 ui-card overflow-hidden self-start">
                   <div class="px-5 py-3.5 border-b border-[var(--border)] font-bold text-sm">10 lần đăng nhập gần nhất</div>
