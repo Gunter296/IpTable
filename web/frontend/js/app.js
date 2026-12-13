@@ -630,22 +630,28 @@
       /* ==================== 10. RISK CONFIG (Task 11) ==================== */
       const riskCfg = reactive({ activeVersion: 2, draft: null, form: null, showDiff: false, confirmApply: false });
       const loadRiskConfig = async () => {
-        const res = await API.request('GET', '/api/risk-config');
+        let res;
+        try { res = await API.request('GET', '/api/risk-config'); }
+        catch (err) { notify(err.message, 'err'); return; }
         riskCfg.activeVersion = res.active.version;
         riskCfg.activeContent = res.active.content;
         riskCfg.draft = res.draft;
         riskCfg.form = JSON.parse(JSON.stringify(res.draft ? res.draft.content : res.active.content));
       };
       const saveRiskDraft = async () => {
-        await API.request('PUT', '/api/risk-config/draft', { body: { content: riskCfg.form } });
-        notify('Đã lưu bản nháp cấu hình rủi ro');
-        loadRiskConfig();
+        try {
+          await API.request('PUT', '/api/risk-config/draft', { body: { content: riskCfg.form } });
+          notify('Đã lưu bản nháp cấu hình rủi ro');
+          loadRiskConfig();
+        } catch (err) { notify(err.message, 'err'); }
       };
       const applyRiskConfig = async () => {
-        await API.request('POST', '/api/risk-config/apply');
         riskCfg.confirmApply = false;
-        notify('Đã áp dụng phiên bản cấu hình mới (hiệu lực từ đợt kế tiếp)');
-        loadRiskConfig();
+        try {
+          await API.request('POST', '/api/risk-config/apply');
+          notify('Đã áp dụng phiên bản cấu hình mới (hiệu lực từ đợt kế tiếp)');
+          loadRiskConfig();
+        } catch (err) { notify(err.message, 'err'); }
       };
       const riskDiffLines = computed(() => {
         if (!riskCfg.activeContent || !riskCfg.form) return [];
@@ -659,6 +665,9 @@
         });
         Object.keys(a.weights).forEach(k => {
           if (String(a.weights[k]) !== String(b.weights[k])) diffs.push({ key: `weights.${k}`, old: a.weights[k], new: b.weights[k] });
+        });
+        Object.keys(a.bands || {}).forEach(k => {
+          if (String((a.bands || {})[k]) !== String((b.bands || {})[k])) diffs.push({ key: `bands.${k}`, old: a.bands[k], new: (b.bands || {})[k] });
         });
         a.policy_severities.forEach((p, idx) => {
           if (b.policy_severities[idx] && p.severity !== b.policy_severities[idx].severity) {

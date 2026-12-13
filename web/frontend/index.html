@@ -1325,8 +1325,7 @@
                     <div class="ui-card p-5 space-y-3">
                       <div class="text-sm font-bold">Ngưỡng (Thresholds)</div>
                       <div class="grid grid-cols-2 gap-2.5 text-xs">
-                        <div><label class="text-[var(--muted)]">broad_ipv4_hosts</label><input type="number" v-model.number="riskCfg.form.thresholds.broad_ipv4_hosts" :disabled="!isAdmin" class="ui-input w-full font-mono mt-1"></div>
-                        <div><label class="text-[var(--muted)]">wide_port_span</label><input type="number" v-model.number="riskCfg.form.thresholds.wide_port_span" :disabled="!isAdmin" class="ui-input w-full font-mono mt-1"></div>
+                        <div v-for="k in ['pub_wide_prefix','broad_prefix','broad_iprange','max_ports_per_source','stale_snapshot_hours']" :key="k"><label class="text-[var(--muted)]">{{ k }}</label><input type="number" v-model.number="riskCfg.form.thresholds[k]" :disabled="!isAdmin" class="ui-input w-full font-mono mt-1"></div>
                       </div>
                     </div>
 
