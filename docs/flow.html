@@ -140,7 +140,20 @@
 <div class="b done">Bố cục toàn cảnh<small>overview đọc <code>graph_layout</code>; chưa có → ForceAtlas2 (Barnes–Hut) tính ở lần gọi đầu rồi lưu; relayout do operator, seed theo id đợt</small></div><span class="a">→</span>
 <div class="b done">Upload<small>Web chỉ ghi file + ingest_batch/ingest_file (khoá 7401,1); closer.tick của Ingestion quét header và chốt đợt</small></div><span class="a">→</span>
 <div class="b done">Cấu hình rủi ro<small>draft → apply (khoá 7402) thành <code>risk_config_version</code> active; Engine đọc theo config_version_id</small></div><span class="a">→</span>
-<div class="b wait">Đóng gói<small>deploy/web.Dockerfile (go → distroless) + service web mem_limit 512m; chưa build được image ở môi trường thiết kế (không có Docker daemon)</small></div></div>
+<div class="b part">Đóng gói<small>deploy/web.Dockerfile (go → distroless) + service web mem_limit 512m, base path, /healthz (M10, D-251); chưa build được image (không có Docker daemon)</small></div></div>
 <p>Cần dữ liệu thật: <code>claude/real-data-todo.md</code> (mục Web backend M9). Hiệu năng 20.000 host (<code>go test -tags perf</code>): summary 0,9 s, hosts 0,2 s, overview đã lưu bố cục 1,1 s (gzip 1,4 MB); lần tính bố cục đầu 10 s (D-245).</p>
+<h2>Vận hành demo: build trên máy dev → docker save → VM docker load → compose up (M10, D-251; kiểm tĩnh, chưa chạy Docker thật)</h2>
+<div class="f">
+<div class="b done">Máy dev (có mạng)<small><code>deploy/scripts/build.sh</code>: compose + <code>docker-compose.build.yml</code> dựng <code>itable/web</code> và <code>itable/ingest</code></small></div><span class="a">→</span>
+<div class="b done">Đóng gói<small><code>export.sh &lt;dir&gt;</code>: <code>docker save</code> 4 image + compose + proxy + <code>.env.example</code> + SHA256SUMS</small></div><span class="a">→</span>
+<div class="b done">VM (không build, không cài gói)<small><code>load.sh &lt;dir&gt;</code>: kiểm checksum, thiếu <code>.env</code> thì thoát 2, <code>docker load</code>, <code>compose up -d --pull never --no-build</code>; <code>smoke.sh</code> thủ công</small></div></div>
+<div class="f">
+<div class="b done">postgres 16<small>2,5 GB, shared_buffers 640MB, không publish cổng, volume pgdata, healthcheck pg_isready</small></div><span class="a">→</span>
+<div class="b done">migrate (một lần)<small>128 MB, <code>itable-loader migrate</code></small></div><span class="a">→</span>
+<div class="b done">ingest<small>3,0 GB (6 worker × 480 MB), volume inbox, restart unless-stopped</small></div>
+<div class="b done">web<small>512 MB, healthcheck <code>/itable-web healthcheck</code> → <code>/healthz</code>, base path <code>ITABLE_WEB_BASE_PATH</code>, cổng <code>ITABLE_WEB_PUBLISH</code></small></div>
+<div class="b done">scheduler<small>192 MB, supercronic; crontab sinh từ <code>maintenance.daily_at</code> hoặc <code>ITABLE_MAINT_DAILY_AT</code> (chung với Web, mặc định 03:00)</small></div>
+<div class="b done">proxy (profile, tắt mặc định)<small>192 MB, Caddy <code>tls internal</code>, 80→443, <code>X-Forwarded-*</code>; bật cùng TLS=1, TRUST_PROXY=1, web bind 127.0.0.1</small></div></div>
+<p>Tổng mem_limit 6.528 MB ≤ 7,5 GB − 1 GB OS; web + scheduler + proxy = 896 MB ≤ 1 GB; không Redis. Kiểm bằng <code>python -I -m pytest deploy/tests</code> (không cần Docker). Chạy thật: <code>claude/real-data-todo.md</code> mục "M10 chạy thật".</p>
 <p>Mọi module chỉ đọc snapshot, không chạy iptables/nft thật (D-001, D-002). Số mốc thật (74 file, rules=110810, golden 4 server) cần chạy lại trên <code>data/result 1111/</code> — xem <code>claude/real-data-todo.md</code>.</p>
 </body></html>
