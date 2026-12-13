@@ -546,16 +546,20 @@
 
       /* ==================== 9. INGEST & OPS (Task 10) ==================== */
       const ingestState = reactive({
-        statusFilter: 'error', errorType: '', serverQ: '', files: [], errorTypes: [], selectedIds: [],
+        statusFilter: 'error', total: 0, errorType: '', serverQ: '', files: [], errorTypes: [], selectedIds: [],
         uploadedCount: 0, uploading: false, ipInput: '10.20.4.27\n10.254.171.20\n10.30.1.9', generatedScript: ''
       });
       // loadIngest nạp danh sách file của đợt đang xem; chưa có đợt thì để trống (vẫn tải thư mục lên được).
       const loadIngest = async () => {
-        if (!currentBatchId.value) { ingestState.files = []; ingestState.errorTypes = []; ingestState.selectedIds = []; return; }
-        const res = await API.request('GET', `/api/batches/${currentBatchId.value}/files`, {
-          query: { status: ingestState.statusFilter, error_type: ingestState.errorType, server: ingestState.serverQ }
-        });
+        if (!currentBatchId.value) { ingestState.files = []; ingestState.errorTypes = []; ingestState.selectedIds = []; ingestState.total = 0; return; }
+        let res;
+        try {
+          res = await API.request('GET', `/api/batches/${currentBatchId.value}/files`, {
+            query: { status: ingestState.statusFilter, error_type: ingestState.errorType, server: ingestState.serverQ }
+          });
+        } catch (err) { notify(err.message, 'err'); return; }
         ingestState.files = res.items;
+        ingestState.total = res.total;
         ingestState.errorTypes = res.error_types;
         ingestState.selectedIds = [];
       };
@@ -588,13 +592,17 @@
         } catch (err) { notify(err.message, 'err'); }
       };
       const selectAllRequeueable = () => {
-        ingestState.selectedIds = ingestState.files.filter(f => f.requeueable && f.status === 'error').map(f => f.id);
+        ingestState.selectedIds = ingestState.files.filter(f => f.requeueable).map(f => f.id);
       };
       const requeueSelected = async (allMatching = false) => {
         if (!currentBatchId.value) return;
-        const res = await API.request('POST', `/api/batches/${currentBatchId.value}/requeue`, {
-          body: { file_ids: ingestState.selectedIds, all_matching: allMatching }
-        });
+        if (!allMatching && !ingestState.selectedIds.length) return;
+        let res;
+        try {
+          res = await API.request('POST', `/api/batches/${currentBatchId.value}/requeue`, {
+            body: { file_ids: ingestState.selectedIds, all_matching: allMatching }
+          });
+        } catch (err) { notify(err.message, 'err'); return; }
         notify(`Đã Requeue ${res.requeued.length} file` + (res.skipped.length ? ` (bỏ qua ${res.skipped.length} file không hỗ trợ requeue)` : ''));
         loadIngest();
       };
