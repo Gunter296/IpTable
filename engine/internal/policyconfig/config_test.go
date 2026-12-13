@@ -173,7 +173,7 @@ func TestGroup_Anomaly(t *testing.T) {
 			t.Fatalf("%s group = %q", code, c.Group(code))
 		}
 	}
-	if c.Version != "1.1" {
+	if c.Version != "1.2" {
 		t.Fatalf("version = %q", c.Version)
 	}
 }
@@ -181,5 +181,78 @@ func TestGroup_Anomaly(t *testing.T) {
 func TestLoad_Version10StillAccepted(t *testing.T) {
 	if _, err := Load(writeYAML(t, "version: \"1.0\"\n"), schemaPath); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLoad_Version12(t *testing.T) {
+	c, err := Load("../../../config/policy.v1.yaml", schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Version != "1.2" || c.Thresholds.PubWidePrefix != 28 || c.Thresholds.BroadPrefix != 24 ||
+		c.Thresholds.BroadIPRange != 256 || c.Thresholds.MaxPortsPerSource != 2000 {
+		t.Fatalf("config 1.2 sai: %+v", c.Thresholds)
+	}
+}
+
+func TestVirtualIfaces_Default(t *testing.T) {
+	c, err := Load(writeYAML(t, "version: \"1.0\"\n"), schemaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"docker0", "br-*", "virbr*", "cni*", "cali*", "flannel*", "veth*"}
+	if len(c.VirtualIfaces) != len(want) || c.VirtualIfaces[1] != "br-*" {
+		t.Fatalf("virtual_ifaces mặc định sai: %v", c.VirtualIfaces)
+	}
+}
+
+func TestMatchVirtualIface_Glob(t *testing.T) {
+	c, _ := Load(writeYAML(t, "version: \"1.0\"\n"), schemaPath)
+	if !c.MatchVirtualIface("br-abc") || !c.MatchVirtualIface("docker0") || c.MatchVirtualIface("eth0") || c.MatchVirtualIface("docker1") {
+		t.Fatal("glob virtual_ifaces sai")
+	}
+}
+
+func TestTunnelIface_ExcludesTunl0(t *testing.T) {
+	c, _ := Load(writeYAML(t, "version: \"1.0\"\ntunnel: {ifaces: [\"tun*\", \"wg*\", \"tunl*\"]}\n"), schemaPath)
+	if c.MatchTunnelIface("tunl0") || !c.MatchTunnelIface("wg0") || c.MatchTunnelIface("eth0") {
+		t.Fatal("MatchTunnelIface sai")
+	}
+}
+
+func TestThresholds_Defaults(t *testing.T) {
+	c, _ := Load(writeYAML(t, "version: \"1.0\"\n"), schemaPath)
+	if c.Thresholds != (Thresholds{PubWidePrefix: 28, BroadPrefix: 24, BroadIPRange: 256, MaxPortsPerSource: 2000}) {
+		t.Fatalf("%+v", c.Thresholds)
+	}
+	c, _ = Load(writeYAML(t, "version: \"1.0\"\nthresholds: {broad_prefix: 16}\n"), schemaPath)
+	if c.Thresholds.BroadPrefix != 16 || c.Thresholds.PubWidePrefix != 28 {
+		t.Fatalf("%+v", c.Thresholds)
+	}
+}
+
+func TestLoad_Version10And11StillAccepted(t *testing.T) {
+	for _, v := range []string{"1.0", "1.1"} {
+		if _, err := Load(writeYAML(t, "version: \""+v+"\"\n"), schemaPath); err != nil {
+			t.Fatal(v, err)
+		}
+	}
+}
+
+func TestTunnelControlled_Loaded(t *testing.T) {
+	c, err := Load(writeYAML(t, "version: \"1.2\"\ntunnel: {controlled: {ranges: [\"10.8.0.0/24\"], ifaces: [tun0]}}\n"), schemaPath)
+	if err != nil || len(c.Tunnel.Controlled.Ranges) != 1 || !c.MatchControlledIface("tun0") {
+		t.Fatalf("%v %+v", err, c.Tunnel)
+	}
+}
+
+func TestOrder_ExposureGroup(t *testing.T) {
+	c, _ := Load(writeYAML(t, "version: \"1.0\"\n"), schemaPath)
+	seq := []string{"PUB-MGMT", "ANY-MGMT", "DOCKER-EXPOSED", "K8S-NODEPORT-EXPOSED", "FAKE-PRIVATE", "ALL-PORTS", "PUB-WIDE",
+		"TUNNEL", "BROAD-MGMT", "BAD-RANGE", "PUB-SVC", "BROAD", "MANY-PORTS", "NO-FINAL-DROP", "IPV6-BYPASS", "FORWARD-OPEN", "FORWARD-LATERAL"}
+	for i := 1; i < len(seq); i++ {
+		if c.Order(seq[i-1]) >= c.Order(seq[i]) {
+			t.Fatalf("%s phải đứng trước %s", seq[i-1], seq[i])
+		}
 	}
 }

@@ -10,9 +10,10 @@ type PolicySeverity struct {
 
 // Thresholds là các ngưỡng của Engine.
 type Thresholds struct {
-	BroadIPv4Hosts     int `json:"broad_ipv4_hosts"`
-	BroadIPv6Prefix    int `json:"broad_ipv6_prefix"`
-	WidePortSpan       int `json:"wide_port_span"`
+	PubWidePrefix      int `json:"pub_wide_prefix"`
+	BroadPrefix        int `json:"broad_prefix"`
+	BroadIPRange       int `json:"broad_iprange"`
+	MaxPortsPerSource  int `json:"max_ports_per_source"`
 	StaleSnapshotHours int `json:"stale_snapshot_hours"`
 }
 
@@ -52,7 +53,7 @@ type Info struct {
 var (
 	defaultWeights    = Weights{Critical: 20, High: 10, Medium: 6, Low: 2, Info: 1}
 	defaultBands      = Bands{MediumMin: 20, HighMin: 40, CriticalMin: 70}
-	defaultThresholds = Thresholds{BroadIPv4Hosts: 256, BroadIPv6Prefix: 64, WidePortSpan: 100, StaleSnapshotHours: 36}
+	defaultThresholds = Thresholds{PubWidePrefix: 28, BroadPrefix: 24, BroadIPRange: 256, MaxPortsPerSource: 2000, StaleSnapshotHours: 36}
 )
 
 // defaultGroups là nhóm policy theo catalog khi policy_def chưa có dòng.

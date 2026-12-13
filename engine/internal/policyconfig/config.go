@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -15,9 +16,10 @@ import (
 )
 
 // DefaultOrder là thứ tự ưu tiên policy (theo catalog) khi chọn finding chính, độc lập với định dạng nguồn.
+// Thứ tự gộp theo D-249 (điểm tự chọn 2): phơi lộ nặng trước, rồi chain-host, quan hệ rule, vận hành.
 var DefaultOrder = []string{
-	"PUB-MGMT", "ANY-MGMT", "PUB-WIDE", "PUB-SVC", "TUNNEL", "BROAD-MGMT", "BROAD", "ALL-PORTS",
-	"MANY-PORTS", "FAKE-PRIVATE", "BAD-RANGE", "NO-FINAL-DROP", "DOCKER-EXPOSED", "K8S-NODEPORT-EXPOSED",
+	"PUB-MGMT", "ANY-MGMT", "DOCKER-EXPOSED", "K8S-NODEPORT-EXPOSED", "FAKE-PRIVATE", "ALL-PORTS",
+	"PUB-WIDE", "TUNNEL", "BROAD-MGMT", "BAD-RANGE", "PUB-SVC", "BROAD", "MANY-PORTS", "NO-FINAL-DROP",
 	"IPV6-BYPASS", "FORWARD-OPEN", "FORWARD-LATERAL", "SHADOWED", "DEAD-AFTER-DROP", "DRIFT",
 	"REDUNDANT", "DUPLICATE", "CAPTURE-INCOMPLETE", "COLLECTION-FAILED", "STALE", "K8S-CONTROL-PLANE",
 }
@@ -35,13 +37,44 @@ type PolicySetting struct {
 	OriginScope string
 }
 
+// TunnelControlled là VPN đã kiểm soát (D-158): dải và interface.
+type TunnelControlled struct {
+	Ranges []string
+	Ifaces []string
+}
+
+// Tunnel là khối tunnel của cấu hình (D-158…D-160).
+type Tunnel struct {
+	Ifaces     []string
+	Ranges     []string
+	Controlled TunnelControlled
+}
+
+// Thresholds là các ngưỡng số của policy phơi lộ và gộp ngang (D-249 H1).
+type Thresholds struct {
+	PubWidePrefix     int
+	BroadPrefix       int
+	BroadIPRange      int
+	MaxPortsPerSource int
+}
+
 // Config là cấu hình policy đã nạp.
 type Config struct {
 	Version        string
 	SHA256         string
 	SensitivePorts map[string][][2]int
 	Policies       map[string]PolicySetting
+	VirtualIfaces  []string
+	Tunnel         Tunnel
+	Thresholds     Thresholds
 }
+
+// Mặc định khi file cấu hình thiếu khối (D-249).
+var (
+	defaultVirtualIfaces = []string{"docker0", "br-*", "virbr*", "cni*", "cali*", "flannel*", "veth*"}
+	defaultTunnelIfaces  = []string{"tun*", "wg*", "gre*", "ppp*", "vti*", "ipsec*"}
+	defaultThresholds    = Thresholds{PubWidePrefix: 28, BroadPrefix: 24, BroadIPRange: 256, MaxPortsPerSource: 2000}
+)
 
 // rawConfig là dạng JSON của body để giải mã.
 type rawConfig struct {
@@ -53,6 +86,21 @@ type rawConfig struct {
 		Group       string `json:"group"`
 		OriginScope string `json:"origin_scope"`
 	} `json:"policies"`
+	VirtualIfaces []string `json:"virtual_ifaces"`
+	Tunnel        struct {
+		Ifaces     []string `json:"ifaces"`
+		Ranges     []string `json:"ranges"`
+		Controlled struct {
+			Ranges []string `json:"ranges"`
+			Ifaces []string `json:"ifaces"`
+		} `json:"controlled"`
+	} `json:"tunnel"`
+	Thresholds struct {
+		PubWidePrefix     int `json:"pub_wide_prefix"`
+		BroadPrefix       int `json:"broad_prefix"`
+		BroadIPRange      int `json:"broad_iprange"`
+		MaxPortsPerSource int `json:"max_ports_per_source"`
+	} `json:"thresholds"`
 }
 
 // Load đọc file YAML, giải mã thành JSON generic rồi validate và dựng Config.
@@ -120,7 +168,66 @@ func build(generic any, body []byte) (*Config, error) {
 		s.Severity, s.SeverityBy = parseSeverity(p.Severity)
 		c.Policies[code] = s
 	}
+	c.applyBlocks(&raw)
 	return c, nil
+}
+
+// applyBlocks nạp virtual_ifaces, tunnel và thresholds, thiếu khối thì dùng mặc định.
+func (c *Config) applyBlocks(raw *rawConfig) {
+	c.VirtualIfaces = orDefault(raw.VirtualIfaces, defaultVirtualIfaces)
+	c.Tunnel = Tunnel{Ifaces: orDefault(raw.Tunnel.Ifaces, defaultTunnelIfaces), Ranges: raw.Tunnel.Ranges,
+		Controlled: TunnelControlled{Ranges: raw.Tunnel.Controlled.Ranges, Ifaces: raw.Tunnel.Controlled.Ifaces}}
+	t := raw.Thresholds
+	c.Thresholds = Thresholds{PubWidePrefix: intOr(t.PubWidePrefix, defaultThresholds.PubWidePrefix),
+		BroadPrefix: intOr(t.BroadPrefix, defaultThresholds.BroadPrefix), BroadIPRange: intOr(t.BroadIPRange, defaultThresholds.BroadIPRange),
+		MaxPortsPerSource: intOr(t.MaxPortsPerSource, defaultThresholds.MaxPortsPerSource)}
+}
+
+// orDefault trả bản sao của v, hoặc của def khi v rỗng.
+func orDefault(v, def []string) []string {
+	if len(v) == 0 {
+		v = def
+	}
+	return append([]string(nil), v...)
+}
+
+// intOr trả v nếu khác 0, ngược lại def.
+func intOr(v, def int) int {
+	if v == 0 {
+		return def
+	}
+	return v
+}
+
+// globMatch so khớp tên với mẫu đơn giản: `*` chỉ ở cuối (tiền tố), còn lại so bằng.
+func globMatch(pattern, name string) bool {
+	if strings.HasSuffix(pattern, "*") {
+		return strings.HasPrefix(name, strings.TrimSuffix(pattern, "*"))
+	}
+	return pattern == name
+}
+
+// matchAny cho biết tên khớp một mẫu trong danh sách.
+func matchAny(patterns []string, name string) bool {
+	for _, p := range patterns {
+		if globMatch(p, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// MatchVirtualIface cho biết interface thuộc nhóm ảo (docker0, br-*, ...).
+func (c *Config) MatchVirtualIface(name string) bool { return matchAny(c.VirtualIfaces, name) }
+
+// MatchTunnelIface cho biết interface là tunnel (loại tunl0 cố định vì là IPIP của Calico, D-159).
+func (c *Config) MatchTunnelIface(name string) bool {
+	return name != "tunl0" && matchAny(c.Tunnel.Ifaces, name)
+}
+
+// MatchControlledIface cho biết interface thuộc VPN đã kiểm soát (D-158).
+func (c *Config) MatchControlledIface(name string) bool {
+	return matchAny(c.Tunnel.Controlled.Ifaces, name)
 }
 
 // parseSeverity tách severity dạng chuỗi hoặc object theo chiều.

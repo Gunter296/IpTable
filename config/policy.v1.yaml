@@ -1,6 +1,6 @@
 # Cấu hình policy ItableV2 (D-027). Không có khối private_ranges (D-133).
 # sha256 của cấu hình = SHA-256 canonical JSON của nội dung này (D-217), không phải byte file.
-version: "1.1"
+version: "1.2"
 
 # Port quản trị/nhạy cảm (policy catalog mục 3). Cặp [thấp, cao].
 sensitive_ports:
@@ -58,13 +58,24 @@ policies:
   DRIFT: {enabled: true, severity: low}
   REDUNDANT: {enabled: true, group: anomaly, origin_scope: user, severity: low}
   DUPLICATE: {enabled: true}
-  CAPTURE-INCOMPLETE: {enabled: true}
+  CAPTURE-INCOMPLETE: {enabled: true, severity: info}
   COLLECTION-FAILED: {enabled: true}
   STALE: {enabled: false}
   K8S-CONTROL-PLANE: {enabled: false}
 
-# Chưa dùng ở plan engine-core (D-027).
-tunnel: {}
+# Interface ảo (docker/k8s/libvirt) không tính là biên mạng thật (spec chain-host mục 7). `*` chỉ ở cuối.
+virtual_ifaces: [docker0, "br-*", "virbr*", "cni*", "cali*", "flannel*", "veth*"]
+
+# TUNNEL (D-158…D-160): interface/dải tunnel, và phần đã kiểm soát (hạ một bậc). tunl0 luôn bị loại.
+tunnel:
+  ifaces: ["tun*", "wg*", "gre*", "ppp*", "vti*", "ipsec*"]
+  ranges: []
+  controlled: {ranges: [], ifaces: []}
+
 thresholds:
+  pub_wide_prefix: 28
+  broad_prefix: 24
+  broad_iprange: 256
   max_ports_per_source: 2000
+  stale_snapshot_hours: 36
 context_exceptions: {}

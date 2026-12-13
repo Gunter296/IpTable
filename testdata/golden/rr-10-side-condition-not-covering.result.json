@@ -52,8 +52,8 @@
       }
     }
   ],
-  "input_hash": "d7920b1311a0b01ae69760aef88cf129333b6cdfbc55bf5842c895552e98aa30",
-  "policy_set_version": "04bc3e3eef6a5f38370a196d273c235bcab6918127f12d24696f4f22aa7ac88e",
+  "input_hash": "8dd6c422e7fff10a42ddcd67746549004f76ac6a828e961c9d070665234b49d2",
+  "policy_set_version": "60b015130db97dd758fa382f63866c333022349f710cbdbe1dd361a430d32de5",
   "ruleset_version_id": 1,
   "schema_version": "engine-result/1.0",
   "server_ip": "192.0.2.10",

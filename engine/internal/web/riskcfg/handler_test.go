@@ -78,7 +78,7 @@ func TestConvertRoundTrip(t *testing.T) {
 		t.Fatalf("%q", c.SensitivePorts)
 	}
 	c.TunnelControlled = "10.8.0.0/24, tun0"
-	c.Thresholds.WidePortSpan = 200
+	c.Thresholds.MaxPortsPerSource = 200
 	body, err := riskcfg.ToBody(c, base)
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestConvertRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if back.SensitivePorts != c.SensitivePorts || back.TunnelControlled != "10.8.0.0/24,tun0" || back.Thresholds.WidePortSpan != 200 ||
+	if back.SensitivePorts != c.SensitivePorts || back.TunnelControlled != "10.8.0.0/24,tun0" || back.Thresholds.MaxPortsPerSource != 200 ||
 		back.Weights != c.Weights || back.Bands != c.Bands {
 		t.Fatalf("%+v vs %+v", back, c)
 	}
@@ -117,8 +117,8 @@ func TestDraftInvalidRejected(t *testing.T) {
 		"sensitive_ports":                 func(c *riskcfg.Content) { c.SensitivePorts = "abc" },
 		"sensitive_ports ":                func(c *riskcfg.Content) { c.SensitivePorts = "70000" },
 		"tunnel_controlled":               func(c *riskcfg.Content) { c.TunnelControlled = "999.1.1.1/8" },
-		"thresholds.broad_ipv6_prefix":    func(c *riskcfg.Content) { c.Thresholds.BroadIPv6Prefix = 200 },
-		"thresholds.wide_port_span":       func(c *riskcfg.Content) { c.Thresholds.WidePortSpan = 0 },
+		"thresholds.pub_wide_prefix":      func(c *riskcfg.Content) { c.Thresholds.PubWidePrefix = 40 },
+		"thresholds.max_ports_per_source": func(c *riskcfg.Content) { c.Thresholds.MaxPortsPerSource = 0 },
 		"weights.High":                    func(c *riskcfg.Content) { c.Weights.High = -1 },
 		"bands":                           func(c *riskcfg.Content) { c.Bands.HighMin = 10 },
 		"policy_severities[0].code":       func(c *riskcfg.Content) { c.PolicySeverities[0].Code = "bad code!" },
@@ -139,13 +139,13 @@ func TestDraftInvalidRejected(t *testing.T) {
 func TestApplyBumpsVersion(t *testing.T) {
 	e, v, _, a := setup(t)
 	c := draftContent(t, a)
-	c.Thresholds.WidePortSpan = 321
+	c.Thresholds.MaxPortsPerSource = 321
 	c.TunnelControlled = "10.8.0.0/24"
 	r := a.Do("PUT", "/api/risk-config/draft", map[string]any{"content": c})
 	contract.AssertShape(t, "PUT /api/risk-config/draft", r.Body)
 	var s state
 	r.JSON(t, &s)
-	if r.Code != 200 || s.Draft == nil || s.Draft.Content.Thresholds.WidePortSpan != 321 || s.Active.Version != 1 {
+	if r.Code != 200 || s.Draft == nil || s.Draft.Content.Thresholds.MaxPortsPerSource != 321 || s.Active.Version != 1 {
 		t.Fatalf("%d %s", r.Code, r.Body)
 	}
 	if got, _ := get(t, v); got.Draft != nil {
@@ -154,7 +154,7 @@ func TestApplyBumpsVersion(t *testing.T) {
 	r = a.Do("POST", "/api/risk-config/apply", nil)
 	contract.AssertShape(t, "POST /api/risk-config/apply", r.Body)
 	r.JSON(t, &s)
-	if r.Code != 200 || s.Active.Version != 2 || s.Draft != nil || s.Active.Content.Thresholds.WidePortSpan != 321 || s.Active.UpdatedBy != "adm" {
+	if r.Code != 200 || s.Active.Version != 2 || s.Draft != nil || s.Active.Content.Thresholds.MaxPortsPerSource != 321 || s.Active.UpdatedBy != "adm" {
 		t.Fatalf("%d %s", r.Code, r.Body)
 	}
 	var act, arch int
@@ -208,6 +208,25 @@ func TestViewerReadOnly(t *testing.T) {
 		}
 		if r := cl.Do("POST", "/api/risk-config/apply", nil); r.Code != 403 {
 			t.Fatalf("apply: %d", r.Code)
+		}
+	}
+}
+
+// TestToBody_PreservesUnknownKeys: virtual_ifaces và tunnel.ifaces/ranges (sửa bằng file) không bị mất khi Web lưu (D-249 H1).
+func TestToBody_PreservesUnknownKeys(t *testing.T) {
+	base := []byte(`{"version":"1.2","virtual_ifaces":["docker0"],"tunnel":{"ifaces":["wg*"],"ranges":["10.9.0.0/16"]},"thresholds":{"pub_wide_prefix":28}}`)
+	c, err := riskcfg.FromBody(base, riskcfg.Info{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.TunnelControlled = "tun0"
+	body, err := riskcfg.ToBody(c, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"virtual_ifaces":["docker0"]`, `"ifaces":["wg*"]`, `"ranges":["10.9.0.0/16"]`, `"controlled"`} {
+		if !strings.Contains(string(body), want) {
+			t.Fatalf("thiếu %s trong %s", want, body)
 		}
 	}
 }

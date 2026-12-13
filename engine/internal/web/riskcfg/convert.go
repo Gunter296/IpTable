@@ -161,9 +161,10 @@ func readThresholds(v any, t *Thresholds) {
 			*dst = int(x)
 		}
 	}
-	set(&t.BroadIPv4Hosts, "broad_ipv4_hosts")
-	set(&t.BroadIPv6Prefix, "broad_ipv6_prefix")
-	set(&t.WidePortSpan, "wide_port_span")
+	set(&t.PubWidePrefix, "pub_wide_prefix")
+	set(&t.BroadPrefix, "broad_prefix")
+	set(&t.BroadIPRange, "broad_iprange")
+	set(&t.MaxPortsPerSource, "max_ports_per_source")
 	set(&t.StaleSnapshotHours, "stale_snapshot_hours")
 }
 
@@ -254,8 +255,8 @@ func (c Content) check() error {
 	for _, chk := range []struct {
 		f         string
 		v, lo, hi int
-	}{{"thresholds.broad_ipv4_hosts", t.BroadIPv4Hosts, 1, 1 << 31}, {"thresholds.broad_ipv6_prefix", t.BroadIPv6Prefix, 1, 128},
-		{"thresholds.wide_port_span", t.WidePortSpan, 1, 65535}, {"thresholds.stale_snapshot_hours", t.StaleSnapshotHours, 1, 24 * 365},
+	}{{"thresholds.pub_wide_prefix", t.PubWidePrefix, 1, 32}, {"thresholds.broad_prefix", t.BroadPrefix, 1, 32},
+		{"thresholds.broad_iprange", t.BroadIPRange, 1, 1 << 31}, {"thresholds.max_ports_per_source", t.MaxPortsPerSource, 1, 65535}, {"thresholds.stale_snapshot_hours", t.StaleSnapshotHours, 1, 24 * 365},
 		{"weights.Critical", c.Weights.Critical, 0, 1000}, {"weights.High", c.Weights.High, 0, 1000}, {"weights.Medium", c.Weights.Medium, 0, 1000},
 		{"weights.Low", c.Weights.Low, 0, 1000}, {"weights.Info", c.Weights.Info, 0, 1000}} {
 		if chk.v < chk.lo || chk.v > chk.hi {
@@ -349,8 +350,9 @@ func applyNumbers(m map[string]any, c Content) {
 	if th == nil {
 		th = map[string]any{}
 	}
-	th["broad_ipv4_hosts"], th["broad_ipv6_prefix"] = c.Thresholds.BroadIPv4Hosts, c.Thresholds.BroadIPv6Prefix
-	th["wide_port_span"], th["stale_snapshot_hours"] = c.Thresholds.WidePortSpan, c.Thresholds.StaleSnapshotHours
+	th["pub_wide_prefix"], th["broad_prefix"] = c.Thresholds.PubWidePrefix, c.Thresholds.BroadPrefix
+	th["broad_iprange"], th["max_ports_per_source"] = c.Thresholds.BroadIPRange, c.Thresholds.MaxPortsPerSource
+	th["stale_snapshot_hours"] = c.Thresholds.StaleSnapshotHours
 	m["thresholds"] = th
 	m["scoring"] = map[string]any{
 		"weights": map[string]any{"Critical": c.Weights.Critical, "High": c.Weights.High, "Medium": c.Weights.Medium, "Low": c.Weights.Low, "Info": c.Weights.Info},

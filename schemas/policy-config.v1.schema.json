@@ -35,15 +35,32 @@
         }
       }
     },
-    "tunnel": { "type": "object" },
-    "thresholds": {
+    "virtual_ifaces": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "tunnel": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "ifaces": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "ranges": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "controlled": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ranges": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "ifaces": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          }
+        }
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "D-249 H1: khoá theo spec exposure/aggregate; stale_snapshot_hours giữ cho STALE.",
+      "properties": {
+        "pub_wide_prefix": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "broad_prefix": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "broad_iprange": { "type": "integer", "minimum": 1 },
         "max_ports_per_source": { "type": "integer", "minimum": 1 },
-        "broad_ipv4_hosts": { "type": "integer", "minimum": 1 },
-        "broad_ipv6_prefix": { "type": "integer", "minimum": 1, "maximum": 128 },
-        "wide_port_span": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "stale_snapshot_hours": { "type": "integer", "minimum": 1 }
       }
     },
