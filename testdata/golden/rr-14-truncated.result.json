@@ -177,6 +177,16 @@
           "status": "truncated"
         }
       ],
+      "policy_code": "MANY-PORTS",
+      "reason": "required_section_unavailable"
+    },
+    {
+      "missing_sections": [
+        {
+          "code": "RULESET_RUNTIME_ip",
+          "status": "truncated"
+        }
+      ],
       "policy_code": "NO-FINAL-DROP",
       "reason": "required_section_unavailable"
     },

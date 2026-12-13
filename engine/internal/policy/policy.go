@@ -37,7 +37,7 @@ type Policy interface {
 // Registry trả các policy đã cài, theo thứ tự cấu hình mặc định.
 func Registry() []Policy {
 	return []Policy{&PubMgmt{}, newExposurePolicy("ANY-MGMT"), DockerExposed(), K8sNodePortExposed(), newExposurePolicy("ALL-PORTS"), newExposurePolicy("PUB-WIDE"),
-		newExposurePolicy("PUB-SVC"), newExposurePolicy("BROAD-MGMT"), newExposurePolicy("BROAD"), newExposurePolicy("FAKE-PRIVATE"), &Tunnel{}, &BadRange{}, &NoFinalDrop{}, &Ipv6Bypass{}, &ForwardOpen{}, &ForwardLateral{}, &Duplicate{}, &CaptureIncomplete{}, &Drift{}, &Shadowed{}, &DeadAfterDrop{}, &Redundant{}}
+		newExposurePolicy("PUB-SVC"), newExposurePolicy("BROAD-MGMT"), newExposurePolicy("BROAD"), &ManyPorts{}, newExposurePolicy("FAKE-PRIVATE"), &Tunnel{}, &BadRange{}, &NoFinalDrop{}, &Ipv6Bypass{}, &ForwardOpen{}, &ForwardLateral{}, &Duplicate{}, &CaptureIncomplete{}, &Drift{}, &Shadowed{}, &DeadAfterDrop{}, &Redundant{}}
 }
 
 // InScope cho biết origin_tag nằm trong phạm vi của policy (nil = mọi tag).
