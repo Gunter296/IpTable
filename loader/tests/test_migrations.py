@@ -87,7 +87,7 @@ def test_flow_direction_check_and_null_dport(db):
 def test_migrate_idempotent(empty_db):
     first = empty_db.migrate(MIGRATIONS)
     assert first == ["0001_schema_v1_4.sql", "0002_snapshot_ruleset.sql",
-                     "0003_uint32_columns.sql"]
+                     "0003_uint32_columns.sql", "0004_shadow_columns_bigint.sql"]
     assert empty_db.migrate(MIGRATIONS) == []
 
 

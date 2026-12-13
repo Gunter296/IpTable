@@ -67,3 +67,9 @@ def test_structured_items():
 
 def test_items_empty_text_no_item():
     assert parse_items("FAIL2BAN", ["", "  "]) == []
+
+
+# port_bindings không phải JSON hợp lệ -> None, không ném lỗi (D-259).
+def test_docker_invalid_port_bindings_is_none():
+    d = parse_docker(["DI|aa11|/web|bridge|bridge=172.17.0.2/16,|0.0.0.0:80->80/tcp"])
+    assert d["containers"][0]["port_bindings"] is None
