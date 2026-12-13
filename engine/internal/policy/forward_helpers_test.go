@@ -1,7 +1,10 @@
 package policy
 
 import (
+	"net/netip"
 	"testing"
+
+	"itablev2/engine/internal/netset"
 
 	"itablev2/engine/internal/model"
 )
@@ -39,4 +42,16 @@ func mustOne(t *testing.T, fs []model.Finding) model.Finding {
 		t.Fatalf("cần đúng 1 finding, có %d: %+v", len(fs), fs)
 	}
 	return fs[0]
+}
+
+// mustAddr parse địa chỉ cho test.
+func mustAddr(s string) netip.Addr { return netip.MustParseAddr(s) }
+
+// mustSet dựng PrefixSet từ CIDR cho test.
+func mustSet(cidrs ...string) netset.PrefixSet {
+	s, err := netset.FromStrings(cidrs)
+	if err != nil {
+		panic(err)
+	}
+	return s
 }
