@@ -1488,6 +1488,20 @@
     @saved="notify('Đã lưu ngoại lệ chấp nhận rủi ro'); loadCurrentPage()">
   </exception-modal>
 
+  <!-- 1a) Hộp thoại xác nhận dùng chung -->
+  <transition name="modal-fade">
+    <div v-if="confirmDlg.open" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs" @click.self="answerConfirm(false)" @keydown.esc="answerConfirm(false)">
+      <div class="modal-box ui-card w-full max-w-md p-6 space-y-4" role="alertdialog" aria-modal="true">
+        <h3 class="font-extrabold">{{ confirmDlg.title }}</h3>
+        <p class="text-sm text-[var(--muted)]">{{ confirmDlg.message }}</p>
+        <div class="flex justify-end gap-2">
+          <button @click="answerConfirm(false)" class="ui-btn">Hủy</button>
+          <button @click="answerConfirm(true)" class="ui-btn" :class="confirmDlg.danger ? 'text-rose-500' : 'ui-btn-primary'">{{ confirmDlg.okText }}</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
   <!-- 1b) Modal chi tiết một dòng bảng inventory của host -->
   <transition name="modal-fade">
     <div v-if="rowModal.open" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs" @click.self="rowModal.open = false">

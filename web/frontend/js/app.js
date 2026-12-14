@@ -190,6 +190,15 @@
         } catch (_) { /* đếm huy hiệu không quan trọng bằng nội dung trang */ }
       };
 
+      // confirmDlg: hộp thoại xác nhận dùng chung (thay window.confirm); askConfirm trả Promise<boolean>.
+      const confirmDlg = reactive({ open: false, title: '', message: '', okText: 'Xác nhận', danger: false });
+      let confirmResolve = null;
+      const askConfirm = (opts) => new Promise(resolve => {
+        Object.assign(confirmDlg, { title: '', message: '', okText: 'Xác nhận', danger: false }, opts, { open: true });
+        confirmResolve = resolve;
+      });
+      const answerConfirm = (ok) => { confirmDlg.open = false; if (confirmResolve) confirmResolve(ok); confirmResolve = null; };
+
       /* ---------- Phân trang: mọi bảng truy vấn hiển thị 15 dòng/trang ---------- */
       const PAGE_SIZE = 15;
       // pageOf cắt một mảng đã nạp đủ theo trang (dùng cho bảng không có API phân trang).
@@ -476,6 +485,7 @@
         excPage.total = res.total;
       };
       const revokeException = async (id) => {
+        if (!await askConfirm({ title: 'Thu hồi ngoại lệ ' + id, message: 'Các finding thuộc ngoại lệ này sẽ hiện lại ở lần phân tích sau.', okText: 'Thu hồi', danger: true })) return;
         await API.request('POST', `/api/exceptions/${id}/revoke`);
         notify('Đã thu hồi ngoại lệ ' + id);
         loadExceptions();
@@ -622,7 +632,7 @@
       // forceCloseBatch đóng cưỡng bức đợt đang xem (POST /api/batches/{id}/force-close).
       const forceCloseBatch = async () => {
         if (!currentBatchId.value) return;
-        if (!window.confirm('Đóng cưỡng bức đợt ' + currentBatchId.value + '? File chưa xử lý xong sẽ bị bỏ.')) return;
+        if (!await askConfirm({ title: 'Đóng cưỡng bức đợt ' + currentBatchId.value, message: 'File chưa xử lý xong sẽ bị bỏ. Thao tác được ghi audit_log.', okText: 'Đóng cưỡng bức', danger: true })) return;
         try {
           await API.request('POST', `/api/batches/${currentBatchId.value}/force-close`);
           notify('Đã đóng cưỡng bức đợt ' + currentBatchId.value);
@@ -635,6 +645,7 @@
       };
       const requeueSelected = async (allMatching = false) => {
         if (!currentBatchId.value) return;
+        if (allMatching && !await askConfirm({ title: 'Requeue theo bộ lọc', message: 'Đưa lại hàng đợi mọi file lỗi khớp bộ lọc hiện tại (không chỉ trang đang xem).', okText: 'Requeue tất cả' })) return;
         const res = await API.request('POST', `/api/batches/${currentBatchId.value}/requeue`, {
           body: { file_ids: ingestState.selectedIds, all_matching: allMatching }
         });
@@ -739,6 +750,7 @@
         }
       };
       const toggleLockUser = async (u) => {
+        if (!(u.locked_minutes > 0) && !u.disabled && !await askConfirm({ title: 'Vô hiệu hoá ' + u.username, message: 'Tài khoản sẽ không đăng nhập được cho tới khi bật lại.', okText: 'Vô hiệu hoá', danger: true })) return;
         try {
           if (u.locked_minutes > 0) await API.request('POST', `/api/users/${u.id}/unlock`);
           else await API.request('PATCH', `/api/users/${u.id}`, { body: { disabled: !u.disabled } });
@@ -747,6 +759,7 @@
         } catch (err) { notify(err.message, 'err'); }
       };
       const resetUserPw = async (u) => {
+        if (!await askConfirm({ title: 'Đặt lại mật khẩu ' + u.username, message: 'Mật khẩu cũ mất hiệu lực; mật khẩu tạm chỉ hiện một lần.', okText: 'Đặt lại', danger: true })) return;
         const res = await API.request('POST', `/api/users/${u.id}/reset-password`);
         usersState.oneTimeUser = u.username;
         usersState.oneTimePw = res.temp_password;
@@ -856,7 +869,7 @@
         hostsState, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
         HOST_TABS, rowModal, openRowModal, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
         diffState, loadDiff, ruleDetail,
-        PAGE_SIZE, pageOf, excPage,
+        PAGE_SIZE, pageOf, excPage, confirmDlg, answerConfirm,
         findState, loadFindings, activeFinding, findingCounts, hoverFinding,
         openFindingWithHighlight, onFindingRowEnter, onFindingRowLeave,
         anomViewMode, anomShadowerData,
