@@ -63,7 +63,20 @@ func text(rec map[string]any, k string) *string {
 	return nil
 }
 
-// Parse chuẩn hoá nội dung JSON (dict ip→bản ghi/chuỗi mã service, hoặc list bản ghi có `ip`) thành danh sách
+// ipFields là các tên trường chứa IP trong bản ghi dạng list (theo thứ tự ưu tiên).
+var ipFields = []string{"ip", "instance_ip"}
+
+// ipField lấy giá trị IP của bản ghi theo ipFields; không có thì trả nil.
+func ipField(m map[string]any) any {
+	for _, k := range ipFields {
+		if v, ok := m[k]; ok {
+			return v
+		}
+	}
+	return nil
+}
+
+// Parse chuẩn hoá nội dung JSON (dict ip→bản ghi/chuỗi mã service, hoặc list bản ghi có `ip`/`instance_ip`) thành danh sách
 // Asset; dòng IP không hợp lệ bị bỏ, IP trùng thì dòng sau thắng. Trả ErrBadFile nếu không còn dòng nào.
 func Parse(data []byte) ([]Asset, error) {
 	var doc any
@@ -83,7 +96,7 @@ func Parse(data []byte) ([]Asset, error) {
 	case []any:
 		for _, it := range d {
 			if m, ok := it.(map[string]any); ok {
-				pairs = append(pairs, pair{m["ip"], m})
+				pairs = append(pairs, pair{ipField(m), m})
 			}
 		}
 	}
