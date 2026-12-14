@@ -23,6 +23,10 @@ func TestParseDictAndList(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].IP != "10.0.0.9" {
 		t.Fatalf("%v %+v", err, rows)
 	}
+	rows, err = assets.Parse([]byte(`[{"instance_ip":"10.9.0.114","service_code":"S"}]`))
+	if err != nil || len(rows) != 1 || rows[0].IP != "10.9.0.114" {
+		t.Fatalf("instance_ip: %v %+v", err, rows)
+	}
 	if _, err = assets.Parse([]byte(`{"bad":"x"}`)); err == nil {
 		t.Fatal("không có IP hợp lệ phải lỗi")
 	}

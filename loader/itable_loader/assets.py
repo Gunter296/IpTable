@@ -11,7 +11,7 @@ from .tier3_spec import to_inet
 
 # Chuẩn hoá nội dung file (dict ip->bản ghi/chuỗi hoặc list bản ghi có `ip`) thành các dòng (ip, code, name, purpose, source).
 def parse_assets(data, source: str) -> list[tuple]:
-    items = data.items() if isinstance(data, dict) else ((d.get("ip"), d) for d in data)
+    items = data.items() if isinstance(data, dict) else ((d.get("ip") or d.get("instance_ip"), d) for d in data)
     rows: dict[str, tuple] = {}
     for ip, rec in items:
         addr = to_inet(ip)

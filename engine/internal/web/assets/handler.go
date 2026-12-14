@@ -51,7 +51,7 @@ func (h *Handler) load(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := Parse(data)
 	if errors.Is(err, ErrBadFile) {
-		server.WriteError(w, 400, "validation_error", "File không phải JSON danh bạ hợp lệ hoặc không có IP hợp lệ nào.", server.WithField("file"))
+		server.WriteError(w, 400, "validation_error", "File không có IP hợp lệ nào. Chấp nhận dict {ip: bản ghi} hoặc list bản ghi có trường `ip` hoặc `instance_ip`.", server.WithField("file"))
 		return
 	}
 	name := filepath.Base(hdr.Filename)
