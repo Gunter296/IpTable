@@ -39,8 +39,6 @@ func kvScope(codes string) string { return t3Scope + " AND section_code IN (" + 
 var tabDefs = map[string][]blockDef{
 	"sysctl": {{"Sysctl & kernel parameters", []string{"Khoá", "Giá trị"},
 		`SELECT key, coalesce(value,'') FROM host_kv WHERE ` + kvScope("'SYSCTL','FORWARDING','CONNTRACK_SETTINGS'") + ` ORDER BY section_code, key`}},
-	"fwbackend": {{"Firewall backend & dịch vụ", []string{"Nhóm", "Khoá", "Giá trị"},
-		`SELECT section_code, key, coalesce(value,'') FROM host_kv WHERE ` + kvScope("'BACKENDS_DETECTED','IPTABLES_BACKEND','FIREWALL_SERVICE_STATUS'") + ` ORDER BY section_code, key`}},
 	"sshd": {{"SSHD hiệu lực & login.defs", []string{"Nhóm", "Khoá", "Giá trị"},
 		`SELECT section_code, key, coalesce(value,'') FROM host_kv WHERE ` + kvScope("'SSHD_EFFECTIVE','LOGIN_DEFS'") + ` ORDER BY section_code, key`}},
 	"interfaces": {{"Interface", []string{"Tên", "Trạng thái", "Loại", "Địa chỉ", "MAC", "MTU"},

@@ -540,13 +540,13 @@
                       <table class="data-grid">
                         <thead><tr><th v-for="col in blk.columns" :key="col">{{ col }}</th></tr></thead>
                         <tbody>
-                          <tr v-for="(row, rIdx) in pageOf(blockRowsFiltered(blk, bIdx), hostDetail.blockPage[bIdx] || 1)" :key="rIdx">
+                          <tr v-for="(row, rIdx) in pageOf(blockRowsFiltered(blk, bIdx), hostDetail.blockPage[bIdx] || 1)" :key="rIdx" @click="openRowModal(blk, row)" class="row-clk">
                             <td v-for="(cell, cIdx) in row.slice(0, blk.columns.length)" :key="cIdx" class="font-mono text-xs">
                               <template v-if="blk.masked_cols && blk.masked_cols.includes(cIdx)">
                                 <span class="mr-2">{{ hostDetail.revealed[row[blk.columns.length]] || cell }}</span>
                                 <button
                                   v-if="isOperator && !hostDetail.revealed[row[blk.columns.length]]"
-                                  @click="revealCell(blk.table, row[blk.columns.length])"
+                                  @click.stop="revealCell(blk.table, row[blk.columns.length])"
                                   class="ui-btn !py-0.5 !px-2 !text-[11px]">
                                   Hiện
                                 </button>
@@ -1487,6 +1487,23 @@
     @close="excModal.open = false"
     @saved="notify('Đã lưu ngoại lệ chấp nhận rủi ro'); loadCurrentPage()">
   </exception-modal>
+
+  <!-- 1b) Modal chi tiết một dòng bảng inventory của host -->
+  <transition name="modal-fade">
+    <div v-if="rowModal.open" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs" @click.self="rowModal.open = false">
+      <div class="modal-box ui-card w-full max-w-2xl p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+        <div class="flex justify-between items-center"><h3 class="font-extrabold">{{ rowModal.title }}</h3><button @click="rowModal.open = false" class="ui-btn !p-1.5"><app-icon name="x" :size="15"></app-icon></button></div>
+        <table class="data-grid">
+          <tbody>
+            <tr v-for="(col, i) in rowModal.columns" :key="col">
+              <td class="text-xs font-bold text-[var(--muted)] w-40 align-top">{{ col }}</td>
+              <td class="font-mono text-xs break-all whitespace-pre-wrap">{{ hostDetail.revealed[rowModal.row[i]] || rowModal.row[i] }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </transition>
 
   <!-- 2) Finding "Xem đủ" Full Fields Modal -->
   <transition name="modal-fade">

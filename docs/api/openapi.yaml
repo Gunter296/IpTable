@@ -664,7 +664,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [rules, overview, access, ssh_keys, snapshots, parselog, network, services, containers, sysctl, fwbackend, sshd, interfaces, routes, iprules, listen, flows, units, packages, docker, exposure, persistence, cron, processes, logins, recentfiles, users, groups, sudo, pam, vrrp, hostitems]
+            enum: [rules, overview, access, ssh_keys, snapshots, parselog, network, services, containers, sysctl, sshd, interfaces, routes, iprules, listen, flows, units, packages, docker, exposure, persistence, cron, processes, logins, recentfiles, users, groups, sudo, pam, vrrp, hostitems]
         - $ref: '#/components/parameters/BatchQuery'
       responses:
         '200':

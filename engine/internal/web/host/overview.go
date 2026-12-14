@@ -23,10 +23,16 @@ func overviewBlocks(ctx context.Context, c *webcore.Store, b webcore.Batch, ho w
 	if err != nil {
 		return nil, err
 	}
+	listenSummary, err := listenServices(ctx, c, ho.ServerID, si)
+	if err != nil {
+		return nil, err
+	}
 	sys := Block{Title: "Thông tin hệ thống & Kernel", Columns: []string{"Thuộc tính", "Giá trị"}, Rows: [][]string{
 		{"Hostname / IP", fmt.Sprintf("%s (%s)", ho.Host, ho.IP)},
 		{"OS / Kernel", joinNonEmpty(" · ", strings.TrimSpace(kv["os.name"]+" "+kv["os.version"]), kv["kernel.release"], kv["kernel.arch"])},
 		{"Firewall Backend", firewallBackend(kv)},
+		{"Dịch vụ firewall", serviceStatus(kv)},
+		{"Dịch vụ đang lắng nghe", listenSummary},
 		{"Trạng thái dữ liệu", dataLabel(ho.Data)},
 	}}
 	return []Block{find, sys}, nil
@@ -35,7 +41,7 @@ func overviewBlocks(ctx context.Context, c *webcore.Store, b webcore.Batch, ho w
 // kvMap đọc các khoá host_kv liên quan Tổng quan của snapshot; khoá có tiền tố section khi trùng tên.
 func kvMap(ctx context.Context, c *webcore.Store, serverID int64, si SnapInfo) (map[string]string, error) {
 	rows, err := c.Pool.Query(ctx, `SELECT section_code, key, coalesce(value,'') FROM host_kv WHERE `+
-		kvScope("'OS_RELEASE','KERNEL','IPTABLES_BACKEND','BACKENDS_DETECTED'"), serverID, si.CollectedAt, si.ManifestID)
+		kvScope("'OS_RELEASE','KERNEL','IPTABLES_BACKEND','BACKENDS_DETECTED','FIREWALL_SERVICE_STATUS'"), serverID, si.CollectedAt, si.ManifestID)
 	if err != nil {
 		return nil, err
 	}
@@ -95,4 +101,42 @@ func joinNonEmpty(sep string, parts ...string) string {
 		return "—"
 	}
 	return strings.Join(out, sep)
+}
+
+// serviceStatus liệt kê trạng thái dịch vụ firewall (firewalld, nftables...) từ FIREWALL_SERVICE_STATUS.
+func serviceStatus(kv map[string]string) string {
+	var parts []string
+	for k, v := range kv {
+		if strings.HasPrefix(k, "FIREWALL_SERVICE_STATUS/") {
+			parts = append(parts, strings.TrimPrefix(k, "FIREWALL_SERVICE_STATUS/")+": "+v)
+		}
+	}
+	sort.Strings(parts)
+	return joinNonEmpty(", ", parts...)
+}
+
+// listenServices tóm tắt dịch vụ đang lắng nghe: số cổng và tối đa 8 cổng/tiến trình đầu tiên.
+func listenServices(ctx context.Context, c *webcore.Store, serverID int64, si SnapInfo) (string, error) {
+	rows, err := c.Pool.Query(ctx, `SELECT proto || '/' || port::text || coalesce(' ' || nullif(process,''), '') FROM (
+		SELECT DISTINCT proto, port, process FROM listen_seen WHERE `+t3Scope+`) x ORDER BY 1`, serverID, si.CollectedAt, si.ManifestID)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	var all []string
+	for rows.Next() {
+		var t string
+		if err := rows.Scan(&t); err != nil {
+			return "", err
+		}
+		all = append(all, t)
+	}
+	if len(all) == 0 {
+		return "—", rows.Err()
+	}
+	head := all
+	if len(head) > 8 {
+		head = head[:8]
+	}
+	return fmt.Sprintf("%d cổng: %s", len(all), strings.Join(head, ", ")) + map[bool]string{true: ", …", false: ""}[len(all) > 8], rows.Err()
 }

@@ -322,13 +322,16 @@
       // Mỗi bảng inventory là một mục riêng trên thanh tab (khớp bảng EER).
       const HOST_TABS = [
         ['overview', 'Tổng quan'], ['rules', 'Rules'],
-        ['sysctl', 'Sysctl'], ['fwbackend', 'Firewall backend'], ['sshd', 'SSHD & login.defs'],
+        ['sysctl', 'Sysctl'], ['sshd', 'SSHD & login.defs'],
         ['interfaces', 'Interface'], ['routes', 'Route'], ['iprules', 'Policy routing'], ['listen', 'Cổng lắng nghe'], ['flows', 'Luồng kết nối'],
         ['units', 'Systemd'], ['packages', 'Gói cài đặt'], ['docker', 'Container'], ['exposure', 'Port publish'],
         ['persistence', 'Duy trì'], ['cron', 'Cron'], ['processes', 'Tiến trình'], ['logins', 'Đăng nhập'], ['recentfiles', 'File thay đổi'],
         ['users', 'Tài khoản'], ['groups', 'Nhóm'], ['sudo', 'Sudo'], ['pam', 'PAM'], ['ssh_keys', 'Khoá SSH'], ['vrrp', 'VRRP'], ['hostitems', 'Mục host khác'],
         ['snapshots', 'Snapshots'], ['parselog', 'Parse log']
       ];
+      // rowModal: hộp thoại xem đủ các trường của một dòng bảng inventory (giá trị dài như cmdline, args).
+      const rowModal = reactive({ open: false, title: '', columns: [], row: [] });
+      const openRowModal = (blk, row) => Object.assign(rowModal, { open: true, title: blk.title, columns: blk.columns, row: row.slice(0, blk.columns.length) });
       const hostDetail = reactive({
         info: null, tab: 'overview', blocks: [], rules: [], ruleGroupFilter: '', revealed: {},
         ruleQ: '', ruleSeverity: '', ruleAction: '', rulePage: 1, blockQ: {}, blockPage: {}
@@ -851,7 +854,7 @@
         loginForm, doLogin, doLogout, pwForm, changeMyPassword,
         overview, overviewBandsChart, overviewTrendChart,
         hostsState, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
-        HOST_TABS, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
+        HOST_TABS, rowModal, openRowModal, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
         diffState, loadDiff, ruleDetail,
         PAGE_SIZE, pageOf, excPage,
         findState, loadFindings, activeFinding, findingCounts, hoverFinding,

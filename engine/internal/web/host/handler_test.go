@@ -249,7 +249,7 @@ func TestSnapshotsTab(t *testing.T) {
 // TestEveryTabAnswers: mọi tab (mỗi bảng inventory một tab) trả 200, đúng dạng; Tổng quan có đúng 2 khối như prototype.
 func TestEveryTabAnswers(t *testing.T) {
 	_, v, _ := setup(t)
-	for _, tab := range []string{"overview", "sysctl", "fwbackend", "sshd", "interfaces", "routes", "iprules", "listen", "flows",
+	for _, tab := range []string{"overview", "sysctl", "sshd", "interfaces", "routes", "iprules", "listen", "flows",
 		"units", "packages", "docker", "exposure", "persistence", "cron", "processes", "logins", "recentfiles",
 		"users", "groups", "sudo", "pam", "vrrp", "hostitems", "ssh_keys", "network", "services", "containers", "access"} {
 		r := v.Do("GET", "/api/hosts/web-a/tab/"+tab+"?batch=B-20261208", nil)
