@@ -157,6 +157,14 @@ func TestBroad_Slash16Medium(t *testing.T) {
 	}
 }
 
+// Theo D-259: một IP private /32 vào port quản trị vẫn là BROAD-MGMT.
+func TestBroadMgmt_Slash32Port22High(t *testing.T) {
+	ctx := inputCtx(t, model.Context{}, rule(1, "accept", src("10.221.214.5/32"), proto("tcp"), dport(22, 22)))
+	if f := mustOne(t, evalCode(ctx, "BROAD-MGMT")); f.Severity != "high" {
+		t.Fatalf("%+v", f)
+	}
+}
+
 func TestBroadMgmt_Slash16Port22High(t *testing.T) {
 	ctx := inputCtx(t, model.Context{}, rule(1, "accept", src("10.0.0.0/16"), proto("tcp"), dport(22, 22)))
 	if f := mustOne(t, evalCode(ctx, "BROAD-MGMT")); f.Severity != "high" || len(evalCode(ctx, "BROAD")) != 0 {

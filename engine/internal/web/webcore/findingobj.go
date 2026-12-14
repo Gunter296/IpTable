@@ -43,6 +43,7 @@ type FindingObj struct {
 	Key         string         `json:"key"`
 	Host        string         `json:"host"`
 	IP          string         `json:"ip"`
+	Service     string         `json:"service,omitempty"` // nhãn service của IP host theo danh bạ; trống nếu không có
 	Policy      string         `json:"policy"`
 	Severity    string         `json:"severity"`
 	Group       string         `json:"group"`
@@ -148,6 +149,7 @@ func (s *Store) ListFindings(ctx context.Context, b Batch, f FindingFilter) ([]F
 	if err := s.fillSecondary(ctx, rows); err != nil {
 		return nil, 0, err
 	}
+	s.fillServices(ctx, rows)
 	return rows, total, nil
 }
 
@@ -316,4 +318,19 @@ func (s *Store) fillSecondary(ctx context.Context, rows []FindingObj) error {
 		q.Close()
 	}
 	return nil
+}
+
+// fillServices gắn nhãn service (theo IP host) vào các finding; lỗi tra danh bạ thì bỏ qua, không làm hỏng danh sách.
+func (s *Store) fillServices(ctx context.Context, rows []FindingObj) {
+	ips := make([]string, len(rows))
+	for i, r := range rows {
+		ips[i] = r.IP
+	}
+	m, err := s.ServiceLabels(ctx, ips)
+	if err != nil {
+		return
+	}
+	for i := range rows {
+		rows[i].Service = m[rows[i].IP]
+	}
 }

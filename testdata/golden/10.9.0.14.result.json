@@ -397,7 +397,7 @@
         }
       ],
       "finding_key": "a3605264c2ed5e48c9ff25ed",
-      "message": "Khối private rộng được ACCEPT vào port quản trị/nhạy cảm",
+      "message": "Nguồn private được ACCEPT vào port quản trị/nhạy cảm",
       "policy_code": "BROAD-MGMT",
       "primary": false,
       "primary_key": "7403943457387d73f9724b6d",
@@ -434,7 +434,7 @@
         }
       ],
       "finding_key": "b7db11e40f465f34ab9cd122",
-      "message": "Khối private rộng được ACCEPT vào port quản trị/nhạy cảm",
+      "message": "Nguồn private được ACCEPT vào port quản trị/nhạy cảm",
       "policy_code": "BROAD-MGMT",
       "primary": false,
       "primary_key": "7243b27776f1958d384640ae",

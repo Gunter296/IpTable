@@ -360,7 +360,7 @@
                       <tbody>
                         <tr v-for="h in overview.top_hosts" :key="h.host" @click="go('host/' + h.host + '/overview')" class="row-clk">
                           <td class="font-bold">{{ h.host }}</td>
-                          <td class="font-mono text-xs">{{ h.ip }}</td>
+                          <td class="font-mono text-xs">{{ h.ip }}<span v-if="h.service" class="ui-badge b-info !text-[10px] ml-1">{{ h.service }}</span></td>
                           <td>
                             <span class="font-mono font-extrabold mr-1.5">{{ h.score }}</span>
                             <severity-pill :value="h.band"></severity-pill>
@@ -432,7 +432,7 @@
                             <span v-if="h.data === 'partial'" class="ui-badge b-med !text-[10px] ml-1">Partial</span>
                             <span v-else-if="h.data === 'absent'" class="ui-badge b-high !text-[10px] ml-1">Vắng mặt</span>
                           </td>
-                          <td class="font-mono text-xs">{{ h.ip }}</td>
+                          <td class="font-mono text-xs">{{ h.ip }}<span v-if="h.service" class="ui-badge b-info !text-[10px] ml-1">{{ h.service }}</span></td>
                           <td><span class="font-mono font-extrabold mr-1.5">{{ h.score }}</span><severity-pill :value="h.band"></severity-pill></td>
                           <td class="font-mono font-bold" :class="h.critical ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--muted)]'">{{ h.critical }}</td>
                           <td class="font-mono font-bold">{{ h.high }}</td>
@@ -457,6 +457,7 @@
                     <h1 class="text-xl font-extrabold flex flex-wrap items-center gap-2.5 mt-1">
                       <span>{{ hostDetail.info.host }}</span>
                       <span class="font-mono text-sm font-normal text-[var(--muted)]">{{ hostDetail.info.ip }}</span>
+                      <span v-if="hostDetail.info.service" class="ui-badge b-info !text-[10px] ml-1">{{ hostDetail.info.service }}</span>
                       <severity-pill :value="hostDetail.info.band" :label="hostDetail.info.score + ' · ' + hostDetail.info.band"></severity-pill>
                       <status-pill :value="hostDetail.info.data" :label="hostDetail.info.data === 'full' ? 'Dữ liệu: Đủ' : 'Dữ liệu: Partial'"></status-pill>
                       <span v-if="hostDetail.info.reanalyzed_at" class="ui-badge b-ok">Đã phân tích lại lúc {{ hostDetail.info.reanalyzed_at }}</span>
@@ -696,6 +697,15 @@
                         </div>
                         <div v-else class="font-semibold">Không bị rule nào che</div>
                       </div>
+                      <div v-if="ruleDetail.services && (ruleDetail.services.src.length || ruleDetail.services.dst.length || ruleDetail.services.host.length)" class="py-1.5 border-b border-[var(--border)] space-y-1">
+                        <div class="text-[var(--muted)]">Service theo danh bạ IP:</div>
+                        <template v-for="[k, label] in [['host','Host'],['src','Nguồn'],['dst','Đích']]" :key="k">
+                          <div v-for="a in ruleDetail.services[k]" :key="k + a.ip" class="flex justify-between gap-2">
+                            <span><span class="text-[var(--muted)]">{{ label }}</span> <span class="font-mono">{{ a.ip }}</span></span>
+                            <strong>{{ a.service_name || a.service_code }}<span v-if="a.purpose" class="font-normal text-[var(--muted)]"> · {{ a.purpose }}</span></strong>
+                          </div>
+                        </template>
+                      </div>
                       <div class="py-1.5 border-b border-[var(--border)]">
                         <div class="text-[var(--muted)] mb-1">Chuỗi Jump tới rule:</div>
                         <div class="font-mono">{{ ruleDetail.jump_path.join('  →  ') }}</div>
@@ -782,7 +792,7 @@
                             }">
                             <td><severity-pill :value="f.severity"></severity-pill></td>
                             <td class="font-mono text-xs font-bold">{{ f.policy }}</td>
-                            <td class="font-mono text-xs">{{ f.host }}</td>
+                            <td class="font-mono text-xs">{{ f.host }}<span v-if="f.service" class="ui-badge b-info !text-[10px] ml-1">{{ f.service }}</span></td>
                             <td class="font-mono text-xs text-[var(--muted)]">{{ f.subject }}</td>
                             <td>
                               <span v-if="f.whitelisted" class="ui-badge b-ok">Đã ngoại lệ</span>
@@ -905,7 +915,7 @@
                         <td class="font-mono text-xs font-bold">{{ f.key }}</td>
                         <td><severity-pill :value="f.severity"></severity-pill></td>
                         <td class="font-mono text-xs">{{ f.policy }}</td>
-                        <td class="font-mono text-xs">{{ f.host }}</td>
+                        <td class="font-mono text-xs">{{ f.host }}<span v-if="f.service" class="ui-badge b-info !text-[10px] ml-1">{{ f.service }}</span></td>
                         <td class="font-mono text-xs">{{ f.subject }}</td>
                         <td class="text-xs">{{ f.title }}</td>
                       </tr>
@@ -979,7 +989,7 @@
                       <thead><tr><th>Host</th><th>Table:Chain</th><th>Raw Rule</th><th>Action</th><th>Severity</th><th>Mã Policy</th><th>Packets</th></tr></thead>
                       <tbody>
                         <tr v-for="r in searchState.items" :key="r.fingerprint" @click="go('host/' + r.host + '/rules/' + r.fingerprint)" class="row-clk">
-                          <td class="font-bold">{{ r.host }}</td>
+                          <td class="font-bold">{{ r.host }}<span v-if="r.service" class="ui-badge b-info !text-[10px] ml-1">{{ r.service }}</span></td>
                           <td class="font-mono text-xs">{{ r.table_chain }}</td>
                           <td class="font-mono text-xs">{{ r.raw }}</td>
                           <td class="font-mono text-xs font-bold">{{ r.action }}</td>
@@ -1159,6 +1169,31 @@
                     <div v-if="ingestState.uploading || ingestState.uploadedCount" class="space-y-1.5">
                       <div class="flex justify-between text-xs"><span>Đã tiếp nhận {{ ingestState.uploadedCount }} file</span><span class="font-bold">{{ ingestState.uploading ? 'Đang tải...' : 'Hoàn tất' }}</span></div>
                       <div class="h-2 rounded-full bg-[var(--surface-2)] overflow-hidden"><div class="h-full bg-[var(--accent)] transition-all" :style="{ width: ingestState.uploading ? '60%' : '100%' }"></div></div>
+                    </div>
+                  </div>
+
+                  <!-- Danh bạ tài sản IP–service (asset_service) -->
+                  <div class="lg:col-span-12 ui-card p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div class="font-bold text-sm">Danh bạ tài sản IP – service</div>
+                        <div class="text-xs text-[var(--muted)]">
+                          <template v-if="assetsState.total">{{ assetsState.total }} IP · nạp {{ assetsState.loaded_at }} · nguồn {{ assetsState.source }}</template>
+                          <template v-else>Chưa nạp danh bạ.</template>
+                        </div>
+                      </div>
+                      <label v-if="isAdmin" class="ui-btn ui-btn-primary text-xs cursor-pointer">
+                        {{ assetsState.loading ? 'Đang nạp...' : 'Nạp file instance_services.json' }}
+                        <input type="file" accept=".json,application/json" @change="onAssetsSelect" class="hidden">
+                      </label>
+                    </div>
+                    <div v-if="assetsState.items.length" class="max-h-48 overflow-auto">
+                      <table class="data-grid">
+                        <thead><tr><th>IP</th><th>Mã service</th><th>Tên service</th><th>Mục đích</th></tr></thead>
+                        <tbody><tr v-for="a in assetsState.items" :key="a.ip">
+                          <td class="font-mono text-xs">{{ a.ip }}</td><td>{{ a.service_code }}</td><td>{{ a.service_name }}</td><td>{{ a.purpose }}</td>
+                        </tr></tbody>
+                      </table>
                     </div>
                   </div>
 
@@ -1346,8 +1381,7 @@
                     <div class="ui-card p-5 space-y-3">
                       <div class="text-sm font-bold">Ngưỡng (Thresholds)</div>
                       <div class="grid grid-cols-2 gap-2.5 text-xs">
-                        <div><label class="text-[var(--muted)]">broad_ipv4_hosts</label><input type="number" v-model.number="riskCfg.form.thresholds.broad_ipv4_hosts" :disabled="!isAdmin" class="ui-input w-full font-mono mt-1"></div>
-                        <div><label class="text-[var(--muted)]">wide_port_span</label><input type="number" v-model.number="riskCfg.form.thresholds.wide_port_span" :disabled="!isAdmin" class="ui-input w-full font-mono mt-1"></div>
+                        <div v-for="k in ['pub_wide_prefix','broad_prefix','broad_iprange','max_ports_per_source','stale_snapshot_hours']" :key="k"><label class="text-[var(--muted)]">{{ k }}</label><input type="number" v-model.number="riskCfg.form.thresholds[k]" :disabled="!isAdmin" class="ui-input w-full font-mono mt-1"></div>
                       </div>
                     </div>
 

@@ -36,7 +36,7 @@ func TestWebMigrationApplies(t *testing.T) {
 	}
 }
 
-// TestOpenAPIValid kiểm tra file OpenAPI hợp lệ và đủ 42 cặp method+path.
+// TestOpenAPIValid kiểm tra file OpenAPI hợp lệ và đủ 44 cặp method+path.
 func TestOpenAPIValid(t *testing.T) {
 	p := filepath.Join("..", "..", "..", "..", "schemas", "web-api.v1.yaml")
 	if _, err := os.Stat(p); err != nil {
@@ -55,8 +55,8 @@ func TestOpenAPIValid(t *testing.T) {
 			have[m+" "+path] = true
 		}
 	}
-	if len(have) != 42 {
-		t.Errorf("OpenAPI có %d cặp, cần 42", len(have))
+	if len(have) != 44 {
+		t.Errorf("OpenAPI có %d cặp, cần 44", len(have))
 	}
 	for _, k := range Endpoints() {
 		if !have[k] {
@@ -65,10 +65,10 @@ func TestOpenAPIValid(t *testing.T) {
 	}
 }
 
-// TestFixturesCoverContract kiểm tra fixture phủ đủ 42 endpoint.
+// TestFixturesCoverContract kiểm tra fixture phủ đủ 44 endpoint.
 func TestFixturesCoverContract(t *testing.T) {
-	if n := len(Endpoints()); n != 42 {
-		t.Fatalf("fixture có %d endpoint, cần 42", n)
+	if n := len(Endpoints()); n != 44 {
+		t.Fatalf("fixture có %d endpoint, cần 44", n)
 	}
 }
 

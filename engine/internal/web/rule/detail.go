@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"itablev2/engine/internal/web/assets"
 	"itablev2/engine/internal/web/host"
 	"itablev2/engine/internal/web/webcore"
 )
@@ -62,6 +63,24 @@ func buildDetail(r *http.Request, core *webcore.Store, b webcore.Batch, ho webco
 	out["disables_rules"] = dis
 	out["counters"] = map[string]int64{"packets": rule.Packets, "bytes": rule.Bytes}
 	out["history"] = hist
+	svc, err := ruleServices(ctx, core, ho, rule)
+	if err != nil {
+		return nil, err
+	}
+	out["services"] = svc
+	return out, nil
+}
+
+// ruleServices tra danh bạ asset_service cho IP nguồn, đích của rule và IP của host; chỉ có dòng khi IP/dải có service.
+func ruleServices(ctx context.Context, core *webcore.Store, ho webcore.HostObj, r *webcore.RuleObj) (map[string][]assets.Asset, error) {
+	out := map[string][]assets.Asset{}
+	for k, t := range map[string]string{"src": r.Src, "dst": r.Dst, "host": ho.IP} {
+		rows, err := assets.Lookup(ctx, core.Pool, t)
+		if err != nil {
+			return nil, err
+		}
+		out[k] = rows
+	}
 	return out, nil
 }
 

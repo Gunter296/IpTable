@@ -273,145 +273,262 @@
         {
           "data": {
             "cidrs": [
-              "10.0.0.0/23"
-            ]
+              "10.0.0.192/26"
+            ],
+            "part": "priv"
           },
-          "detail": "khối nguồn gộp: 10.0.0.0/23",
+          "detail": "CIDR private: 10.0.0.192/26",
           "kind": "address"
-        },
-        {
-          "detail": "sinh finding vì mã policy mới so với các rule góp vào",
-          "kind": "note"
-        },
-        {
-          "detail": "8 rule góp vào, port 22",
-          "kind": "count"
-        },
-        {
-          "detail": "rule góp vào khối",
-          "kind": "related_rule",
-          "role": "merged_from",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "fingerprint": "fe4abf61c313c2df",
-            "occurrence": 1,
-            "position": 1,
-            "raw": "-A INPUT #1 -j accept",
-            "table": "filter"
-          }
-        },
-        {
-          "detail": "rule góp vào khối",
-          "kind": "related_rule",
-          "role": "merged_from",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "fingerprint": "fee22c2d83fa934d",
-            "occurrence": 1,
-            "position": 2,
-            "raw": "-A INPUT #2 -j accept",
-            "table": "filter"
-          }
-        },
-        {
-          "detail": "rule góp vào khối",
-          "kind": "related_rule",
-          "role": "merged_from",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "fingerprint": "029a6292e641fb92",
-            "occurrence": 1,
-            "position": 3,
-            "raw": "-A INPUT #3 -j accept",
-            "table": "filter"
-          }
-        },
-        {
-          "detail": "rule góp vào khối",
-          "kind": "related_rule",
-          "role": "merged_from",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "fingerprint": "57e1f637450e4d4e",
-            "occurrence": 1,
-            "position": 4,
-            "raw": "-A INPUT #4 -j accept",
-            "table": "filter"
-          }
-        },
-        {
-          "detail": "rule góp vào khối",
-          "kind": "related_rule",
-          "role": "merged_from",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "fingerprint": "c8935a57319bef13",
-            "occurrence": 1,
-            "position": 5,
-            "raw": "-A INPUT #5 -j accept",
-            "table": "filter"
-          }
-        },
-        {
-          "detail": "rule góp vào khối",
-          "kind": "related_rule",
-          "role": "merged_from",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "fingerprint": "5a5567f41cf4b12c",
-            "occurrence": 1,
-            "position": 6,
-            "raw": "-A INPUT #6 -j accept",
-            "table": "filter"
-          }
-        },
-        {
-          "detail": "rule góp vào khối",
-          "kind": "related_rule",
-          "role": "merged_from",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "fingerprint": "2e0e5510501694b2",
-            "occurrence": 1,
-            "position": 7,
-            "raw": "-A INPUT #7 -j accept",
-            "table": "filter"
-          }
-        },
-        {
-          "detail": "rule góp vào khối",
-          "kind": "related_rule",
-          "role": "merged_from",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "fingerprint": "aad9e56aecef9c53",
-            "occurrence": 1,
-            "position": 8,
-            "raw": "-A INPUT #8 -j accept",
-            "table": "filter"
-          }
         }
       ],
-      "finding_key": "1e0287286b3fb55968026306",
-      "message": "Các nguồn liền nhau gộp thành khối 10.0.0.0/23 được mở tcp/22",
+      "finding_key": "057206e87da318e21109b9db",
+      "message": "Nguồn private được ACCEPT vào port quản trị/nhạy cảm",
       "policy_code": "BROAD-MGMT",
       "primary": true,
       "primary_key": null,
       "severity": "high",
       "subject": {
-        "family": "ip",
-        "port": 22,
-        "proto": "tcp",
-        "ref_name": "10.0.0.0/23",
-        "scope": "exposure"
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "57e1f637450e4d4e",
+          "occurrence": 1,
+          "position": 4,
+          "raw": "-A INPUT #4 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "10.0.1.0/26"
+            ],
+            "part": "priv"
+          },
+          "detail": "CIDR private: 10.0.1.0/26",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "0774269eaec8d3e80d0a8110",
+      "message": "Nguồn private được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "BROAD-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "c8935a57319bef13",
+          "occurrence": 1,
+          "position": 5,
+          "raw": "-A INPUT #5 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "10.0.1.128/26"
+            ],
+            "part": "priv"
+          },
+          "detail": "CIDR private: 10.0.1.128/26",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "0f614f23c7a8a73e585ea48f",
+      "message": "Nguồn private được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "BROAD-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "2e0e5510501694b2",
+          "occurrence": 1,
+          "position": 7,
+          "raw": "-A INPUT #7 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "10.0.0.64/26"
+            ],
+            "part": "priv"
+          },
+          "detail": "CIDR private: 10.0.0.64/26",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "5cebee80b64c1f06d45badef",
+      "message": "Nguồn private được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "BROAD-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "fee22c2d83fa934d",
+          "occurrence": 1,
+          "position": 2,
+          "raw": "-A INPUT #2 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "10.0.0.128/26"
+            ],
+            "part": "priv"
+          },
+          "detail": "CIDR private: 10.0.0.128/26",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "9e4f6dbaf0e7b756e4b46683",
+      "message": "Nguồn private được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "BROAD-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "029a6292e641fb92",
+          "occurrence": 1,
+          "position": 3,
+          "raw": "-A INPUT #3 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "10.0.1.192/26"
+            ],
+            "part": "priv"
+          },
+          "detail": "CIDR private: 10.0.1.192/26",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "bd844a16ed058dad6223416d",
+      "message": "Nguồn private được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "BROAD-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "aad9e56aecef9c53",
+          "occurrence": 1,
+          "position": 8,
+          "raw": "-A INPUT #8 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "10.0.1.64/26"
+            ],
+            "part": "priv"
+          },
+          "detail": "CIDR private: 10.0.1.64/26",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "e319eeaa2820509d3f8b219a",
+      "message": "Nguồn private được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "BROAD-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "5a5567f41cf4b12c",
+          "occurrence": 1,
+          "position": 6,
+          "raw": "-A INPUT #6 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
+      }
+    },
+    {
+      "confidence": "full",
+      "evidence": [
+        {
+          "data": {
+            "cidrs": [
+              "10.0.0.0/26"
+            ],
+            "part": "priv"
+          },
+          "detail": "CIDR private: 10.0.0.0/26",
+          "kind": "address"
+        }
+      ],
+      "finding_key": "e4728ab0830f7ed6fc4371fb",
+      "message": "Nguồn private được ACCEPT vào port quản trị/nhạy cảm",
+      "policy_code": "BROAD-MGMT",
+      "primary": true,
+      "primary_key": null,
+      "severity": "high",
+      "subject": {
+        "rule": {
+          "chain": "INPUT",
+          "family": "ip",
+          "fingerprint": "fe4abf61c313c2df",
+          "occurrence": 1,
+          "position": 1,
+          "raw": "-A INPUT #1 -j accept",
+          "table": "filter"
+        },
+        "scope": "rule"
       }
     }
   ],
