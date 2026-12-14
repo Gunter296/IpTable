@@ -39,7 +39,7 @@ Dưới base path, thêm tiền tố vào mọi đường dẫn (trừ `/healthz
 ## Quy ước chung
 
 - **Đợt:** nhiều endpoint nhận `?batch=<id>`; bỏ trống là đợt mới nhất.
-- **Phân trang:** `page` (từ 1), `page_size` (kẹp 1..200); phản hồi `{items, total, page, page_size}`. Mặc định mỗi trang khác nhau theo endpoint (ví dụ hosts 10, findings 50, audit 15). `GET /api/rules/search` cố định 10 dòng.
+- **Phân trang:** `page` (từ 1), `page_size` (kẹp 1..200); phản hồi `{items, total, page, page_size}`. Mặc định mỗi trang khác nhau theo endpoint (ví dụ hosts 10, findings 50, audit 15). `GET /api/rules/search` cố định 15 dòng. Frontend luôn gửi `page_size=15` cho mọi bảng.
 - **Thời gian:** chuỗi hiển thị theo giờ Sài Gòn (`dd/mm/yyyy hh:mm`); ngày lọc dạng `YYYY-MM-DD`.
 - **Mã định danh dạng chuỗi có tiền tố:** `u<số>` (user), `EX-<số>` (ngoại lệ), `EV-<số>` (sự kiện), `BF-<số>` (file của đợt), `AU-<số>` (audit).
 - **Ngôn ngữ truy vấn** (`q` của rules/search và trace): điều kiện `trường op giá trị` nối bằng AND/OR (trace chỉ AND). Lỗi cú pháp trả `400 query_syntax` kèm `field` và `pos` (vị trí ký tự).

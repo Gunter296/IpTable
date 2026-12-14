@@ -98,7 +98,7 @@ func (h *Handler) tab(w http.ResponseWriter, r *http.Request) {
 		server.WriteJSON(w, 200, emptyTab(tab))
 		return
 	}
-	h.writeTab(w, r, tab, ho, si)
+	h.writeTab(w, r, tab, b, ho, si)
 }
 
 // emptyTab là phản hồi khi host không có snapshot nào tới đợt.
@@ -110,7 +110,7 @@ func emptyTab(tab string) map[string]any {
 }
 
 // writeTab ghi nội dung tab rules hoặc các block.
-func (h *Handler) writeTab(w http.ResponseWriter, r *http.Request, tab string, ho webcore.HostObj, si SnapInfo) {
+func (h *Handler) writeTab(w http.ResponseWriter, r *http.Request, tab string, b webcore.Batch, ho webcore.HostObj, si SnapInfo) {
 	if tab == "rules" {
 		rules, err := h.Core.SnapshotRules(r.Context(), ho.Host, ho.ServerID, si.SnapshotID, si.CollectedAt)
 		if err != nil {
@@ -124,7 +124,13 @@ func (h *Handler) writeTab(w http.ResponseWriter, r *http.Request, tab string, h
 		server.WriteJSON(w, 200, map[string]any{"rules": out})
 		return
 	}
-	blocks, err := TabBlocks(r.Context(), h.Core, tab, ho.ServerID, si)
+	var blocks []Block
+	var err error
+	if tab == "overview" {
+		blocks, err = overviewBlocks(r.Context(), h.Core, b, ho, si)
+	} else {
+		blocks, err = TabBlocks(r.Context(), h.Core, tab, ho.ServerID, si)
+	}
 	if err != nil {
 		webcore.Internal(w, err)
 		return
