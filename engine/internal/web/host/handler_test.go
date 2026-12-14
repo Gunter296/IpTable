@@ -245,3 +245,22 @@ func TestSnapshotsTab(t *testing.T) {
 		t.Fatalf("%s", r.Body)
 	}
 }
+
+// TestEveryTabAnswers: mọi tab (mỗi bảng inventory một tab) trả 200, đúng dạng; Tổng quan có đúng 2 khối như prototype.
+func TestEveryTabAnswers(t *testing.T) {
+	_, v, _ := setup(t)
+	for _, tab := range []string{"overview", "sysctl", "fwbackend", "sshd", "interfaces", "routes", "iprules", "listen", "flows",
+		"units", "packages", "docker", "exposure", "persistence", "cron", "processes", "logins", "recentfiles",
+		"users", "groups", "sudo", "pam", "vrrp", "hostitems", "ssh_keys", "network", "services", "containers", "access"} {
+		r := v.Do("GET", "/api/hosts/web-a/tab/"+tab+"?batch=B-20261208", nil)
+		if r.Code != 200 {
+			t.Fatalf("%s: %d %s", tab, r.Code, r.Body)
+		}
+		contract.AssertShape(t, "GET /api/hosts/{h}/tab/{tab}", r.Body)
+	}
+	var p struct{ Blocks []struct{ Title string } }
+	v.Do("GET", "/api/hosts/web-a/tab/overview?batch=B-20261208", nil).JSON(t, &p)
+	if len(p.Blocks) != 2 || p.Blocks[0].Title != "Findings đang mở trên host" || p.Blocks[1].Title != "Thông tin hệ thống & Kernel" {
+		t.Fatalf("%+v", p)
+	}
+}

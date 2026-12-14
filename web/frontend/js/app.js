@@ -319,12 +319,36 @@
       };
 
       /* ==================== 4. HOST DETAIL 9 TABS, DIFF, RULE DETAIL (Task 5) ==================== */
+      // Mỗi bảng inventory là một mục riêng trên thanh tab (khớp bảng EER).
       const HOST_TABS = [
-        ['overview', 'Tổng quan'], ['rules', 'Rules'], ['network', 'Mạng'], ['services', 'Dịch vụ'],
-        ['containers', 'Container'], ['access', 'Tài khoản & truy cập'], ['persistence', 'Duy trì & hoạt động'],
+        ['overview', 'Tổng quan'], ['rules', 'Rules'],
+        ['sysctl', 'Sysctl'], ['fwbackend', 'Firewall backend'], ['sshd', 'SSHD & login.defs'],
+        ['interfaces', 'Interface'], ['routes', 'Route'], ['iprules', 'Policy routing'], ['listen', 'Cổng lắng nghe'], ['flows', 'Luồng kết nối'],
+        ['units', 'Systemd'], ['packages', 'Gói cài đặt'], ['docker', 'Container'], ['exposure', 'Port publish'],
+        ['persistence', 'Duy trì'], ['cron', 'Cron'], ['processes', 'Tiến trình'], ['logins', 'Đăng nhập'], ['recentfiles', 'File thay đổi'],
+        ['users', 'Tài khoản'], ['groups', 'Nhóm'], ['sudo', 'Sudo'], ['pam', 'PAM'], ['ssh_keys', 'Khoá SSH'], ['vrrp', 'VRRP'], ['hostitems', 'Mục host khác'],
         ['snapshots', 'Snapshots'], ['parselog', 'Parse log']
       ];
-      const hostDetail = reactive({ info: null, tab: 'overview', blocks: [], rules: [], ruleGroupFilter: '', revealed: {} });
+      const hostDetail = reactive({
+        info: null, tab: 'overview', blocks: [], rules: [], ruleGroupFilter: '', revealed: {},
+        ruleQ: '', ruleSeverity: '', ruleAction: '', rulePage: 1, blockQ: {}, blockPage: {}
+      });
+      // hostRulesFiltered lọc bảng rule theo nhóm, severity, action và từ khoá (chain/raw/policy).
+      const hostRulesFiltered = computed(() => {
+        const q = hostDetail.ruleQ.trim().toLowerCase();
+        return hostDetail.rules.filter(r =>
+          (!hostDetail.ruleGroupFilter || r.group === hostDetail.ruleGroupFilter) &&
+          (!hostDetail.ruleSeverity || r.severity === hostDetail.ruleSeverity) &&
+          (!hostDetail.ruleAction || r.action === hostDetail.ruleAction) &&
+          (!q || `${r.table}:${r.chain}#${r.pos} ${r.raw} ${r.policy || ''}`.toLowerCase().includes(q)));
+      });
+      const hostRuleActions = computed(() => [...new Set(hostDetail.rules.map(r => r.action).filter(Boolean))].sort());
+      // blockRowsFiltered lọc hàng của một bảng inventory theo ô tìm (mọi cột, trừ cột ẩn khoá reveal).
+      const blockRowsFiltered = (blk, idx) => {
+        const q = (hostDetail.blockQ[idx] || '').trim().toLowerCase();
+        if (!q) return blk.rows;
+        return blk.rows.filter(row => row.slice(0, blk.columns.length).some(c => String(c).toLowerCase().includes(q)));
+      };
       const loadHostDetail = async () => {
         const hName = route.param || await firstHostName();
         if (!hName) { hostDetail.info = null; return; }
@@ -334,6 +358,7 @@
         const tabRes = await API.request('GET', `/api/hosts/${hName}/tab/${tab}`, { query: { batch: currentBatchId.value } });
         hostDetail.blocks = tabRes.blocks || [];
         hostDetail.rules = tabRes.rules || [];
+        hostDetail.rulePage = 1; hostDetail.blockQ = {}; hostDetail.blockPage = {};
       };
       const reanalyzeSingleHost = async () => {
         if (!hostDetail.info) return;
@@ -826,7 +851,7 @@
         loginForm, doLogin, doLogout, pwForm, changeMyPassword,
         overview, overviewBandsChart, overviewTrendChart,
         hostsState, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
-        HOST_TABS, hostDetail, loadHostDetail, reanalyzeSingleHost, revealCell,
+        HOST_TABS, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
         diffState, loadDiff, ruleDetail,
         PAGE_SIZE, pageOf, excPage,
         findState, loadFindings, activeFinding, findingCounts, hoverFinding,

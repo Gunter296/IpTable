@@ -488,13 +488,22 @@
                   </button>
                 </div>
 
-                <!-- Tab Rules: Separate Severity & Policy columns + Anomaly filter -->
+                <!-- Tab Rules: bộ lọc + phân trang 15 dòng -->
                 <div v-if="hostDetail.tab === 'rules'" class="ui-card overflow-hidden">
-                  <div class="p-3.5 border-b border-[var(--border)] flex items-center justify-between">
-                    <span class="text-xs font-bold">Danh sách Rules của {{ hostDetail.info.host }}</span>
+                  <div class="p-3.5 border-b border-[var(--border)] flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold mr-auto">Danh sách Rules của {{ hostDetail.info.host }}</span>
+                    <input v-model="hostDetail.ruleQ" @input="hostDetail.rulePage = 1" class="ui-input text-xs w-56" placeholder="Lọc chain, raw rule, policy...">
+                    <select v-model="hostDetail.ruleSeverity" @change="hostDetail.rulePage = 1" class="ui-input text-xs">
+                      <option value="">Mọi severity</option>
+                      <option v-for="sv in ['Critical','High','Medium','Low','Info']" :key="sv" :value="sv">{{ sv }}</option>
+                    </select>
+                    <select v-model="hostDetail.ruleAction" @change="hostDetail.rulePage = 1" class="ui-input text-xs">
+                      <option value="">Mọi action</option>
+                      <option v-for="a in hostRuleActions" :key="a" :value="a">{{ a }}</option>
+                    </select>
                     <div class="seg-tabs">
-                      <button @click="hostDetail.ruleGroupFilter = ''" class="seg-tab" :class="{ active: !hostDetail.ruleGroupFilter }">Tất cả</button>
-                      <button @click="hostDetail.ruleGroupFilter = 'anomaly'" class="seg-tab" :class="{ active: hostDetail.ruleGroupFilter === 'anomaly' }">Nhóm Anomaly</button>
+                      <button @click="hostDetail.ruleGroupFilter = ''; hostDetail.rulePage = 1" class="seg-tab" :class="{ active: !hostDetail.ruleGroupFilter }">Tất cả</button>
+                      <button @click="hostDetail.ruleGroupFilter = 'anomaly'; hostDetail.rulePage = 1" class="seg-tab" :class="{ active: hostDetail.ruleGroupFilter === 'anomaly' }">Nhóm Anomaly</button>
                     </div>
                   </div>
                   <div class="overflow-x-auto">
@@ -502,7 +511,7 @@
                       <thead><tr><th>Chain #Pos</th><th>Raw Rule</th><th>Action</th><th>Severity</th><th>Mã Policy</th><th>Packets</th></tr></thead>
                       <tbody>
                         <tr
-                          v-for="r in hostDetail.rules.filter(x => !hostDetail.ruleGroupFilter || x.group === hostDetail.ruleGroupFilter)"
+                          v-for="r in pageOf(hostRulesFiltered, hostDetail.rulePage)"
                           :key="r.fp"
                           @click="go('host/' + hostDetail.info.host + '/rules/' + r.fp)"
                           class="row-clk">
@@ -516,23 +525,28 @@
                       </tbody>
                     </table>
                   </div>
+                  <empty-state v-if="!hostRulesFiltered.length"></empty-state>
+                  <pager :page="hostDetail.rulePage" :page-size="PAGE_SIZE" :total="hostRulesFiltered.length" @update:page="p => { hostDetail.rulePage = p; }"></pager>
                 </div>
 
                 <!-- Other 8 Tabs rendered from vertical `blocks[]` (including masked_cols + Reveal!) -->
                 <div v-else class="space-y-4">
                   <div v-for="(blk, bIdx) in hostDetail.blocks" :key="bIdx" class="ui-card overflow-hidden">
-                    <div class="px-5 py-3.5 border-b border-[var(--border)] font-bold text-sm">{{ blk.title }}</div>
+                    <div class="px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+                      <span class="font-bold text-sm">{{ blk.title }}</span>
+                      <input v-if="blk.rows.length > PAGE_SIZE" v-model="hostDetail.blockQ[bIdx]" @input="hostDetail.blockPage[bIdx] = 1" class="ui-input text-xs w-52" placeholder="Lọc trong bảng...">
+                    </div>
                     <div class="overflow-x-auto">
                       <table class="data-grid">
                         <thead><tr><th v-for="col in blk.columns" :key="col">{{ col }}</th></tr></thead>
                         <tbody>
-                          <tr v-for="(row, rIdx) in blk.rows" :key="rIdx">
+                          <tr v-for="(row, rIdx) in pageOf(blockRowsFiltered(blk, bIdx), hostDetail.blockPage[bIdx] || 1)" :key="rIdx">
                             <td v-for="(cell, cIdx) in row.slice(0, blk.columns.length)" :key="cIdx" class="font-mono text-xs">
                               <template v-if="blk.masked_cols && blk.masked_cols.includes(cIdx)">
-                                <span class="mr-2">{{ hostDetail.revealed[row[4]] || cell }}</span>
+                                <span class="mr-2">{{ hostDetail.revealed[row[blk.columns.length]] || cell }}</span>
                                 <button
-                                  v-if="isOperator && !hostDetail.revealed[row[4]]"
-                                  @click="revealCell(blk.table, row[4])"
+                                  v-if="isOperator && !hostDetail.revealed[row[blk.columns.length]]"
+                                  @click="revealCell(blk.table, row[blk.columns.length])"
                                   class="ui-btn !py-0.5 !px-2 !text-[11px]">
                                   Hiện
                                 </button>
@@ -543,6 +557,7 @@
                         </tbody>
                       </table>
                     </div>
+                    <pager v-if="blockRowsFiltered(blk, bIdx).length > PAGE_SIZE" :page="hostDetail.blockPage[bIdx] || 1" :page-size="PAGE_SIZE" :total="blockRowsFiltered(blk, bIdx).length" @update:page="p => { hostDetail.blockPage[bIdx] = p; }"></pager>
                   </div>
                 </div>
               </section>

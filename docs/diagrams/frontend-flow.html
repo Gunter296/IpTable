@@ -58,7 +58,7 @@
   <h2>4. Dữ liệu nạp khi mở từng màn (<code>loadRoute</code>)</h2>
   <table>
     <tr><th>Route</th><th>Endpoint</th><th>Ghi chú</th></tr>
-    <tr><td><code>#/host/&lt;tên&gt;[/tab]</code></td><td><code>GET /api/hosts/{h}</code>, <code>/tab/{tab}</code>, <code>POST /reveal</code>, <code>POST /api/hosts/reanalyze</code></td><td>9 tab: overview, rules, network, services, containers, access, persistence, snapshots, parselog</td></tr>
+    <tr><td><code>#/host/&lt;tên&gt;[/tab]</code></td><td><code>GET /api/hosts/{h}</code>, <code>/tab/{tab}</code>, <code>POST /reveal</code>, <code>POST /api/hosts/reanalyze</code></td><td>28 tab: overview (Findings + Hệ thống &amp; Kernel như prototype), rules (lọc + phân trang), mỗi bảng inventory một tab (sysctl, interfaces, routes, listen, units, packages, docker, cron, processes, users, sudo, ssh_keys…), snapshots, parselog. Mọi bảng 15 dòng/trang (<code>page_size=15</code> hoặc cắt phía client).</td></tr>
     <tr><td><code>#/rule/&lt;host&gt;/&lt;fp&gt;</code></td><td><code>GET /api/hosts/{h}/rules/{fp}</code></td><td>Whitelist từ <code>findings</code> của rule</td></tr>
     <tr><td><code>#/search</code></td><td><code>GET /api/rules/search?q=&amp;page=</code></td><td>400 <code>query_syntax</code> hiện kèm vị trí ký tự</td></tr>
     <tr><td><code>#/forensic</code></td><td><code>POST /api/trace</code></td><td>Ghép <code>src=… AND dst=… AND proto=… AND dport=… [AND host=…]</code></td></tr>
