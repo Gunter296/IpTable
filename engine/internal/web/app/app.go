@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"itablev2/engine/internal/web/assets"
 	"itablev2/engine/internal/web/audit"
 	"itablev2/engine/internal/web/auth"
 	"itablev2/engine/internal/web/batch"
@@ -39,6 +40,7 @@ func Build(cfg server.Config, pool *pgxpool.Pool, now func() time.Time) *server.
 	graph.Register(srv, core)
 	ops.Register(srv, core, now)
 	riskcfg.Register(srv)
+	assets.Register(srv, now)
 	reanalyze.Register(srv, core)
 	return srv
 }

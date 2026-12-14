@@ -116,7 +116,8 @@ func scorePub(ctx *Context, fam string, cl SourceClass, pp portProps) []expHit {
 	return append(hits, expHit{"PUB-SVC", "pub", "medium", cl.Pub, "Khối public hẹp được ACCEPT vào dịch vụ"})
 }
 
-// scorePriv chấm phần private: ALL-PORTS High, hoặc BROAD-MGMT/BROAD khi khối rộng (trừ ngoại lệ ngữ cảnh).
+// scorePriv chấm phần private: ALL-PORTS High; BROAD-MGMT cho mọi nguồn private vào port quản trị (không xét độ rộng khối);
+// BROAD chỉ khi khối rộng (trừ ngoại lệ ngữ cảnh).
 func scorePriv(ctx *Context, fam string, cl SourceClass, pp portProps, exempt bool) []expHit {
 	if cl.Priv.Empty() {
 		return nil
@@ -124,11 +125,14 @@ func scorePriv(ctx *Context, fam string, cl SourceClass, pp portProps, exempt bo
 	if pp.allports {
 		return []expHit{{"ALL-PORTS", "priv", "high", cl.Priv, "Nguồn private được ACCEPT vào mọi port"}}
 	}
-	if exempt || !wideBlock(ctx, fam, cl.Priv) {
+	if exempt {
 		return nil
 	}
 	if pp.mgmt {
-		return []expHit{{"BROAD-MGMT", "priv", "high", cl.Priv, "Khối private rộng được ACCEPT vào port quản trị/nhạy cảm"}}
+		return []expHit{{"BROAD-MGMT", "priv", "high", cl.Priv, "Nguồn private được ACCEPT vào port quản trị/nhạy cảm"}}
+	}
+	if !wideBlock(ctx, fam, cl.Priv) {
+		return nil
 	}
 	return []expHit{{"BROAD", "priv", "medium", cl.Priv, "Khối private rộng được ACCEPT vào dịch vụ"}}
 }

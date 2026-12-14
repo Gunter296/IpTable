@@ -50,6 +50,8 @@ tags:
     description: Nạp dữ liệu, hàng đợi, sự kiện vận hành.
   - name: RiskConfig
     description: Cấu hình rủi ro theo phiên bản (bản nháp và áp dụng).
+  - name: Assets
+    description: Danh bạ tài sản IP–service.
   - name: Reanalyze
     description: Phân tích lại host.
 security:
@@ -664,7 +666,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [rules, overview, network, services, containers, access, persistence, snapshots, parselog]
+            enum: [rules, overview, access, ssh_keys, snapshots, parselog, network, services, containers, sysctl, sshd, interfaces, routes, iprules, listen, flows, units, packages, docker, exposure, persistence, cron, processes, logins, recentfiles, users, groups, sudo, pam, vrrp, hostitems]
         - $ref: '#/components/parameters/BatchQuery'
       responses:
         '200':
@@ -804,7 +806,7 @@ paths:
       summary: Tìm rule bằng ngôn ngữ truy vấn
       description: |
         `q` là biểu thức điều kiện (trường: host, chain, table, port, src, dst, proto, action, severity, policy, origin; nối AND/OR).
-        Cú pháp sai trả 400 `query_syntax` kèm `field=q` và `pos`. Cố định 10 dòng/trang.
+        Cú pháp sai trả 400 `query_syntax` kèm `field=q` và `pos`. Cố định 15 dòng/trang.
       operationId: searchRules
       x-min-role: viewer
       parameters:
@@ -1349,6 +1351,51 @@ paths:
                 properties:
                   enabled: {type: boolean}
         '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/assets:
+    get:
+      tags: [Assets]
+      summary: Danh bạ tài sản IP–service đang nạp
+      description: Trả tổng số dòng, thời điểm nạp, tên file nguồn và tối đa 200 dòng đầu theo IP.
+      operationId: getAssets
+      x-min-role: viewer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Assets]
+      summary: Nạp file JSON danh bạ (ghi đè toàn bộ)
+      description: multipart, trường `file` là instance_services.json (dict ip→bản ghi/mã service hoặc list bản ghi có `ip`).
+      operationId: loadAssets
+      x-min-role: admin
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: object}
+        '400':
+          description: File không hợp lệ (`validation_error`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /api/risk-config:

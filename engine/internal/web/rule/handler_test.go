@@ -42,7 +42,7 @@ func TestSearchBasics(t *testing.T) {
 		}
 	}
 	r.JSON(t, &p)
-	if r.Code != 200 || p.Total == 0 || p.PageSize != 10 {
+	if r.Code != 200 || p.Total == 0 || p.PageSize != 15 {
 		t.Fatalf("%d %s", r.Code, r.Body)
 	}
 	if len(p.Chart) != 3 || p.Chart[2].Batch != "08/12" {
@@ -87,8 +87,8 @@ func TestSearchSyntaxErrorsNoDB(t *testing.T) {
 	}
 }
 
-// TestSearchPageSize10: 24 kết quả → trang 3 có 4 dòng (nhân bản rule để đủ 24).
-func TestSearchPageSize10(t *testing.T) {
+// TestSearchPageSize15: 24 kết quả → trang 2 có 9 dòng (nhân bản rule để đủ 24).
+func TestSearchPageSize15(t *testing.T) {
 	e, c := client(t)
 	_, err := e.Pool.Exec(e.Ctx, `INSERT INTO fw_rule(chain_id,version_id,position,raw,fingerprint,occurrence,origin_tag,verdict_kind)
 		SELECT 24, 13, 100+g, '-A INPUT -j ACCEPT #'||g, 'dup'||lpad(g::text,13,'0'), 1, 'user','accept' FROM generate_series(1,18) g`)
@@ -100,8 +100,8 @@ func TestSearchPageSize10(t *testing.T) {
 		Total int
 		Page  int
 	}
-	search(c, "host = 'web-a' AND chain = 'INPUT'", "&page=3").JSON(t, &p)
-	if p.Total != 24 || p.Page != 3 || len(p.Items) != 4 {
+	search(c, "host = 'web-a' AND chain = 'INPUT'", "&page=2").JSON(t, &p)
+	if p.Total != 24 || p.Page != 2 || len(p.Items) != 9 {
 		t.Fatalf("%+v", p)
 	}
 }
@@ -135,6 +135,27 @@ func TestRuleDetail(t *testing.T) {
 	}
 	if r := c.Do("GET", "/api/hosts/web-a/rules/ffffffffffffffff", nil); r.Code != 404 {
 		t.Fatalf("%d", r.Code)
+	}
+}
+
+// TestRuleDetailServices: IP host có trong asset_service thì detail trả service; src/dst không có thì rỗng.
+func TestRuleDetailServices(t *testing.T) {
+	e, c := client(t)
+	_, _ = e.Pool.Exec(e.Ctx, `DELETE FROM asset_service`)
+	if _, err := e.Pool.Exec(e.Ctx, `INSERT INTO asset_service(ip, service_code, source) VALUES ('10.9.0.11','WEB','t')`); err != nil {
+		t.Fatal(err)
+	}
+	r := c.Do("GET", "/api/hosts/web-a/rules/5eed00000000a001", nil)
+	var d struct {
+		Services struct {
+			Host []struct {
+				ServiceCode string `json:"service_code"`
+			}
+		}
+	}
+	r.JSON(t, &d)
+	if len(d.Services.Host) != 1 || d.Services.Host[0].ServiceCode != "WEB" {
+		t.Fatalf("%s", r.Body)
 	}
 }
 
