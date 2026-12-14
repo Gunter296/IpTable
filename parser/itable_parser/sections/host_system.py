@@ -74,13 +74,23 @@ def _docker_ips(field: str) -> list[dict]:
     return out
 
 
+# Parse JSON port_bindings của container; rỗng/"null"/không phải JSON hợp lệ -> None (không làm hỏng cả file, D-259).
+def _parse_bindings(text: str):
+    if text in ("", "null"):
+        return None
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
 # Parse DI| (container) và DN| (network).
 def parse_docker(lines: list[str]) -> dict:
     containers = []
     for r in PipeRecordParser(["DI"], ["id", "name", "network_mode", "ips", "port_bindings"]).parse(lines):
         bindings = r["port_bindings"].strip()
         containers.append({"container_id": r["id"], "name": r["name"], "network_mode": r["network_mode"],
-                           "ips": _docker_ips(r["ips"]), "port_bindings": json.loads(bindings) if bindings not in ("", "null") else None})
+                           "ips": _docker_ips(r["ips"]), "port_bindings": _parse_bindings(bindings)})
     nets = [{k: v for k, v in r.items() if k != "_prefix"}
             for r in PipeRecordParser(["DN"], ["name", "driver", "subnets", "bridge"]).parse(lines)]
     return {"containers": containers, "networks": nets}
