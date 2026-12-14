@@ -77,15 +77,20 @@ func eventMessage(kind string, batch *string, payload []byte) string {
 
 // eventObj là sự kiện vận hành trả cho frontend.
 type eventObj struct {
-	ID      string  `json:"id"`
-	Level   string  `json:"level"`
-	Message string  `json:"message"`
-	At      string  `json:"at"`
-	AckBy   *string `json:"ack_by"`
-	AckAt   *string `json:"ack_at"`
+	ID      string          `json:"id"`
+	Level   string          `json:"level"`
+	Message string          `json:"message"`
+	At      string          `json:"at"`
+	AckBy   *string         `json:"ack_by"`
+	AckAt   *string         `json:"ack_at"`
+	Kind    string          `json:"kind"`
+	Batch   *string         `json:"batch_id"`
+	Host    *string         `json:"host"`
+	Detail  json.RawMessage `json:"detail"` // payload gốc của ops_event (exit_code, error...) để xem chi tiết lỗi
 }
 
-const eventSelect = `SELECT event_id, severity, kind, batch_id, coalesce(payload,'{}'::jsonb), created_at, acknowledged_by, acknowledged_at FROM ops_event`
+const eventSelect = `SELECT e.event_id, e.severity, e.kind, e.batch_id, coalesce(e.payload,'{}'::jsonb), e.created_at, e.acknowledged_by, e.acknowledged_at,
+	coalesce(s.dcim_name, host(s.ip)) FROM ops_event e LEFT JOIN server s ON s.server_id = e.server_id`
 
 // scanEvent đọc một dòng ops_event thành eventObj.
 func scanEvent(row interface{ Scan(...any) error }) (eventObj, error) {
@@ -95,11 +100,12 @@ func scanEvent(row interface{ Scan(...any) error }) (eventObj, error) {
 	var batch *string
 	var payload []byte
 	var at, ackAt *time.Time
-	if err := row.Scan(&id, &sev, &kind, &batch, &payload, &at, &e.AckBy, &ackAt); err != nil {
+	if err := row.Scan(&id, &sev, &kind, &batch, &payload, &at, &e.AckBy, &ackAt, &e.Host); err != nil {
 		return e, err
 	}
 	e.ID, e.Level, e.Message, e.At = fmt.Sprintf("EV-%d", id), levelOf(sev), eventMessage(kind, batch, payload), server.DisplayTime(*at)
 	e.AckAt = server.DisplayTimePtr(ackAt)
+	e.Kind, e.Batch, e.Detail = kind, batch, json.RawMessage(payload)
 	return e, nil
 }
 
@@ -111,7 +117,7 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 		webcore.Internal(w, err)
 		return
 	}
-	rows, err := h.Core.Pool.Query(r.Context(), eventSelect+` ORDER BY created_at DESC, event_id DESC LIMIT $1 OFFSET $2`, pg.Size, pg.Offset())
+	rows, err := h.Core.Pool.Query(r.Context(), eventSelect+` ORDER BY e.created_at DESC, e.event_id DESC LIMIT $1 OFFSET $2`, pg.Size, pg.Offset())
 	if err != nil {
 		webcore.Internal(w, err)
 		return
@@ -152,7 +158,7 @@ func (h *Handler) ack(w http.ResponseWriter, r *http.Request) {
 		webcore.Internal(w, err)
 		return
 	}
-	e, err := scanEvent(h.Core.Pool.QueryRow(r.Context(), eventSelect+` WHERE event_id=$1`, id))
+	e, err := scanEvent(h.Core.Pool.QueryRow(r.Context(), eventSelect+` WHERE e.event_id=$1`, id))
 	if err != nil {
 		webcore.Internal(w, err)
 		return

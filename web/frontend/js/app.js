@@ -677,7 +677,12 @@
         ingestState.generatedScript = res.script;
       };
 
-      const opsState = reactive({ events: [], total: 0, page: 1, status: null });
+      const opsState = reactive({ events: [], total: 0, page: 1, status: null, openIds: [] });
+      // toggleEventDetail bật/tắt khung chi tiết (kind, đợt, host, raw payload) của một sự kiện vận hành.
+      const toggleEventDetail = (id) => {
+        const i = opsState.openIds.indexOf(id);
+        if (i >= 0) opsState.openIds.splice(i, 1); else opsState.openIds.push(id);
+      };
       const loadOps = async () => {
         const [evRes, stRes] = await Promise.all([
           API.request('GET', '/api/ops/events', { query: { page: opsState.page, page_size: PAGE_SIZE } }),
@@ -906,7 +911,7 @@
         forensicState, runForensic, drillForensicHost,
         graphState, expandGraphNode, relayoutOverview,
         ingestState, loadIngest, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
-        opsState, ackEvent, toggleCleanup,
+        opsState, ackEvent, toggleEventDetail, toggleCleanup,
         riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines,
         usersState, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
         auditState, loadAudit, exportAuditCSV

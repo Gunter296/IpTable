@@ -1300,15 +1300,29 @@
                   <table class="data-grid">
                     <thead><tr><th>Mức</th><th>Nội dung</th><th>Thời điểm</th><th>Xác nhận</th></tr></thead>
                     <tbody>
-                      <tr v-for="ev in opsState.events" :key="ev.id">
+                      <template v-for="ev in opsState.events" :key="ev.id">
+                      <tr>
                         <td><severity-pill :value="ev.level"></severity-pill></td>
-                        <td class="text-xs">{{ ev.message }}</td>
+                        <td class="text-xs">{{ ev.message }}
+                          <button @click="toggleEventDetail(ev.id)" class="ui-btn !py-0 !px-2 text-xs ml-2">{{ opsState.openIds.includes(ev.id) ? 'Ẩn chi tiết' : 'Chi tiết' }}</button>
+                        </td>
                         <td class="font-mono text-xs text-[var(--muted)]">{{ ev.at }}</td>
                         <td class="text-right">
                           <span v-if="ev.ack_by" class="text-xs text-[var(--muted)]">Đã xác nhận bởi <strong class="font-mono">{{ ev.ack_by }}</strong>, {{ ev.ack_at }}</span>
                           <button v-else @click="ackEvent(ev.id)" class="ui-btn !py-1 text-xs">Xác nhận</button>
                         </td>
                       </tr>
+                      <tr v-if="opsState.openIds.includes(ev.id)">
+                        <td colspan="4" class="bg-[var(--surface-2,transparent)]">
+                          <div class="text-xs font-mono space-y-1 py-2">
+                            <div>Loại sự kiện (kind): <strong>{{ ev.kind }}</strong> · Đợt: <strong>{{ ev.batch_id || '—' }}</strong> · Host: <strong>{{ ev.host || '—' }}</strong></div>
+                            <div v-if="ev.detail && ev.detail.error" class="text-[var(--danger,#c0392b)]">Lỗi: {{ ev.detail.error }}</div>
+                            <div class="text-[var(--muted)]">Raw payload (ops_event.payload):</div>
+                            <pre class="whitespace-pre-wrap break-all p-2 border border-[var(--border)] rounded">{{ JSON.stringify(ev.detail, null, 2) }}</pre>
+                          </div>
+                        </td>
+                      </tr>
+                      </template>
                     </tbody>
                   </table>
                   <pager :page="opsState.page" :page-size="PAGE_SIZE" :total="opsState.total" @update:page="p => { opsState.page = p; loadOps(); }"></pager>
