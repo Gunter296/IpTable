@@ -360,7 +360,7 @@
                       <tbody>
                         <tr v-for="h in overview.top_hosts" :key="h.host" @click="go('host/' + h.host + '/overview')" class="row-clk">
                           <td class="font-bold">{{ h.host }}</td>
-                          <td class="font-mono text-xs">{{ h.ip }}</td>
+                          <td class="font-mono text-xs">{{ h.ip }}<span v-if="h.service" class="ui-badge b-info !text-[10px] ml-1">{{ h.service }}</span></td>
                           <td>
                             <span class="font-mono font-extrabold mr-1.5">{{ h.score }}</span>
                             <severity-pill :value="h.band"></severity-pill>
@@ -432,7 +432,7 @@
                             <span v-if="h.data === 'partial'" class="ui-badge b-med !text-[10px] ml-1">Partial</span>
                             <span v-else-if="h.data === 'absent'" class="ui-badge b-high !text-[10px] ml-1">Vắng mặt</span>
                           </td>
-                          <td class="font-mono text-xs">{{ h.ip }}</td>
+                          <td class="font-mono text-xs">{{ h.ip }}<span v-if="h.service" class="ui-badge b-info !text-[10px] ml-1">{{ h.service }}</span></td>
                           <td><span class="font-mono font-extrabold mr-1.5">{{ h.score }}</span><severity-pill :value="h.band"></severity-pill></td>
                           <td class="font-mono font-bold" :class="h.critical ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--muted)]'">{{ h.critical }}</td>
                           <td class="font-mono font-bold">{{ h.high }}</td>
@@ -443,7 +443,7 @@
                     </table>
                   </div>
                   <empty-state v-if="!hostsState.items.length"></empty-state>
-                  <pager :page="hostsState.page" :page-size="10" :total="hostsState.total" @update:page="p => { hostsState.page = p; loadHosts(); }"></pager>
+                  <pager :page="hostsState.page" :page-size="PAGE_SIZE" :total="hostsState.total" @update:page="p => { hostsState.page = p; loadHosts(); }"></pager>
                 </div>
               </section>
 
@@ -457,6 +457,7 @@
                     <h1 class="text-xl font-extrabold flex flex-wrap items-center gap-2.5 mt-1">
                       <span>{{ hostDetail.info.host }}</span>
                       <span class="font-mono text-sm font-normal text-[var(--muted)]">{{ hostDetail.info.ip }}</span>
+                      <span v-if="hostDetail.info.service" class="ui-badge b-info !text-[10px] ml-1">{{ hostDetail.info.service }}</span>
                       <severity-pill :value="hostDetail.info.band" :label="hostDetail.info.score + ' · ' + hostDetail.info.band"></severity-pill>
                       <status-pill :value="hostDetail.info.data" :label="hostDetail.info.data === 'full' ? 'Dữ liệu: Đủ' : 'Dữ liệu: Partial'"></status-pill>
                       <span v-if="hostDetail.info.reanalyzed_at" class="ui-badge b-ok">Đã phân tích lại lúc {{ hostDetail.info.reanalyzed_at }}</span>
@@ -488,13 +489,22 @@
                   </button>
                 </div>
 
-                <!-- Tab Rules: Separate Severity & Policy columns + Anomaly filter -->
+                <!-- Tab Rules: bộ lọc + phân trang 15 dòng -->
                 <div v-if="hostDetail.tab === 'rules'" class="ui-card overflow-hidden">
-                  <div class="p-3.5 border-b border-[var(--border)] flex items-center justify-between">
-                    <span class="text-xs font-bold">Danh sách Rules của {{ hostDetail.info.host }}</span>
+                  <div class="p-3.5 border-b border-[var(--border)] flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold mr-auto">Danh sách Rules của {{ hostDetail.info.host }}</span>
+                    <input v-model="hostDetail.ruleQ" @input="hostDetail.rulePage = 1" class="ui-input text-xs w-56" placeholder="Lọc chain, raw rule, policy...">
+                    <select v-model="hostDetail.ruleSeverity" @change="hostDetail.rulePage = 1" class="ui-input text-xs">
+                      <option value="">Mọi severity</option>
+                      <option v-for="sv in ['Critical','High','Medium','Low','Info']" :key="sv" :value="sv">{{ sv }}</option>
+                    </select>
+                    <select v-model="hostDetail.ruleAction" @change="hostDetail.rulePage = 1" class="ui-input text-xs">
+                      <option value="">Mọi action</option>
+                      <option v-for="a in hostRuleActions" :key="a" :value="a">{{ a }}</option>
+                    </select>
                     <div class="seg-tabs">
-                      <button @click="hostDetail.ruleGroupFilter = ''" class="seg-tab" :class="{ active: !hostDetail.ruleGroupFilter }">Tất cả</button>
-                      <button @click="hostDetail.ruleGroupFilter = 'anomaly'" class="seg-tab" :class="{ active: hostDetail.ruleGroupFilter === 'anomaly' }">Nhóm Anomaly</button>
+                      <button @click="hostDetail.ruleGroupFilter = ''; hostDetail.rulePage = 1" class="seg-tab" :class="{ active: !hostDetail.ruleGroupFilter }">Tất cả</button>
+                      <button @click="hostDetail.ruleGroupFilter = 'anomaly'; hostDetail.rulePage = 1" class="seg-tab" :class="{ active: hostDetail.ruleGroupFilter === 'anomaly' }">Nhóm Anomaly</button>
                     </div>
                   </div>
                   <div class="overflow-x-auto">
@@ -502,7 +512,7 @@
                       <thead><tr><th>Chain #Pos</th><th>Raw Rule</th><th>Action</th><th>Severity</th><th>Mã Policy</th><th>Packets</th></tr></thead>
                       <tbody>
                         <tr
-                          v-for="r in hostDetail.rules.filter(x => !hostDetail.ruleGroupFilter || x.group === hostDetail.ruleGroupFilter)"
+                          v-for="r in pageOf(hostRulesFiltered, hostDetail.rulePage)"
                           :key="r.fp"
                           @click="go('host/' + hostDetail.info.host + '/rules/' + r.fp)"
                           class="row-clk">
@@ -516,23 +526,28 @@
                       </tbody>
                     </table>
                   </div>
+                  <empty-state v-if="!hostRulesFiltered.length"></empty-state>
+                  <pager :page="hostDetail.rulePage" :page-size="PAGE_SIZE" :total="hostRulesFiltered.length" @update:page="p => { hostDetail.rulePage = p; }"></pager>
                 </div>
 
                 <!-- Other 8 Tabs rendered from vertical `blocks[]` (including masked_cols + Reveal!) -->
                 <div v-else class="space-y-4">
                   <div v-for="(blk, bIdx) in hostDetail.blocks" :key="bIdx" class="ui-card overflow-hidden">
-                    <div class="px-5 py-3.5 border-b border-[var(--border)] font-bold text-sm">{{ blk.title }}</div>
+                    <div class="px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+                      <span class="font-bold text-sm">{{ blk.title }}</span>
+                      <input v-if="blk.rows.length > PAGE_SIZE" v-model="hostDetail.blockQ[bIdx]" @input="hostDetail.blockPage[bIdx] = 1" class="ui-input text-xs w-52" placeholder="Lọc trong bảng...">
+                    </div>
                     <div class="overflow-x-auto">
                       <table class="data-grid">
                         <thead><tr><th v-for="col in blk.columns" :key="col">{{ col }}</th></tr></thead>
                         <tbody>
-                          <tr v-for="(row, rIdx) in blk.rows" :key="rIdx">
+                          <tr v-for="(row, rIdx) in pageOf(blockRowsFiltered(blk, bIdx), hostDetail.blockPage[bIdx] || 1)" :key="rIdx" @click="openRowModal(blk, row)" class="row-clk">
                             <td v-for="(cell, cIdx) in row.slice(0, blk.columns.length)" :key="cIdx" class="font-mono text-xs">
                               <template v-if="blk.masked_cols && blk.masked_cols.includes(cIdx)">
-                                <span class="mr-2">{{ hostDetail.revealed[row[4]] || cell }}</span>
+                                <span class="mr-2">{{ hostDetail.revealed[row[blk.columns.length]] || cell }}</span>
                                 <button
-                                  v-if="isOperator && !hostDetail.revealed[row[4]]"
-                                  @click="revealCell(blk.table, row[4])"
+                                  v-if="isOperator && !hostDetail.revealed[row[blk.columns.length]]"
+                                  @click.stop="revealCell(blk.table, row[blk.columns.length])"
                                   class="ui-btn !py-0.5 !px-2 !text-[11px]">
                                   Hiện
                                 </button>
@@ -543,6 +558,7 @@
                         </tbody>
                       </table>
                     </div>
+                    <pager v-if="blockRowsFiltered(blk, bIdx).length > PAGE_SIZE" :page="hostDetail.blockPage[bIdx] || 1" :page-size="PAGE_SIZE" :total="blockRowsFiltered(blk, bIdx).length" @update:page="p => { hostDetail.blockPage[bIdx] = p; }"></pager>
                   </div>
                 </div>
               </section>
@@ -681,6 +697,15 @@
                         </div>
                         <div v-else class="font-semibold">Không bị rule nào che</div>
                       </div>
+                      <div v-if="ruleDetail.services && (ruleDetail.services.src.length || ruleDetail.services.dst.length || ruleDetail.services.host.length)" class="py-1.5 border-b border-[var(--border)] space-y-1">
+                        <div class="text-[var(--muted)]">Service theo danh bạ IP:</div>
+                        <template v-for="[k, label] in [['host','Host'],['src','Nguồn'],['dst','Đích']]" :key="k">
+                          <div v-for="a in ruleDetail.services[k]" :key="k + a.ip" class="flex justify-between gap-2">
+                            <span><span class="text-[var(--muted)]">{{ label }}</span> <span class="font-mono">{{ a.ip }}</span></span>
+                            <strong>{{ a.service_name || a.service_code }}<span v-if="a.purpose" class="font-normal text-[var(--muted)]"> · {{ a.purpose }}</span></strong>
+                          </div>
+                        </template>
+                      </div>
                       <div class="py-1.5 border-b border-[var(--border)]">
                         <div class="text-[var(--muted)] mb-1">Chuỗi Jump tới rule:</div>
                         <div class="font-mono">{{ ruleDetail.jump_path.join('  →  ') }}</div>
@@ -767,7 +792,7 @@
                             }">
                             <td><severity-pill :value="f.severity"></severity-pill></td>
                             <td class="font-mono text-xs font-bold">{{ f.policy }}</td>
-                            <td class="font-mono text-xs">{{ f.host }}</td>
+                            <td class="font-mono text-xs">{{ f.host }}<span v-if="f.service" class="ui-badge b-info !text-[10px] ml-1">{{ f.service }}</span></td>
                             <td class="font-mono text-xs text-[var(--muted)]">{{ f.subject }}</td>
                             <td>
                               <span v-if="f.whitelisted" class="ui-badge b-ok">Đã ngoại lệ</span>
@@ -778,6 +803,7 @@
                           </tr>
                         </tbody>
                       </table>
+                  <pager :page="findState.page" :page-size="PAGE_SIZE" :total="findState.total" @update:page="p => { findState.page = p; loadFindings(null, true); }"></pager>
                     </div>
                     <empty-state v-if="!findState.items.length"></empty-state>
                   </div>
@@ -889,12 +915,13 @@
                         <td class="font-mono text-xs font-bold">{{ f.key }}</td>
                         <td><severity-pill :value="f.severity"></severity-pill></td>
                         <td class="font-mono text-xs">{{ f.policy }}</td>
-                        <td class="font-mono text-xs">{{ f.host }}</td>
+                        <td class="font-mono text-xs">{{ f.host }}<span v-if="f.service" class="ui-badge b-info !text-[10px] ml-1">{{ f.service }}</span></td>
                         <td class="font-mono text-xs">{{ f.subject }}</td>
                         <td class="text-xs">{{ f.title }}</td>
                       </tr>
                     </tbody>
                   </table>
+                  <pager :page="findState.page" :page-size="PAGE_SIZE" :total="findState.total" @update:page="p => { findState.page = p; loadFindings('anomaly', true); }"></pager>
                 </div>
               </section>
 
@@ -927,17 +954,18 @@
                       </tr>
                     </tbody>
                   </table>
+                  <pager :page="excPage.page" :page-size="PAGE_SIZE" :total="excPage.total" @update:page="p => { excPage.page = p; loadExceptions(); }"></pager>
                 </div>
               </section>
 
               <!-- ============================================================
-                   TASK 7: TÌM RULE (#/search — WHERE QueryBox + 10 rows/page, NO 24h/7d/30d)
+                   TASK 7: TÌM RULE (#/search — WHERE QueryBox + 15 rows/page, NO 24h/7d/30d)
                    ============================================================ -->
               <section v-else-if="route.page === 'search'" class="space-y-4">
                 <div>
                   <h1 class="text-xl font-extrabold tracking-tight">Tìm Rule</h1>
                   <p class="text-xs text-[var(--muted)] mt-0.5">
-                    Cú pháp WHERE (<span class="font-mono">host, chain, table, port, src, dst, proto, action, severity, policy, origin</span>) · Phân trang cố định 10 dòng/trang
+                    Cú pháp WHERE (<span class="font-mono">host, chain, table, port, src, dst, proto, action, severity, policy, origin</span>) · Phân trang cố định 15 dòng/trang
                   </p>
                 </div>
 
@@ -961,7 +989,7 @@
                       <thead><tr><th>Host</th><th>Table:Chain</th><th>Raw Rule</th><th>Action</th><th>Severity</th><th>Mã Policy</th><th>Packets</th></tr></thead>
                       <tbody>
                         <tr v-for="r in searchState.items" :key="r.fingerprint" @click="go('host/' + r.host + '/rules/' + r.fingerprint)" class="row-clk">
-                          <td class="font-bold">{{ r.host }}</td>
+                          <td class="font-bold">{{ r.host }}<span v-if="r.service" class="ui-badge b-info !text-[10px] ml-1">{{ r.service }}</span></td>
                           <td class="font-mono text-xs">{{ r.table_chain }}</td>
                           <td class="font-mono text-xs">{{ r.raw }}</td>
                           <td class="font-mono text-xs font-bold">{{ r.action }}</td>
@@ -973,7 +1001,7 @@
                     </table>
                   </div>
                   <empty-state v-if="!searchState.items.length"></empty-state>
-                  <pager :page="searchState.page" :page-size="10" :total="searchState.total" @update:page="p => { searchState.page = p; runRuleSearch(false); }"></pager>
+                  <pager :page="searchState.page" :page-size="PAGE_SIZE" :total="searchState.total" @update:page="p => { searchState.page = p; runRuleSearch(false); }"></pager>
                 </div>
               </section>
 
@@ -1070,7 +1098,7 @@
                   <table class="data-grid">
                     <thead><tr><th>Host</th><th>Kết quả</th><th>Độ tin cậy</th><th>Rule quyết định</th><th></th></tr></thead>
                     <tbody>
-                      <tr v-for="r in forensicState.result.rows" :key="r.host" @click="drillForensicHost(r.host)" class="row-clk">
+                      <tr v-for="r in pageOf(forensicState.result.rows, forensicState.page)" :key="r.host" @click="drillForensicHost(r.host)" class="row-clk">
                         <td class="font-bold">{{ r.host }} <span class="font-mono text-xs text-[var(--muted)]">({{ r.ip }})</span></td>
                         <td><status-pill :value="r.verdict"></status-pill> <span v-if="r.nat" class="ui-badge b-med font-mono ml-1">{{ r.nat }}</span></td>
                         <td><status-pill :value="r.confidence" :label="r.confidence === 'full' ? 'Đủ' : 'Partial'"></status-pill></td>
@@ -1079,6 +1107,7 @@
                       </tr>
                     </tbody>
                   </table>
+                  <pager :page="forensicState.page" :page-size="PAGE_SIZE" :total="forensicState.result.rows.length" @update:page="p => { forensicState.page = p;  }"></pager>
                 </div>
               </section>
 
@@ -1143,6 +1172,31 @@
                     </div>
                   </div>
 
+                  <!-- Danh bạ tài sản IP–service (asset_service) -->
+                  <div class="lg:col-span-12 ui-card p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div class="font-bold text-sm">Danh bạ tài sản IP – service</div>
+                        <div class="text-xs text-[var(--muted)]">
+                          <template v-if="assetsState.total">{{ assetsState.total }} IP · nạp {{ assetsState.loaded_at }} · nguồn {{ assetsState.source }}</template>
+                          <template v-else>Chưa nạp danh bạ.</template>
+                        </div>
+                      </div>
+                      <label v-if="isAdmin" class="ui-btn ui-btn-primary text-xs cursor-pointer">
+                        {{ assetsState.loading ? 'Đang nạp...' : 'Nạp file instance_services.json' }}
+                        <input type="file" accept=".json,application/json" @change="onAssetsSelect" class="hidden">
+                      </label>
+                    </div>
+                    <div v-if="assetsState.items.length" class="max-h-48 overflow-auto">
+                      <table class="data-grid">
+                        <thead><tr><th>IP</th><th>Mã service</th><th>Tên service</th><th>Mục đích</th></tr></thead>
+                        <tbody><tr v-for="a in assetsState.items" :key="a.ip">
+                          <td class="font-mono text-xs">{{ a.ip }}</td><td>{{ a.service_code }}</td><td>{{ a.service_name }}</td><td>{{ a.purpose }}</td>
+                        </tr></tbody>
+                      </table>
+                    </div>
+                  </div>
+
                   <!-- Offline Collect Script Generator (D-201: No remote exec!) -->
                   <div class="lg:col-span-6 ui-card p-5 space-y-3">
                     <div class="flex items-center justify-between">
@@ -1201,6 +1255,7 @@
                       </tr>
                     </tbody>
                   </table>
+                  <pager :page="ingestState.page" :page-size="PAGE_SIZE" :total="ingestState.total" @update:page="p => { ingestState.page = p; loadIngest(true); }"></pager>
                 </div>
               </section>
 
@@ -1270,6 +1325,7 @@
                       </template>
                     </tbody>
                   </table>
+                  <pager :page="opsState.page" :page-size="PAGE_SIZE" :total="opsState.total" @update:page="p => { opsState.page = p; loadOps(); }"></pager>
                 </div>
               </section>
 
@@ -1339,8 +1395,7 @@
                     <div class="ui-card p-5 space-y-3">
                       <div class="text-sm font-bold">Ngưỡng (Thresholds)</div>
                       <div class="grid grid-cols-2 gap-2.5 text-xs">
-                        <div><label class="text-[var(--muted)]">broad_ipv4_hosts</label><input type="number" v-model.number="riskCfg.form.thresholds.broad_ipv4_hosts" :disabled="!isAdmin" class="ui-input w-full font-mono mt-1"></div>
-                        <div><label class="text-[var(--muted)]">wide_port_span</label><input type="number" v-model.number="riskCfg.form.thresholds.wide_port_span" :disabled="!isAdmin" class="ui-input w-full font-mono mt-1"></div>
+                        <div v-for="k in ['pub_wide_prefix','broad_prefix','broad_iprange','max_ports_per_source','stale_snapshot_hours']" :key="k"><label class="text-[var(--muted)]">{{ k }}</label><input type="number" v-model.number="riskCfg.form.thresholds[k]" :disabled="!isAdmin" class="ui-input w-full font-mono mt-1"></div>
                       </div>
                     </div>
 
@@ -1373,7 +1428,7 @@
                   <table class="data-grid">
                     <thead><tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th><th></th></tr></thead>
                     <tbody>
-                      <tr v-for="u in usersState.list" :key="u.id">
+                      <tr v-for="u in pageOf(usersState.list, usersState.page)" :key="u.id">
                         <td class="font-mono text-xs font-bold">{{ u.username }}</td>
                         <td>{{ u.full_name }}</td>
                         <td>
@@ -1397,6 +1452,7 @@
                       </tr>
                     </tbody>
                   </table>
+                  <pager :page="usersState.page" :page-size="PAGE_SIZE" :total="usersState.list.length" @update:page="p => { usersState.page = p;  }"></pager>
                 </div>
               </section>
 
@@ -1432,7 +1488,7 @@
                       </tr>
                     </tbody>
                   </table>
-                  <pager :page="auditState.page" :page-size="15" :total="auditState.total" @update:page="p => { auditState.page = p; loadAudit(); }"></pager>
+                  <pager :page="auditState.page" :page-size="PAGE_SIZE" :total="auditState.total" @update:page="p => { auditState.page = p; loadAudit(); }"></pager>
                 </div>
               </section>
 
@@ -1479,6 +1535,37 @@
     @close="excModal.open = false"
     @saved="notify('Đã lưu ngoại lệ chấp nhận rủi ro'); loadCurrentPage()">
   </exception-modal>
+
+  <!-- 1a) Hộp thoại xác nhận dùng chung -->
+  <transition name="modal-fade">
+    <div v-if="confirmDlg.open" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs" @click.self="answerConfirm(false)" @keydown.esc="answerConfirm(false)">
+      <div class="modal-box ui-card w-full max-w-md p-6 space-y-4" role="alertdialog" aria-modal="true">
+        <h3 class="font-extrabold">{{ confirmDlg.title }}</h3>
+        <p class="text-sm text-[var(--muted)]">{{ confirmDlg.message }}</p>
+        <div class="flex justify-end gap-2">
+          <button @click="answerConfirm(false)" class="ui-btn">Hủy</button>
+          <button @click="answerConfirm(true)" class="ui-btn" :class="confirmDlg.danger ? 'text-rose-500' : 'ui-btn-primary'">{{ confirmDlg.okText }}</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- 1b) Modal chi tiết một dòng bảng inventory của host -->
+  <transition name="modal-fade">
+    <div v-if="rowModal.open" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs" @click.self="rowModal.open = false">
+      <div class="modal-box ui-card w-full max-w-2xl p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+        <div class="flex justify-between items-center"><h3 class="font-extrabold">{{ rowModal.title }}</h3><button @click="rowModal.open = false" class="ui-btn !p-1.5"><app-icon name="x" :size="15"></app-icon></button></div>
+        <table class="data-grid">
+          <tbody>
+            <tr v-for="(col, i) in rowModal.columns" :key="col">
+              <td class="text-xs font-bold text-[var(--muted)] w-40 align-top">{{ col }}</td>
+              <td class="font-mono text-xs break-all whitespace-pre-wrap">{{ hostDetail.revealed[rowModal.row[i]] || rowModal.row[i] }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </transition>
 
   <!-- 2) Finding "Xem đủ" Full Fields Modal -->
   <transition name="modal-fade">

@@ -56,11 +56,12 @@ func TestAgg_FourSlash26NotWiderThanSlash24(t *testing.T) {
 	}
 }
 
-func TestAgg_EightSlash26MakeSlash23BroadMgmt(t *testing.T) {
-	f := mustOne(t, aggOf(t, srcRules(22, 22, "10.0.0.0/26", "10.0.0.64/26", "10.0.0.128/26", "10.0.0.192/26",
-		"10.0.1.0/26", "10.0.1.64/26", "10.0.1.128/26", "10.0.1.192/26")...))
-	if f.PolicyCode != "BROAD-MGMT" || f.Severity != "high" || *f.Subject.RefName != "10.0.0.0/23" {
-		t.Fatalf("%+v", f)
+// Theo D-259: BROAD-MGMT tính cho mọi nguồn private nên khối gộp trùng mã/severity với rule, không sinh finding gộp.
+func TestAgg_EightSlash26BroadMgmtAlreadyPerRule(t *testing.T) {
+	fs := aggOf(t, srcRules(22, 22, "10.0.0.0/26", "10.0.0.64/26", "10.0.0.128/26", "10.0.0.192/26",
+		"10.0.1.0/26", "10.0.1.64/26", "10.0.1.128/26", "10.0.1.192/26")...)
+	if len(fs) != 0 {
+		t.Fatalf("%+v", fs)
 	}
 }
 
