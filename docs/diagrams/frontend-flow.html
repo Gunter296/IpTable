@@ -26,7 +26,7 @@
 <body>
 <main>
   <h1>Luồng chạy frontend ItableV2</h1>
-  <p class="sub">Theo D-253, giao diện v1 theo D-260. Frontend là trang tĩnh Vue 3 do <code>itable-web</code> phục vụ; mọi dữ liệu đi qua <code>/api/*</code> (cookie phiên + CSRF).</p>
+  <p class="sub">Theo D-253, bỏ v1 theo D-262. Frontend là trang tĩnh Vue 3 do <code>itable-web</code> phục vụ; mọi dữ liệu đi qua <code>/api/*</code> (cookie phiên + CSRF).</p>
 
   <h2>1. Khởi động và đăng nhập</h2>
   <div class="flow">
@@ -71,20 +71,11 @@
     <tr><td><code>#/account</code></td><td><code>POST /api/logout</code></td><td>Nút mở trang đổi mật khẩu; hiện đăng nhập gần đây từ <code>/api/me</code></td></tr>
   </table>
 
-  <h2>5a. Hai phiên bản giao diện (D-261)</h2>
+  <h2>5. Một giao diện (D-262)</h2>
   <div class="flow">
-    <div class="box"><b>/v1/ (và /)</b><code>web/frontend-v1</code> → API <code>/v1/api/*</code></div><div class="arrow">+</div>
-    <div class="box"><b>/proto/</b><code>web/frontend</code> → API <code>/proto/api/*</code></div><div class="arrow">→</div>
-    <div class="box"><b>Server.withVersion</b>Bỏ tiền tố, vào cùng router <code>/api/*</code>; nghiệp vụ không đổi</div>
+    <div class="box"><b>/</b><code>web/frontend</code> → API <code>/api/*</code></div><div class="arrow">→</div>
+    <div class="box"><b>Server</b>Router <code>/api/*</code>; bản v1 và tiền tố <code>/v1</code>, <code>/proto</code> đã bỏ</div>
   </div>
-
-  <h2>5. Khung giao diện v1 (D-260, chỉ đổi lớp trình bày)</h2>
-  <div class="flow">
-    <div class="box"><b>Sidebar cố định</b><code>.floating-rail</code> rộng <code>--nav-w</code> (236px), luôn hiện nhãn; &lt;900px thu về cột icon 62px</div><div class="arrow">→</div>
-    <div class="box"><b>Nội dung</b><code>.app-shell</code> chừa <code>padding-left: var(--nav-w)</code>; topbar phẳng dính đầu trang</div><div class="arrow">→</div>
-    <div class="box"><b>Token</b><code>css/ui-kit.css</code>: màu, bo góc (<code>--r-card</code>, <code>--r-ctl</code>), font IBM Plex; sáng/tối qua <code>html.dark</code></div>
-  </div>
-  <p class="sub">Luồng dữ liệu và API ở các mục 1–4 và 6 không đổi.</p>
 
   <h2>6. Xử lý lỗi</h2>
   <div class="flow">
