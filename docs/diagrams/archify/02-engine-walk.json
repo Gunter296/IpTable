@@ -1,0 +1,282 @@
+{
+ "schema_version": 1,
+ "diagram_type": "dataflow",
+ "meta": {
+  "title": "Engine duyệt snapshot: từ input tới cây rule",
+  "locale": "vi",
+  "output": "02-engine-walk.html",
+  "quality_profile": "standard",
+  "repository": {
+   "url": "https://github.com/Gunter296/IpTable",
+   "provider": "github",
+   "revision": "cace1d37fcc9aa690f828a96f8f65d1ec3609cd4"
+  },
+  "legend": {
+   "mode": "all",
+   "entries": {
+    "default": {
+     "label": "Dữ liệu thường"
+    },
+    "emphasis": {
+     "label": "Luồng chính"
+    },
+    "security": {
+     "label": "Finding / policy"
+    },
+    "dashed": {
+     "label": "Nhánh phụ / bỏ qua / dùng lại"
+    }
+   }
+  },
+  "parentHref": "03-web-pages.html"
+ },
+ "stages": [
+  {
+   "label": "Đọc input"
+  },
+  {
+   "label": "Quyết định"
+  },
+  {
+   "label": "Duyệt chain"
+  },
+  {
+   "label": "Đánh giá"
+  },
+  {
+   "label": "Ghi kết quả"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "adapter",
+   "type": "backend",
+   "label": "DbInputAdapter",
+   "sublabel": "đọc DB → EngineInput",
+   "stage": 0,
+   "row": 1,
+   "height": 60,
+   "tag": "1 server",
+   "explanation": "Dựng EngineInput từ DB cho một snapshot: ruleset runtime và persistent (chain, rule, set), context (interface, route, ip_rules, listen, sysctl, docker_publish, capture), section_status và cấu hình rủi ro theo phiên bản. Chỉ đọc, không chạy lệnh lên server.",
+   "sources": [
+    {
+     "path": "engine/internal/adapter/db.go",
+     "line": 44,
+     "end_line": 78,
+     "label": "Load, build"
+    }
+   ]
+  },
+  {
+   "id": "hash",
+   "type": "backend",
+   "label": "InputHash",
+   "sublabel": "bỏ comment, counter",
+   "stage": 1,
+   "row": 1,
+   "height": 60,
+   "tag": "canon",
+   "explanation": "Chuẩn hoá input (bỏ -m comment, counter, pid, thời điểm quét; sắp lại danh sách) rồi tính SHA-256 cùng engine_version và policy_sha256. Cùng ngữ nghĩa thì cùng hash. Trùng hash với run gần nhất thì dùng lại, khác thì chạy lõi.",
+   "sources": [
+    {
+     "path": "engine/internal/canon/normalize.go",
+     "line": 15,
+     "end_line": 30,
+     "label": "Normalize"
+    },
+    {
+     "path": "engine/cmd/itable-engine/run.go",
+     "line": 132,
+     "end_line": 151,
+     "label": "decide"
+    }
+   ]
+  },
+  {
+   "id": "walk",
+   "type": "backend",
+   "label": "Walker + Reach",
+   "sublabel": "DFS chain, che cộng dồn",
+   "stage": 2,
+   "row": 1,
+   "height": 60,
+   "tag": "ip / ip6",
+   "explanation": "Mỗi family (ip, ip6) có một Walker. Chọn base chain theo hook và priority bảng (raw < mangle < nat < filter), duyệt từng rule theo thứ tự; gặp jump/goto thì đi vào chain đích, chống vòng lặp (jump_loop) và dừng ở độ sâu 32. Mỗi lần thăm ghi path và các jump đã đi qua (Visit). Sau đó Reach tính cho từng rule phần gói tin còn tới được sau khi trừ rule đứng trước; không còn thì rule bị che.",
+   "sources": [
+    {
+     "path": "engine/internal/walk/walk.go",
+     "line": 74,
+     "end_line": 93,
+     "label": "BaseChains"
+    },
+    {
+     "path": "engine/internal/walk/walk.go",
+     "line": 118,
+     "end_line": 160,
+     "label": "Visits"
+    },
+    {
+     "path": "engine/internal/reach/analyzer.go",
+     "line": 57,
+     "end_line": 70,
+     "label": "Analyze"
+    }
+   ]
+  },
+  {
+   "id": "reuse",
+   "type": "database",
+   "label": "Dùng lại run",
+   "sublabel": "engine_run trước",
+   "stage": 2,
+   "row": 3,
+   "height": 60,
+   "tag": "trùng hash",
+   "explanation": "Nếu hash trùng run gần nhất của server và không có --force, chỉ ghi engine_run trỏ reused_from_run_id rồi kết thúc, không chấm lại.",
+   "sources": [
+    {
+     "path": "engine/cmd/itable-engine/run.go",
+     "line": 132,
+     "end_line": 151,
+     "label": "decide"
+    }
+   ]
+  },
+  {
+   "id": "policies",
+   "type": "security",
+   "label": "Policy",
+   "sublabel": "23 policy",
+   "stage": 3,
+   "row": 0,
+   "height": 60,
+   "tag": "finding",
+   "explanation": "Chạy từng policy đã bật theo thứ tự ưu tiên của cấu hình. Dùng Visits và Reach để ra finding (che rule, phơi lộ cổng, chuyển tiếp...). Policy thiếu section bắt buộc bị bỏ vào skipped, không đoán.",
+   "sources": [
+    {
+     "path": "engine/internal/evaluator/evaluator.go",
+     "line": 70,
+     "end_line": 92,
+     "label": "runPolicies"
+    }
+   ]
+  },
+  {
+   "id": "edges",
+   "type": "backend",
+   "label": "Cạnh",
+   "sublabel": "input + publish",
+   "stage": 3,
+   "row": 2,
+   "height": 60,
+   "tag": "edge/1.0",
+   "explanation": "Tính cạnh từ cùng Visits: cạnh input (rule ACCEPT trừ rule chặn phía trên) và cạnh publish (DNAT ghép FORWARD tới container). Dùng chung logic che với policy nên finding và Graph không lệch nhau.",
+   "sources": [
+    {
+     "path": "engine/internal/edges/edges.go",
+     "line": 20,
+     "end_line": 48,
+     "label": "Compute"
+    }
+   ]
+  },
+  {
+   "id": "writer",
+   "type": "database",
+   "label": "DbResultWriter",
+   "sublabel": "run, finding, edge",
+   "stage": 4,
+   "row": 1,
+   "height": 60,
+   "tag": "1 transaction",
+   "explanation": "Ghi engine_run cùng finding, edge, danh sách policy đã chấm và skipped bằng jsonb_to_recordset. EvalWorker sau đó cập nhật finding_state và edge_state.",
+   "sources": [
+    {
+     "path": "engine/internal/writer/db.go",
+     "line": 35,
+     "end_line": 63,
+     "label": "Write"
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "a1",
+   "from": "adapter",
+   "to": "hash",
+   "label": "EngineInput",
+   "variant": "emphasis"
+  },
+  {
+   "id": "a2",
+   "from": "hash",
+   "to": "reuse",
+   "label": "trùng hash",
+   "variant": "dashed"
+  },
+  {
+   "id": "a3",
+   "from": "hash",
+   "to": "walk",
+   "label": "khác hash",
+   "variant": "emphasis"
+  },
+  {
+   "id": "a4",
+   "from": "walk",
+   "to": "policies",
+   "label": "Visit + Reach",
+   "variant": "security"
+  },
+  {
+   "id": "a5",
+   "from": "walk",
+   "to": "edges",
+   "label": "Visit",
+   "variant": "emphasis"
+  },
+  {
+   "id": "a6",
+   "from": "policies",
+   "to": "writer",
+   "label": "finding, skipped",
+   "variant": "security"
+  },
+  {
+   "id": "a7",
+   "from": "edges",
+   "to": "writer",
+   "label": "edge",
+   "variant": "emphasis"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "cyan",
+   "title": "Engine nhận gì",
+   "items": [
+    "Một snapshot của một server, không nhìn nhiều server",
+    "Chỉ đọc dữ liệu đã nạp, không chạy lệnh iptables thật"
+   ]
+  },
+  {
+   "dot": "emerald",
+   "title": "Duyệt chain",
+   "items": [
+    "Base chain theo hook và priority bảng",
+    "Đi vào chain đích khi gặp jump/goto, chống vòng lặp, độ sâu tối đa 32",
+    "Reach tính rule nào bị che bởi rule phía trên"
+   ]
+  },
+  {
+   "dot": "rose",
+   "title": "Từ cây rule ra kết quả",
+   "items": [
+    "Policy sinh finding; thiếu dữ liệu thì skipped",
+    "Cạnh tính từ cùng lần duyệt",
+    "Ghi một transaction; trùng hash thì dùng lại run cũ"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,297 @@
+{
+ "schema_version": 1,
+ "diagram_type": "dataflow",
+ "meta": {
+  "title": "Lõi Engine: xử lý dữ liệu ra finding và cạnh",
+  "locale": "vi",
+  "output": "04-engine-core.html",
+  "quality_profile": "standard",
+  "repository": {
+   "url": "https://github.com/Gunter296/IpTable",
+   "provider": "github",
+   "revision": "cace1d37fcc9aa690f828a96f8f65d1ec3609cd4"
+  },
+  "legend": {
+   "mode": "all",
+   "entries": {
+    "default": {
+     "label": "Dữ liệu thường"
+    },
+    "emphasis": {
+     "label": "Luồng chính"
+    },
+    "security": {
+     "label": "Finding / policy"
+    },
+    "dashed": {
+     "label": "Nhánh phụ / bỏ qua / dùng lại"
+    }
+   }
+  },
+  "parentHref": "03-web-pages.html"
+ },
+ "stages": [
+  {
+   "label": "EngineInput"
+  },
+  {
+   "label": "Chuẩn bị"
+  },
+  {
+   "label": "Đánh giá"
+  },
+  {
+   "label": "Hậu xử lý"
+  },
+  {
+   "label": "EngineResult"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "in",
+   "type": "external",
+   "label": "EngineInput",
+   "sublabel": "rulesets + context",
+   "stage": 0,
+   "row": 1,
+   "height": 60,
+   "tag": "hàm thuần",
+   "explanation": "Một struct duy nhất, dựng được từ DB hoặc file JSON test và cho kết quả giống hệt. Lõi Evaluate chỉ nhận struct này cộng cấu hình policy, không biết DB."
+  },
+  {
+   "id": "cfg",
+   "type": "database",
+   "label": "PolicyConfig",
+   "sublabel": "severity, cổng nhạy cảm",
+   "stage": 0,
+   "row": 3,
+   "height": 60,
+   "tag": "theo phiên bản",
+   "explanation": "Cấu hình rủi ro theo phiên bản (severity từng policy, cổng nhạy cảm, ngưỡng, nhóm). Ghim vào job nên chạy lại cho kết quả lặp lại được.",
+   "sources": [
+    {
+     "path": "engine/internal/evaluator/evaluator.go",
+     "line": 25,
+     "end_line": 36,
+     "label": "EvaluateWith"
+    }
+   ]
+  },
+  {
+   "id": "prep",
+   "type": "security",
+   "label": "Sắp + kiểm section",
+   "sublabel": "bật, thứ tự, bắt buộc",
+   "stage": 1,
+   "row": 1,
+   "height": 60,
+   "tag": "skipped",
+   "explanation": "Sắp policy theo thứ tự ưu tiên trong cấu hình, bỏ policy bị tắt. Mỗi policy khai báo section nó cần; section khác ok/empty thì policy vào skipped (required_section_unavailable) thay vì kết luận bừa.",
+   "sources": [
+    {
+     "path": "engine/internal/evaluator/evaluator.go",
+     "line": 70,
+     "end_line": 92,
+     "label": "runPolicies"
+    }
+   ]
+  },
+  {
+   "id": "walker",
+   "type": "backend",
+   "label": "Walker ip/ip6",
+   "sublabel": "Visit + Reach",
+   "stage": 1,
+   "row": 3,
+   "height": 60,
+   "tag": "duyệt chain",
+   "explanation": "Dựng Walker cho từng family từ ruleset runtime, rồi Visits và Reach dùng chung cho policy và cạnh.",
+   "sources": [
+    {
+     "path": "engine/internal/evaluator/evaluator.go",
+     "line": 25,
+     "end_line": 36,
+     "label": "EvaluateWith"
+    }
+   ]
+  },
+  {
+   "id": "eval",
+   "type": "security",
+   "label": "Policy.Evaluate",
+   "sublabel": "SHADOWED, PUB-*, ...",
+   "stage": 2,
+   "row": 0,
+   "height": 60,
+   "tag": "finding",
+   "explanation": "Mỗi policy dùng Walker/Reach và context để ra finding. Nhóm che rule (SHADOWED, REDUNDANT, DEAD-AFTER-DROP), phơi lộ (PUB-MGMT, PUB-WIDE, ANY-MGMT, DOCKER-EXPOSED), chuyển tiếp (FORWARD-OPEN, FORWARD-LATERAL), IPV6-BYPASS, TUNNEL, NO-FINAL-DROP, DRIFT, CAPTURE-INCOMPLETE.",
+   "sources": [
+    {
+     "path": "engine/internal/policy/policy.go",
+     "line": 40,
+     "end_line": 43,
+     "label": "Registry"
+    }
+   ]
+  },
+  {
+   "id": "edges",
+   "type": "backend",
+   "label": "Tính cạnh",
+   "sublabel": "input + publish",
+   "stage": 2,
+   "row": 2,
+   "height": 60,
+   "tag": "edge",
+   "explanation": "Cạnh input: mỗi rule ACCEPT tới được từ hook input tạo cạnh nguồn→cổng, trừ phần các rule chặn phía trên che. Cạnh publish: ghép rule DNAT với FORWARD để ra cạnh cổng host tới container.",
+   "sources": [
+    {
+     "path": "engine/internal/edges/edges.go",
+     "line": 49,
+     "end_line": 95,
+     "label": "inputEdges"
+    },
+    {
+     "path": "engine/internal/edges/publish.go",
+     "line": 44,
+     "end_line": 66,
+     "label": "publishEdges"
+    }
+   ]
+  },
+  {
+   "id": "post",
+   "type": "security",
+   "label": "Gộp + hậu xử lý",
+   "sublabel": "theo cổng, finding_key",
+   "stage": 3,
+   "row": 0,
+   "height": 60,
+   "tag": "hậu xử lý",
+   "explanation": "Gộp ngang theo port để một dịch vụ lộ ra nhiều nguồn thành một finding tổng hợp, đánh dấu finding thiếu dữ liệu (partial), bỏ finding trùng, chọn finding primary, đính evidence trùng. finding_key ổn định, không đổi khi chèn rule làm dịch vị trí.",
+   "sources": [
+    {
+     "path": "engine/internal/evaluator/evaluator.go",
+     "line": 93,
+     "end_line": 103,
+     "label": "aggregateFindings"
+    }
+   ]
+  },
+  {
+   "id": "res",
+   "type": "external",
+   "label": "EngineResult",
+   "sublabel": "findings, edges, skipped",
+   "stage": 4,
+   "row": 1,
+   "height": 60,
+   "tag": "JSON",
+   "explanation": "Gồm findings (finding/1.0), edges (edge/1.0), skipped, input_hash, policy_set_version. Sắp theo key để lặp lại được.",
+   "sources": [
+    {
+     "path": "engine/internal/evaluator/evaluator.go",
+     "line": 43,
+     "end_line": 53,
+     "label": "EngineResult"
+    }
+   ]
+  }
+ ],
+ "flows": [
+  {
+   "id": "b1",
+   "from": "in",
+   "to": "prep",
+   "label": "policy bật",
+   "variant": "emphasis"
+  },
+  {
+   "id": "b2",
+   "from": "cfg",
+   "to": "prep",
+   "label": "cấu hình",
+   "variant": "default",
+   "labelDy": -30
+  },
+  {
+   "id": "b3",
+   "from": "in",
+   "to": "walker",
+   "label": "ruleset",
+   "variant": "emphasis"
+  },
+  {
+   "id": "b4",
+   "from": "prep",
+   "to": "eval",
+   "label": "đủ dữ liệu",
+   "variant": "security"
+  },
+  {
+   "id": "b5",
+   "from": "walker",
+   "to": "edges",
+   "label": "Visit",
+   "variant": "emphasis"
+  },
+  {
+   "id": "b6",
+   "from": "walker",
+   "to": "eval",
+   "label": "Reach",
+   "variant": "security"
+  },
+  {
+   "id": "b7",
+   "from": "eval",
+   "to": "post",
+   "label": "finding",
+   "variant": "security"
+  },
+  {
+   "id": "b8",
+   "from": "post",
+   "to": "res",
+   "label": "findings",
+   "variant": "security"
+  },
+  {
+   "id": "b9",
+   "from": "edges",
+   "to": "res",
+   "label": "edges",
+   "variant": "emphasis"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "rose",
+   "title": "Chấm policy",
+   "items": [
+    "Thứ tự và bật/tắt lấy từ cấu hình theo phiên bản",
+    "Thiếu section bắt buộc thì skipped, không đoán",
+    "Gộp ngang theo cổng rồi hậu xử lý, finding_key ổn định"
+   ]
+  },
+  {
+   "dot": "emerald",
+   "title": "Tính cạnh",
+   "items": [
+    "Cùng lần duyệt chain với policy",
+    "Cạnh input: ACCEPT trừ rule chặn",
+    "Cạnh publish: DNAT ghép FORWARD"
+   ]
+  },
+  {
+   "dot": "cyan",
+   "title": "Tính chất của lõi",
+   "items": [
+    "Hàm thuần EngineInput → EngineResult, không import DB",
+    "Cùng input và cấu hình thì cùng kết quả",
+    "Chạy trên snapshot đã nạp, không đụng server thật"
+   ]
+  }
+ ]
+}

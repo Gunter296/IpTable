@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "f4d82843-2aa5-4e82-96e4-73b21d57f250",
+  "status": "current",
+  "command": "deliver",
+  "type": "dataflow",
+  "input": "/home/user/work/set/04-engine-core.json",
+  "output": "/home/user/work/set/04-engine-core.html",
+  "specification": {
+    "sha256": "b99d19e5467baf8ee2ce825362b217161914bbae9c931798074034c7259f342e",
+    "bytes": 7294
+  },
+  "artifact": {
+    "sha256": "fbf6b3310077d373a18b8d25f708ccea9a826555c6cd9a0491dbd21fbf10bcac",
+    "bytes": 942943
+  }
+}
