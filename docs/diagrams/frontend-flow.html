@@ -66,7 +66,8 @@
     <tr><td><code>#/diff/&lt;host&gt;</code></td><td><code>GET /api/hosts/{h}/tab/snapshots</code>, <code>/diff</code></td><td>Mặc định hai snapshot gần nhất</td></tr>
     <tr><td><code>#/ingest</code> <span class="tag">operator+</span></td><td><code>POST /api/uploads</code>, <code>GET /api/batches/{id}/files</code>, <code>POST …/requeue</code>, <code>…/force-close</code>, <code>POST /api/collect-script</code></td><td>Upload nhiều file một request</td></tr>
     <tr><td><code>#/risk-config</code></td><td><code>PUT /api/risk-config/draft</code>, <code>POST …/apply</code></td><td>Sửa: admin</td></tr>
-    <tr><td><code>#/users</code>, <code>#/audit</code> <span class="tag">admin</span></td><td><code>/api/users…</code>, <code>GET /api/audit</code>, <code>POST /api/audit/export</code></td><td>Mật khẩu tạm chỉ hiện một lần; CSV dựng ở server</td></tr>
+    <tr><td><code>#/users</code> <span class="tag">admin</span></td><td><code>/api/users…</code></td><td>Mật khẩu tạm chỉ hiện một lần</td></tr>
+    <tr><td><code>#/audit</code> <span class="tag">admin</span> (D-276)</td><td><code>GET /api/audit</code>, <code>POST /api/audit/export</code></td><td>Lọc người/hành động/đối tượng/kết quả/từ–đến ngày, nạp sẵn từ URL <code>#/audit?actor=…</code>; ô gõ chờ 300ms; xuất CSV theo đúng bộ lọc; hiện lỗi và trạng thái rỗng</td></tr>
     <tr><td><code>#/change-password</code></td><td><code>POST /api/me/password</code>, <code>POST /api/logout</code></td><td>Trang toàn màn: mật khẩu cũ, mới (≥12), nhập lại; thành công thì nạp đợt và vào Tổng quan</td></tr>
     <tr><td><code>#/account</code></td><td><code>POST /api/logout</code></td><td>Nút mở trang đổi mật khẩu; hiện đăng nhập gần đây từ <code>/api/me</code></td></tr>
   </table>
