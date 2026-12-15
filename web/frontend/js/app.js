@@ -596,25 +596,56 @@
       };
 
       /* ==================== 9. INGEST & OPS (Task 10) ==================== */
+      // INGEST_STATUS ánh xạ trạng thái file của Ingestion (D-069) sang nhãn tiếng Việt (D-196).
+      const INGEST_STATUS = {
+        queued: 'Chờ', processing: 'Đang nạp', loaded: 'Đã nạp', failed: 'Lỗi',
+        collection_failed: 'Thu thập lỗi', rejected_stale: 'Snapshot cũ', skipped_duplicate: 'Trùng server'
+      };
+      const ingestStatusLabel = (s) => INGEST_STATUS[s] || s;
       const ingestState = reactive({
         statusFilter: 'error', errorType: '', serverQ: '', page: 1, total: 0, files: [], errorTypes: [], selectedIds: [],
-        uploadedCount: 0, uploading: false, ipInput: '10.20.4.27\n10.254.171.20\n10.30.1.9', generatedScript: ''
+        batchFiles: 0, batchErrors: 0, loadingFiles: false,
+        uploadedCount: 0, uploading: false, ipInput: '', generatedScript: ''
       });
+      // ingestStatusOptions là các trạng thái cho bộ lọc: "Chỉ lỗi" (mặc định), "Tất cả" và từng trạng thái đơn lẻ.
+      const ingestStatusOptions = [{ value: 'error', label: 'Chỉ lỗi (mặc định)' }, { value: 'all', label: 'Tất cả file' }]
+        .concat(Object.keys(INGEST_STATUS).map(k => ({ value: k, label: INGEST_STATUS[k] })));
+      // loadIngestProgress đếm tổng file và số file lỗi của đợt để vẽ thanh tiến độ thật (D-196).
+      const loadIngestProgress = async () => {
+        const base = `/api/batches/${currentBatchId.value}/files`;
+        try {
+          const [all, err] = await Promise.all([
+            API.request('GET', base, { query: { status: 'all', page: 1, page_size: 1 } }),
+            API.request('GET', base, { query: { status: 'error', page: 1, page_size: 1 } })
+          ]);
+          ingestState.batchFiles = all.total; ingestState.batchErrors = err.total;
+        } catch (_) { ingestState.batchFiles = 0; ingestState.batchErrors = 0; }
+      };
       // loadIngest nạp danh sách file của đợt đang xem; chưa có đợt thì để trống (vẫn tải thư mục lên được).
       const loadIngest = async (keepPage = false) => {
         if (keepPage !== true) ingestState.page = 1;
-        if (!currentBatchId.value) { ingestState.files = []; ingestState.errorTypes = []; ingestState.selectedIds = []; ingestState.total = 0; return; }
-        let res;
+        if (!currentBatchId.value) {
+          Object.assign(ingestState, { files: [], errorTypes: [], selectedIds: [], total: 0, batchFiles: 0, batchErrors: 0 });
+          return;
+        }
+        ingestState.loadingFiles = true;
         try {
-          res = await API.request('GET', `/api/batches/${currentBatchId.value}/files`, {
+          const res = await API.request('GET', `/api/batches/${currentBatchId.value}/files`, {
             query: { status: ingestState.statusFilter, error_type: ingestState.errorType, server: ingestState.serverQ, page: ingestState.page, page_size: PAGE_SIZE }
           });
-        } catch (err) { notify(err.message, 'err'); return; }
-        ingestState.files = res.items;
-        ingestState.total = res.total;
-        ingestState.errorTypes = res.error_types;
-        ingestState.selectedIds = [];
+          ingestState.files = res.items;
+          ingestState.total = res.total;
+          ingestState.errorTypes = res.error_types;
+          ingestState.selectedIds = [];
+          if (keepPage !== true) loadIngestProgress();
+        } catch (err) { notify(err.message, 'err'); }
+        finally { ingestState.loadingFiles = false; }
       };
+      // loadIngestDebounced chờ người dùng ngừng gõ ô lọc server rồi mới gọi API.
+      let ingestTimer = null;
+      const loadIngestDebounced = () => { clearTimeout(ingestTimer); ingestTimer = setTimeout(() => loadIngest(), 300); };
+      // selectBatch chuyển sang xem đợt khác trong trang Nạp dữ liệu.
+      const selectIngestBatch = async (id) => { currentBatchId.value = id; ingestState.errorType = ''; await loadIngest(); };
       // onFolderSelect gửi mọi file của thư mục chọn trong một request multipart (D-216) rồi chuyển sang đợt mới.
       const onFolderSelect = async (ev) => {
         const files = Array.from(ev.target.files || []);
@@ -680,8 +711,11 @@
       };
       const genCollectScript = async () => {
         const ips = ingestState.ipInput.split(/[\n,\s]+/).map(s => s.trim()).filter(Boolean);
-        const res = await API.request('POST', '/api/collect-script', { body: { ips } });
-        ingestState.generatedScript = res.script;
+        if (!ips.length) { notify('Nhập ít nhất một IP', 'err'); return; }
+        try {
+          const res = await API.request('POST', '/api/collect-script', { body: { ips } });
+          ingestState.generatedScript = res.script;
+        } catch (err) { notify(err.message, 'err'); }
       };
 
       const opsState = reactive({ events: [], total: 0, page: 1, status: null, openIds: [] });
@@ -917,7 +951,7 @@
         searchState, runRuleSearch, searchChartOpt,
         forensicState, runForensic, drillForensicHost,
         graphState, expandGraphNode, relayoutOverview,
-        ingestState, loadIngest, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
+        ingestState, loadIngest, loadIngestDebounced, selectIngestBatch, ingestStatusOptions, ingestStatusLabel, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
         opsState, ackEvent, toggleEventDetail, toggleCleanup,
         riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines,
         usersState, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
