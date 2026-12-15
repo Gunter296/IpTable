@@ -769,15 +769,25 @@
         usersState.list = await API.request('GET', '/api/users');
         usersState.page = Math.min(usersState.page, Math.max(1, Math.ceil(usersState.list.length / PAGE_SIZE)));
       };
+      // isLastAdmin cho biết u là admin hoạt động duy nhất (D-192: không cho khoá/hạ vai trò; server cũng chặn bằng last_admin).
+      const isLastAdmin = (u) => u.role === 'admin' && !u.disabled && usersState.list.filter(x => x.role === 'admin' && !x.disabled).length <= 1;
+      // userErrorMessage đổi mã lỗi API tài khoản sang thông điệp tiếng Việt dễ hiểu.
+      const userErrorMessage = (err) => ({
+        last_admin: 'Không thể khoá hoặc hạ vai trò admin hoạt động cuối cùng.',
+        username_taken: 'Tên đăng nhập đã tồn tại.',
+        invalid_user: 'Tên đăng nhập sai dạng (chữ, số, . _ @ - ; tối đa 64 ký tự).'
+      }[err.code] || err.message);
       const createUser = async () => {
         try {
-          const res = await API.request('POST', '/api/users', { body: { username: usersState.newU, full_name: usersState.newName, role: usersState.newRole } });
+          const body = { username: usersState.newU.trim(), role: usersState.newRole };
+          if (usersState.newName.trim()) body.full_name = usersState.newName.trim();
+          const res = await API.request('POST', '/api/users', { body });
           usersState.addOpen = false;
-          usersState.newU = ''; usersState.newName = '';
+          usersState.newU = ''; usersState.newName = ''; usersState.newRole = 'viewer';
           usersState.oneTimeUser = res.user.username;
           usersState.oneTimePw = res.temp_password; // Shown ONCE!
           loadUsers();
-        } catch (err) { notify(err.message, 'err'); }
+        } catch (err) { notify(userErrorMessage(err), 'err'); }
       };
       const updateUserRole = async (u, newRole) => {
         try {
@@ -785,7 +795,7 @@
           notify(`Đã đổi vai trò ${u.username} → ${newRole}`);
           loadUsers();
         } catch (err) {
-          notify(err.message, 'err');
+          notify(userErrorMessage(err), 'err');
           loadUsers();
         }
       };
@@ -796,14 +806,16 @@
           else await API.request('PATCH', `/api/users/${u.id}`, { body: { disabled: !u.disabled } });
           notify('Đã cập nhật trạng thái tài khoản ' + u.username);
           loadUsers();
-        } catch (err) { notify(err.message, 'err'); }
+        } catch (err) { notify(userErrorMessage(err), 'err'); }
       };
       const resetUserPw = async (u) => {
         if (!await askConfirm({ title: 'Đặt lại mật khẩu ' + u.username, message: 'Mật khẩu cũ mất hiệu lực; mật khẩu tạm chỉ hiện một lần.', okText: 'Đặt lại', danger: true })) return;
-        const res = await API.request('POST', `/api/users/${u.id}/reset-password`);
-        usersState.oneTimeUser = u.username;
-        usersState.oneTimePw = res.temp_password;
-        loadUsers();
+        try {
+          const res = await API.request('POST', `/api/users/${u.id}/reset-password`);
+          usersState.oneTimeUser = u.username;
+          usersState.oneTimePw = res.temp_password;
+          loadUsers();
+        } catch (err) { notify(userErrorMessage(err), 'err'); }
       };
       const closeOneTimePw = () => {
         usersState.oneTimePw = null; // Wiped permanently upon closing!
@@ -867,7 +879,7 @@
           else if (p === 'ops') await loadOps();
           else if (p === 'risk-config') await loadRiskConfig();
           else if (p === 'users') await loadUsers();
-          else if (p === 'audit') await loadAudit();
+          else if (p === 'audit') { if (route.query.actor !== undefined) auditState.actor = route.query.actor; await loadAudit(); }
         } catch (err) {
           if (err.status === 401) go('login');
           else pageError.value = err.message;
@@ -920,7 +932,7 @@
         ingestState, loadIngest, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
         opsState, ackEvent, toggleEventDetail, toggleCleanup,
         riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines,
-        usersState, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
+        usersState, isLastAdmin, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
         auditState, loadAudit, exportAuditCSV
       };
     }
