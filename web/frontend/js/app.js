@@ -569,6 +569,7 @@
       const loadGraph = async () => {
         if (route.query.host) graphState.host = route.query.host;
         if (route.query.tab) graphState.tab = route.query.tab;
+        loadHostOptions();
         if (graphState.tab === 'neighborhood') {
           if (!graphState.host) graphState.host = await firstHostName();
           if (!graphState.host) return;
@@ -592,7 +593,7 @@
       };
       const relayoutOverview = async () => {
         graphState.overview = await API.request('POST', '/api/graph/overview/relayout');
-        notify('Đã tính lại bố cục ForceAtlas2 cho 19.840 server');
+        notify(`Đã tính lại bố cục ForceAtlas2 cho ${(graphState.overview.total_nodes || 0).toLocaleString('vi')} server`);
       };
 
       /* ==================== 9. INGEST & OPS (Task 10) ==================== */
