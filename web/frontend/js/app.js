@@ -328,16 +328,20 @@
       };
 
       /* ==================== 4. HOST DETAIL 9 TABS, DIFF, RULE DETAIL (Task 5) ==================== */
-      // Mỗi bảng inventory là một mục riêng trên thanh tab (khớp bảng EER).
+      // HOST_TABS: 9 tab theo nhóm của D-198 [khoá, nhãn, các tab nguồn của API]; mỗi tab nguồn thành một khối bảng dọc.
       const HOST_TABS = [
-        ['overview', 'Tổng quan'], ['rules', 'Rules'],
-        ['sysctl', 'Sysctl'], ['sshd', 'SSHD & login.defs'],
-        ['interfaces', 'Interface'], ['routes', 'Route'], ['iprules', 'Policy routing'], ['listen', 'Cổng lắng nghe'], ['flows', 'Luồng kết nối'],
-        ['units', 'Systemd'], ['packages', 'Gói cài đặt'], ['docker', 'Container'], ['exposure', 'Port publish'],
-        ['persistence', 'Duy trì'], ['cron', 'Cron'], ['processes', 'Tiến trình'], ['logins', 'Đăng nhập'], ['recentfiles', 'File thay đổi'],
-        ['users', 'Tài khoản'], ['groups', 'Nhóm'], ['sudo', 'Sudo'], ['pam', 'PAM'], ['ssh_keys', 'Khoá SSH'], ['vrrp', 'VRRP'], ['hostitems', 'Mục host khác'],
-        ['snapshots', 'Snapshots'], ['parselog', 'Parse log']
+        ['overview', 'Tổng quan', ['overview']],
+        ['rules', 'Rules', ['rules']],
+        ['network', 'Mạng', ['interfaces', 'routes', 'iprules', 'vrrp', 'sysctl']],
+        ['services', 'Dịch vụ', ['listen', 'flows', 'units']],
+        ['containers', 'Container', ['docker', 'exposure']],
+        ['access', 'Tài khoản & truy cập', ['users', 'groups', 'sudo', 'sshd', 'pam', 'ssh_keys']],
+        ['activity', 'Duy trì & hoạt động', ['persistence', 'cron', 'packages', 'processes', 'logins', 'recentfiles', 'hostitems']],
+        ['snapshots', 'Snapshots', ['snapshots']],
+        ['parselog', 'Parse log', ['parselog']]
       ];
+      // HOST_TAB_ALIAS đổi đường dẫn tab chi tiết cũ (từng bảng riêng) sang tab nhóm chứa bảng đó.
+      const HOST_TAB_ALIAS = Object.fromEntries(HOST_TABS.flatMap(([key, , srcs]) => [[key, key], ...srcs.map(s => [s, key])]));
       // rowModal: hộp thoại xem đủ các trường của một dòng bảng inventory (giá trị dài như cmdline, args).
       const rowModal = reactive({ open: false, title: '', columns: [], row: [] });
       const openRowModal = (blk, row) => Object.assign(rowModal, { open: true, title: blk.title, columns: blk.columns, row: row.slice(0, blk.columns.length) });
@@ -364,12 +368,17 @@
       const loadHostDetail = async () => {
         const hName = route.param || await firstHostName();
         if (!hName) { hostDetail.info = null; return; }
-        const tab = route.sub || 'overview';
+        const tab = HOST_TAB_ALIAS[route.sub || 'overview'] || 'overview';
         hostDetail.tab = tab;
-        hostDetail.info = await API.request('GET', `/api/hosts/${hName}`, { query: { batch: currentBatchId.value } });
-        const tabRes = await API.request('GET', `/api/hosts/${hName}/tab/${tab}`, { query: { batch: currentBatchId.value } });
-        hostDetail.blocks = tabRes.blocks || [];
-        hostDetail.rules = tabRes.rules || [];
+        const sources = HOST_TABS.find(t => t[0] === tab)[2];
+        const q = { query: { batch: currentBatchId.value } };
+        const [info, ...parts] = await Promise.all([
+          API.request('GET', `/api/hosts/${hName}`, q),
+          ...sources.map(src => API.request('GET', `/api/hosts/${hName}/tab/${src}`, q))
+        ]);
+        hostDetail.info = info;
+        hostDetail.blocks = parts.flatMap(r => r.blocks || []);
+        hostDetail.rules = parts.flatMap(r => r.rules || []);
         hostDetail.rulePage = 1; hostDetail.blockQ = {}; hostDetail.blockPage = {};
       };
       const reanalyzeSingleHost = async () => {
