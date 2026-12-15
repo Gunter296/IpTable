@@ -1,0 +1,928 @@
+/* ==========================================================================
+   ItableV2 (007-web) — Main Vue 3.5 Application (17 Screens, 3 Roles, Batches)
+   ========================================================================== */
+(function () {
+  const { createApp, ref, reactive, computed, watch, onMounted, onUnmounted } = Vue;
+  const API = window.FWA_API;
+  const C = window.FWA_COMPONENTS;
+
+  createApp({
+    components: {
+      AppIcon: C.AppIcon,
+      SeverityPill: C.SeverityPill,
+      StatusPill: C.StatusPill,
+      ErrorState: C.ErrorState,
+      EmptyState: C.EmptyState,
+      Pager: C.Pager,
+      QueryBox: C.QueryBox,
+      HistoryStrip: C.HistoryStrip,
+      EvidenceView: C.EvidenceView,
+      ExceptionModal: C.ExceptionModal,
+      EChartBox: C.EChartBox,
+      NeighborhoodGraph: C.NeighborhoodGraph,
+      OverviewGraph20k: C.OverviewGraph20k
+    },
+    setup() {
+      /* ---------- Theme (Light / Dark) ---------- */
+      const dark = ref(localStorage.getItem('itable_proto_theme') === 'dark');
+      const applyTheme = () => {
+        document.documentElement.classList.toggle('dark', dark.value);
+        localStorage.setItem('itable_proto_theme', dark.value ? 'dark' : 'light');
+      };
+      onMounted(applyTheme);
+      const toggleTheme = () => { dark.value = !dark.value; applyTheme(); };
+
+      /* ---------- Floating Rail ---------- */
+      const railHovered = ref(false);
+
+      /* ---------- Session & Role Permissions (D-091, D-208) ---------- */
+      const session = reactive({ user: null, recentLogins: [] });
+      const roleRank = computed(() => session.user ? (API.ROLE_RANK[session.user.role] || 0) : 0);
+      const isOperator = computed(() => roleRank.value >= 2);
+      const isAdmin = computed(() => roleRank.value >= 3);
+
+      /* ---------- Batches & URL `?batch=<id>` Sync (Scalable Date/Batch Popover) ---------- */
+      const batches = ref([]);
+      const batchPopoverOpen = ref(false);
+      const batchSearch = ref('');
+      const filteredBatches = computed(() => {
+        const q = batchSearch.value.trim().toLowerCase();
+        return q ? batches.value.filter(b => (b.id + ' ' + b.completed_at).toLowerCase().includes(q)) : batches.value;
+      });
+      const readUrlBatch = () => {
+        const sp = new URLSearchParams(location.search);
+        return sp.get('batch') || '';
+      };
+      const currentBatchId = ref(readUrlBatch());
+      const currentBatch = computed(() => batches.value.find(b => b.id === currentBatchId.value) || batches.value[0]);
+      // latestBatchId là đợt mới nhất (is_latest), rỗng khi chưa có đợt nào.
+      const latestBatchId = computed(() => (batches.value.find(b => b.is_latest) || batches.value[0] || {}).id || '');
+      // loadBatches nạp danh sách đợt; đợt đang chọn không còn tồn tại thì về đợt mới nhất.
+      const loadBatches = async () => {
+        batches.value = await API.request('GET', '/api/batches');
+        if (!currentBatchId.value || !batches.value.some(b => b.id === currentBatchId.value)) currentBatchId.value = latestBatchId.value;
+      };
+      // noBatch: DB chưa có đợt nào nên các màn theo đợt chưa có dữ liệu.
+      const noBatch = computed(() => !!session.user && batchesLoaded.value && !batches.value.length);
+      const batchesLoaded = ref(false);
+      // hostOptions là danh sách host (tối đa 200) của đợt đang xem cho ô chọn host ở So sánh và Graph.
+      const hostOptions = ref([]);
+      let hostOptionsBatch = null;
+      const loadHostOptions = async () => {
+        if (hostOptionsBatch === currentBatchId.value) return;
+        hostOptionsBatch = currentBatchId.value;
+        if (!currentBatchId.value) { hostOptions.value = []; return; }
+        try { hostOptions.value = (await API.request('GET', '/api/hosts', { query: { batch: currentBatchId.value, page: 1, page_size: 200 } })).items; }
+        catch (_) { hostOptions.value = []; }
+      };
+      const isLatestBatch = computed(() => !!currentBatch.value?.is_latest);
+
+      const selectBatch = (bId) => {
+        currentBatchId.value = bId;
+        batchPopoverOpen.value = false;
+        try {
+          const url = new URL(location.href);
+          if (bId === latestBatchId.value) url.searchParams.delete('batch');
+          else url.searchParams.set('batch', bId);
+          history.replaceState(null, '', url.toString());
+        } catch {}
+        loadCurrentPage();
+      };
+
+      /* ---------- Hash Router + Role Guard (Review Focus 2) ---------- */
+      const ROUTE_MIN_ROLE = {
+        overview: 'viewer', hosts: 'viewer', host: 'viewer', diff: 'viewer', rule: 'viewer',
+        findings: 'viewer', anomaly: 'viewer', exceptions: 'viewer', search: 'viewer',
+        forensic: 'viewer', graph: 'viewer', 'risk-config': 'viewer', account: 'viewer', 'change-password': 'viewer',
+        ingest: 'operator', ops: 'operator',
+        users: 'admin', audit: 'admin'
+      };
+
+      const parseHash = () => {
+        const raw = location.hash.replace(/^#\/?/, '') || 'overview';
+        const [pathPart, qPart] = raw.split('?');
+        const segs = pathPart.split('/').map(s => decodeURIComponent(s));
+        const query = Object.fromEntries(new URLSearchParams(qPart || ''));
+        // Support #/host/<h>/rules/<fp>
+        if (segs[0] === 'host' && segs[2] === 'rules' && segs[3]) {
+          return { page: 'rule', param: segs[1], sub: segs[3], query };
+        }
+        const page = segs[0] === 'dashboard' ? 'overview' : (segs[0] || 'overview');
+        return { page, param: segs[1] || '', sub: segs[2] || '', query };
+      };
+
+      const route = reactive(parseHash());
+      const go = (targetHash) => {
+        const clean = targetHash.startsWith('#/') ? targetHash : '#/' + targetHash.replace(/^\//, '');
+        if (location.hash === clean) loadCurrentPage();
+        else location.hash = clean;
+      };
+
+      const routeForbidden = computed(() => {
+        if (!session.user || route.page === 'login') return false;
+        const min = ROUTE_MIN_ROLE[route.page] || 'viewer';
+        return (API.ROLE_RANK[session.user.role] || 0) < (API.ROLE_RANK[min] || 1);
+      });
+
+      /* ---------- SideRail Menu (Exact 3 groups & role visibility per D-208) ---------- */
+      const navGroups = computed(() => {
+        const adminGroup = [];
+        if (isOperator.value) {
+          adminGroup.push({ id: 'ingest', label: 'Nạp dữ liệu', icon: 'upload-cloud' });
+          adminGroup.push({ id: 'ops', label: 'Vận hành', icon: 'activity', badge: unackedEventsCount.value });
+        }
+        adminGroup.push({ id: 'risk-config', label: 'Cấu hình rủi ro', icon: 'sliders-horizontal' });
+        if (isAdmin.value) {
+          adminGroup.push({ id: 'users', label: 'Tài khoản', icon: 'users' });
+          adminGroup.push({ id: 'audit', label: 'Audit', icon: 'file-clock' });
+        }
+        return [
+          {
+            title: 'Chung',
+            items: [
+              { id: 'overview', label: 'Tổng quan', icon: 'layout-dashboard' },
+              { id: 'hosts', label: 'Danh sách host', icon: 'server' },
+              { id: 'findings', label: 'Findings', icon: 'shield-alert', badge: openFindingsCount.value },
+              { id: 'anomaly', label: 'Anomaly', icon: 'git-branch' },
+              { id: 'search', label: 'Tìm rule', icon: 'terminal' }
+            ]
+          },
+          {
+            title: 'Phân tích',
+            items: [
+              { id: 'forensic', label: 'Forensic', icon: 'route' },
+              { id: 'graph', label: 'Graph liên server', icon: 'network' },
+              { id: 'diff', label: 'So sánh snapshot', icon: 'git-compare' },
+              { id: 'exceptions', label: 'Ngoại lệ', icon: 'shield-off' }
+            ]
+          },
+          { title: 'Quản trị', items: adminGroup }
+        ];
+      });
+
+      const activeNavId = computed(() => {
+        if (route.page === 'host') return 'hosts';
+        if (route.page === 'rule') return 'findings';
+        return route.page;
+      });
+
+      /* ---------- Toasts & Clipboard ---------- */
+      const toasts = ref([]);
+      let toastSeq = 0;
+      const notify = (msg, type = 'ok') => {
+        const id = ++toastSeq;
+        toasts.value.push({ id, msg, type });
+        setTimeout(() => { toasts.value = toasts.value.filter(t => t.id !== id); }, 3400);
+      };
+      const copyText = (t) => {
+        if (navigator.clipboard) navigator.clipboard.writeText(String(t));
+        notify('Đã sao chép vào bộ nhớ tạm');
+      };
+
+      /* ---------- Unacknowledged Ops Events & Open Findings Count ---------- */
+      const unackedEventsCount = ref(0);
+      const openFindingsCount = ref(0);
+      // refreshUnacked cập nhật số sự kiện chưa xác nhận (operator+) và số finding đang mở; lỗi thì bỏ qua.
+      const refreshUnacked = async () => {
+        try {
+          if (isOperator.value) unackedEventsCount.value = (await API.request('GET', '/api/ops/status')).unacked_count;
+          if (currentBatchId.value) openFindingsCount.value = (await API.request('GET', '/api/findings', { query: { batch: currentBatchId.value, page_size: 1 } })).total;
+        } catch (_) { /* đếm huy hiệu không quan trọng bằng nội dung trang */ }
+      };
+
+      // confirmDlg: hộp thoại xác nhận dùng chung (thay window.confirm); askConfirm trả Promise<boolean>.
+      const confirmDlg = reactive({ open: false, title: '', message: '', okText: 'Xác nhận', danger: false });
+      let confirmResolve = null;
+      const askConfirm = (opts) => new Promise(resolve => {
+        Object.assign(confirmDlg, { title: '', message: '', okText: 'Xác nhận', danger: false }, opts, { open: true });
+        confirmResolve = resolve;
+      });
+      const answerConfirm = (ok) => { confirmDlg.open = false; if (confirmResolve) confirmResolve(ok); confirmResolve = null; };
+
+      /* ---------- Phân trang: mọi bảng truy vấn hiển thị 15 dòng/trang ---------- */
+      const PAGE_SIZE = 15;
+      // pageOf cắt một mảng đã nạp đủ theo trang (dùng cho bảng không có API phân trang).
+      const pageOf = (arr, page) => (arr || []).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+      /* ---------- Page Error & Loading ---------- */
+      const pageError = ref('');
+
+      /* ==================== 1. LOGIN & ACCOUNT ==================== */
+      const loginForm = reactive({ username: '', password: '', error: '' });
+      const doLogin = async () => {
+        loginForm.error = '';
+        try {
+          const res = await API.request('POST', '/api/login', { body: { username: loginForm.username.trim(), password: loginForm.password } });
+          session.user = res.user;
+          // Mật khẩu tạm: server chặn mọi API khác (403 must_change_password) nên chưa nạp đợt ở đây.
+          if (!res.user.must_change) { await loadBatches(); batchesLoaded.value = true; }
+          if (res.user.must_change) {
+            notify('Tài khoản dùng mật khẩu tạm — vui lòng đổi mật khẩu', 'err');
+            go('change-password');
+          } else {
+            notify('Đăng nhập thành công');
+            go('overview');
+          }
+        } catch (err) {
+          loginForm.error = err.message;
+        }
+      };
+      const doLogout = async () => {
+        await API.request('POST', '/api/logout');
+        session.user = null; batchesLoaded.value = false; batches.value = [];
+        go('login');
+      };
+
+      const pwForm = reactive({ oldPw: '', newPw: '', confirmPw: '', err: '', busy: false });
+      // changeMyPassword kiểm tra form phía client rồi gọi POST /api/me/password; thành công thì nạp đợt và vào Tổng quan.
+      const changeMyPassword = async () => {
+        pwForm.err = '';
+        if (pwForm.newPw.length < 12) { pwForm.err = 'Mật khẩu mới phải có tối thiểu 12 ký tự.'; return; }
+        if (pwForm.newPw !== pwForm.confirmPw) { pwForm.err = 'Mật khẩu nhập lại không khớp.'; return; }
+        if (pwForm.newPw === pwForm.oldPw) { pwForm.err = 'Mật khẩu mới phải khác mật khẩu hiện tại.'; return; }
+        pwForm.busy = true;
+        try {
+          await API.request('POST', '/api/me/password', { body: { old_password: pwForm.oldPw, new_password: pwForm.newPw } });
+          session.user.must_change = false;
+          pwForm.oldPw = ''; pwForm.newPw = ''; pwForm.confirmPw = '';
+          notify('Đã đổi mật khẩu thành công');
+          // Sau khi đổi mật khẩu tạm mới được gọi API khác: nạp đợt rồi vào Tổng quan.
+          if (!batchesLoaded.value) { try { await loadBatches(); } catch (_) {} batchesLoaded.value = true; }
+          go('overview');
+        } catch (err) { pwForm.err = err.message; }
+        finally { pwForm.busy = false; }
+      };
+
+      /* ==================== 2. OVERVIEW (Task 3) ==================== */
+      const overview = ref(null);
+      const loadOverview = async () => {
+        overview.value = await API.request('GET', `/api/batches/${currentBatchId.value}/summary`);
+      };
+      const overviewBandsChart = computed(() => {
+        const sb = overview.value?.score_bands || { low: 0, medium: 0, high: 0, critical: 0 };
+        const txt = dark.value ? '#CBD5E1' : '#334155';
+        return {
+          backgroundColor: 'transparent',
+          tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+          grid: { left: 95, right: 28, top: 12, bottom: 24 },
+          xAxis: { type: 'value', axisLabel: { color: txt, fontSize: 11 }, splitLine: { lineStyle: { color: dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9' } } },
+          yAxis: { type: 'category', inverse: true, data: ['Critical (≥70)', 'High (40–69)', 'Medium (20–39)', 'Low (<20)'], axisLabel: { color: txt, fontSize: 11, fontWeight: 600 }, axisLine: { show: false }, axisTick: { show: false } },
+          series: [{
+            type: 'bar', barWidth: 20,
+            data: [
+              { value: sb.critical, itemStyle: { color: '#E11D48', borderRadius: [0, 7, 7, 0] } },
+              { value: sb.high, itemStyle: { color: '#F43F5E', borderRadius: [0, 7, 7, 0] } },
+              { value: sb.medium, itemStyle: { color: '#D97706', borderRadius: [0, 7, 7, 0] } },
+              { value: sb.low, itemStyle: { color: '#10B981', borderRadius: [0, 7, 7, 0] } }
+            ]
+          }]
+        };
+      });
+      const overviewTrendChart = computed(() => {
+        const tr = overview.value?.trend || [];
+        const txt = dark.value ? '#8B9BB4' : '#64748B';
+        return {
+          backgroundColor: 'transparent',
+          tooltip: { trigger: 'axis' },
+          legend: { top: 0, right: 0, textStyle: { color: txt, fontSize: 11 } },
+          grid: { left: 42, right: 14, top: 32, bottom: 24 },
+          xAxis: { type: 'category', data: tr.map(x => x.batch), axisLabel: { color: txt, fontSize: 11 }, axisLine: { show: false }, axisTick: { show: false } },
+          yAxis: { type: 'value', axisLabel: { color: txt, fontSize: 11 }, splitLine: { lineStyle: { color: dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9' } } },
+          series: [
+            { name: 'Host Critical', type: 'line', smooth: true, data: tr.map(x => x.critical_hosts), itemStyle: { color: '#E11D48' }, areaStyle: { color: 'rgba(225,29,72,0.12)' } },
+            { name: 'Host High', type: 'line', smooth: true, data: tr.map(x => x.high_hosts), itemStyle: { color: '#D97706' }, areaStyle: { color: 'rgba(217,119,6,0.08)' } }
+          ]
+        };
+      });
+
+      // firstHostName lấy tên host đầu tiên của đợt đang xem (mặc định cho Chi tiết host, So sánh, Graph); rỗng nếu chưa có host.
+      const firstHostName = async () => {
+        const r = await API.request('GET', '/api/hosts', { query: { batch: currentBatchId.value, page: 1, page_size: 1 } });
+        return r.items.length ? r.items[0].host : '';
+      };
+
+      /* ==================== 3. HOSTS LIST (Task 4) ==================== */
+      const hostsState = reactive({ items: [], total: 0, page: 1, q: '', band: '', group: '', data: '', selected: [] });
+      const loadHosts = async (fromRoute = false) => {
+        if (fromRoute) {
+          hostsState.data = route.query.data || '';
+          hostsState.page = 1;
+        }
+        const res = await API.request('GET', '/api/hosts', {
+          query: { batch: currentBatchId.value, page: hostsState.page, page_size: PAGE_SIZE, q: hostsState.q, band: hostsState.band, group: hostsState.group, data: hostsState.data }
+        });
+        hostsState.items = res.items;
+        hostsState.total = res.total;
+      };
+      const toggleSelectAllHosts = (ev) => {
+        hostsState.selected = ev.target.checked ? hostsState.items.map(h => h.host) : [];
+      };
+      const reanalyzeSelectedHosts = async () => {
+        if (!hostsState.selected.length) return;
+        try {
+          const res = await API.request('POST', '/api/hosts/reanalyze', { body: { hosts: hostsState.selected, batch: currentBatchId.value } });
+          notify(`Đã đưa ${res.queued.length} host vào hàng đợi eval_queue (scope='reanalyze')`);
+          hostsState.selected = [];
+          loadHosts();
+        } catch (err) { notify(err.message, 'err'); }
+      };
+
+      /* ==================== 4. HOST DETAIL 9 TABS, DIFF, RULE DETAIL (Task 5) ==================== */
+      // Mỗi bảng inventory là một mục riêng trên thanh tab (khớp bảng EER).
+      const HOST_TABS = [
+        ['overview', 'Tổng quan'], ['rules', 'Rules'],
+        ['sysctl', 'Sysctl'], ['sshd', 'SSHD & login.defs'],
+        ['interfaces', 'Interface'], ['routes', 'Route'], ['iprules', 'Policy routing'], ['listen', 'Cổng lắng nghe'], ['flows', 'Luồng kết nối'],
+        ['units', 'Systemd'], ['packages', 'Gói cài đặt'], ['docker', 'Container'], ['exposure', 'Port publish'],
+        ['persistence', 'Duy trì'], ['cron', 'Cron'], ['processes', 'Tiến trình'], ['logins', 'Đăng nhập'], ['recentfiles', 'File thay đổi'],
+        ['users', 'Tài khoản'], ['groups', 'Nhóm'], ['sudo', 'Sudo'], ['pam', 'PAM'], ['ssh_keys', 'Khoá SSH'], ['vrrp', 'VRRP'], ['hostitems', 'Mục host khác'],
+        ['snapshots', 'Snapshots'], ['parselog', 'Parse log']
+      ];
+      // rowModal: hộp thoại xem đủ các trường của một dòng bảng inventory (giá trị dài như cmdline, args).
+      const rowModal = reactive({ open: false, title: '', columns: [], row: [] });
+      const openRowModal = (blk, row) => Object.assign(rowModal, { open: true, title: blk.title, columns: blk.columns, row: row.slice(0, blk.columns.length) });
+      const hostDetail = reactive({
+        info: null, tab: 'overview', blocks: [], rules: [], ruleGroupFilter: '', revealed: {},
+        ruleQ: '', ruleSeverity: '', ruleAction: '', rulePage: 1, blockQ: {}, blockPage: {}
+      });
+      // hostRulesFiltered lọc bảng rule theo nhóm, severity, action và từ khoá (chain/raw/policy).
+      const hostRulesFiltered = computed(() => {
+        const q = hostDetail.ruleQ.trim().toLowerCase();
+        return hostDetail.rules.filter(r =>
+          (!hostDetail.ruleGroupFilter || r.group === hostDetail.ruleGroupFilter) &&
+          (!hostDetail.ruleSeverity || r.severity === hostDetail.ruleSeverity) &&
+          (!hostDetail.ruleAction || r.action === hostDetail.ruleAction) &&
+          (!q || `${r.table}:${r.chain}#${r.pos} ${r.raw} ${r.policy || ''}`.toLowerCase().includes(q)));
+      });
+      const hostRuleActions = computed(() => [...new Set(hostDetail.rules.map(r => r.action).filter(Boolean))].sort());
+      // blockRowsFiltered lọc hàng của một bảng inventory theo ô tìm (mọi cột, trừ cột ẩn khoá reveal).
+      const blockRowsFiltered = (blk, idx) => {
+        const q = (hostDetail.blockQ[idx] || '').trim().toLowerCase();
+        if (!q) return blk.rows;
+        return blk.rows.filter(row => row.slice(0, blk.columns.length).some(c => String(c).toLowerCase().includes(q)));
+      };
+      const loadHostDetail = async () => {
+        const hName = route.param || await firstHostName();
+        if (!hName) { hostDetail.info = null; return; }
+        const tab = route.sub || 'overview';
+        hostDetail.tab = tab;
+        hostDetail.info = await API.request('GET', `/api/hosts/${hName}`, { query: { batch: currentBatchId.value } });
+        const tabRes = await API.request('GET', `/api/hosts/${hName}/tab/${tab}`, { query: { batch: currentBatchId.value } });
+        hostDetail.blocks = tabRes.blocks || [];
+        hostDetail.rules = tabRes.rules || [];
+        hostDetail.rulePage = 1; hostDetail.blockQ = {}; hostDetail.blockPage = {};
+      };
+      const reanalyzeSingleHost = async () => {
+        if (!hostDetail.info) return;
+        try {
+          await API.request('POST', '/api/hosts/reanalyze', { body: { hosts: [hostDetail.info.host], batch: currentBatchId.value } });
+          hostDetail.info.reanalyzing = true;
+          notify('Đang phân tích lại host ' + hostDetail.info.host + '...');
+          setTimeout(() => loadHostDetail(), 1200);
+        } catch (err) { notify(err.message, 'err'); }
+      };
+      const revealCell = async (table, secretKey) => {
+        try {
+          const res = await API.request('POST', `/api/hosts/${hostDetail.info.host}/reveal`, { body: { table, key: secretKey } });
+          hostDetail.revealed[secretKey] = res.value;
+          notify('Đã hiển thị giá trị đầy đủ (đã ghi audit_log)');
+        } catch (err) { notify(err.message, 'err'); }
+      };
+
+      const diffState = reactive({ host: '', from: '', to: '', data: null });
+      const loadDiff = async () => {
+        if (route.param) diffState.host = route.param;
+        if (!diffState.host) diffState.host = await firstHostName();
+        if (!diffState.host) { diffState.data = null; return; }
+        diffState.data = await API.request('GET', `/api/hosts/${diffState.host}/diff`, { query: { from: diffState.from, to: diffState.to } });
+      };
+
+      const ruleDetail = ref(null);
+      const loadRuleDetail = async () => {
+        if (!route.param || !route.sub) { ruleDetail.value = null; return; }
+        ruleDetail.value = await API.request('GET', `/api/hosts/${route.param}/rules/${route.sub}`, { query: { batch: currentBatchId.value } });
+      };
+
+      /* ==================== 5. FINDINGS, ANOMALY, EXCEPTIONS (Task 6) ==================== */
+      const findState = reactive({
+        items: [], total: 0, page: 1, severity: '', policy: '', group: '', host: '', lifecycle: '', showWhitelisted: false,
+        selectedKey: 'F-9101', highlightedKey: null, highlightedEntered: false, fullModal: false, secondaryModal: null
+      });
+      const openFindingWithHighlight = (findingKey) => {
+        findState.severity = '';
+        findState.policy = '';
+        findState.group = '';
+        findState.host = '';
+        findState.lifecycle = '';
+        findState.selectedKey = findingKey;
+        findState.highlightedKey = findingKey;
+        findState.highlightedEntered = false;
+        go('findings');
+      };
+      const onFindingRowEnter = (key) => {
+        if (findState.highlightedKey === key) findState.highlightedEntered = true;
+        hoverFinding(key);
+      };
+      const onFindingRowLeave = (key) => {
+        if (findState.highlightedKey === key && findState.highlightedEntered) {
+          findState.highlightedKey = null;
+          findState.highlightedEntered = false;
+        }
+      };
+      // keepPage=true chỉ khi bấm chuyển trang; đổi bộ lọc thì về trang 1.
+      const loadFindings = async (forcedGroup = null, keepPage = false) => {
+        if (!keepPage) findState.page = 1;
+        const res = await API.request('GET', '/api/findings', {
+          query: {
+            batch: currentBatchId.value,
+            severity: findState.severity,
+            policy: findState.policy,
+            group: forcedGroup || findState.group,
+            host: findState.host,
+            lifecycle: findState.lifecycle,
+            show_whitelisted: findState.showWhitelisted,
+            page: findState.page,
+            page_size: PAGE_SIZE
+          }
+        });
+        findState.items = res.items;
+        findState.total = res.total;
+        if (res.items.length && !res.items.some(x => x.key === findState.selectedKey)) {
+          findState.selectedKey = res.items[0].key;
+        }
+      };
+      const activeFinding = computed(() => findState.items.find(f => f.key === findState.selectedKey) || findState.items[0] || null);
+      const findingCounts = computed(() => {
+        const base = findState.items;
+        return {
+          total: findState.total,
+          Critical: base.filter(f => f.severity === 'Critical').length,
+          High: base.filter(f => f.severity === 'High').length,
+          Medium: base.filter(f => f.severity === 'Medium').length,
+          Low: base.filter(f => f.severity === 'Low').length,
+          Info: base.filter(f => f.severity === 'Info').length
+        };
+      });
+      let hoverTimer = null;
+      const hoverFinding = (k) => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => { findState.selectedKey = k; }, 45); };
+
+      const anomViewMode = ref('by-shadower'); // 'by-shadower' | 'list'
+      const anomShadowerData = reactive({ groups: [], unreachable_chains: [] });
+      const loadAnomaly = async () => {
+        await loadFindings('anomaly');
+        const sh = await API.request('GET', '/api/anomalies/by-shadower', { query: { batch: currentBatchId.value } });
+        anomShadowerData.groups = sh.groups;
+        anomShadowerData.unreachable_chains = sh.unreachable_chains;
+      };
+
+      const exceptionsList = ref([]);
+      const excPage = reactive({ page: 1, total: 0 });
+      const excModal = reactive({ open: false, keys: [] });
+      const openExceptionModal = (keys) => { excModal.keys = Array.isArray(keys) ? keys : [keys]; excModal.open = true; };
+      const loadExceptions = async () => {
+        const res = await API.request('GET', '/api/exceptions', { query: { page: excPage.page, page_size: PAGE_SIZE } });
+        exceptionsList.value = res.items;
+        excPage.total = res.total;
+      };
+      const revokeException = async (id) => {
+        if (!await askConfirm({ title: 'Thu hồi ngoại lệ ' + id, message: 'Các finding thuộc ngoại lệ này sẽ hiện lại ở lần phân tích sau.', okText: 'Thu hồi', danger: true })) return;
+        await API.request('POST', `/api/exceptions/${id}/revoke`);
+        notify('Đã thu hồi ngoại lệ ' + id);
+        loadExceptions();
+      };
+
+      /* ==================== 6. RULE SEARCH (Task 7: WHERE + 10 rows/page) ==================== */
+      const searchState = reactive({
+        q: "port = 22 AND policy = 'PUB-SVC'",
+        presets: [
+          "port = 22 AND policy = 'PUB-SVC'",
+          "severity = 'High' OR severity = 'Critical'",
+          "(src = '10.20.0.0/16' OR src = '0.0.0.0/0') AND action != 'DROP'",
+          "host LIKE 'dock-%'",
+          "port = 22; DROP TABLE x" // Demo chip to test SQLi Syntax Rejection!
+        ],
+        items: [], total: 0, page: 1, chart: [], error: null
+      });
+      const runRuleSearch = async (resetPage = false) => {
+        if (resetPage) searchState.page = 1;
+        searchState.error = null;
+        try {
+          const res = await API.request('GET', '/api/rules/search', { query: { q: searchState.q, page: searchState.page, page_size: PAGE_SIZE, batch: currentBatchId.value } });
+          searchState.items = res.items;
+          searchState.total = res.total;
+          searchState.chart = res.chart;
+        } catch (err) {
+          if (err.code === 'query_syntax') searchState.error = { message: err.message, pos: err.pos };
+          else pageError.value = err.message;
+        }
+      };
+      const searchChartOpt = computed(() => {
+        const txt = dark.value ? '#8B9BB4' : '#64748B';
+        return {
+          backgroundColor: 'transparent',
+          tooltip: { trigger: 'axis' },
+          grid: { left: 36, right: 12, top: 12, bottom: 22 },
+          xAxis: { type: 'category', data: searchState.chart.map(c => c.batch), axisLabel: { color: txt, fontSize: 11 }, axisLine: { show: false }, axisTick: { show: false } },
+          yAxis: { type: 'value', axisLabel: { color: txt, fontSize: 11 }, splitLine: { lineStyle: { color: dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9' } } },
+          series: [{ type: 'bar', barWidth: '42%', data: searchState.chart.map(c => c.count), itemStyle: { color: dark.value ? '#38BDF8' : '#4F46E5', borderRadius: [6, 6, 0, 0] } }]
+        };
+      });
+
+      /* ==================== 7. FORENSIC (Task 8) ==================== */
+      const forensicState = reactive({
+        q: "src = '203.0.113.7' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 8022 AND host = 'dock-hn-07'",
+        presets: [
+          "src = '203.0.113.7' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 8022 AND host = 'dock-hn-07'",
+          "src = '172.16.8.21' AND dst = '10.20.5.3' AND proto = 'tcp' AND dport = 6443 AND host = 'cmp-hn-12'",
+          "src = '10.250.1.5' AND dst = '10.20.0.0' AND proto = 'tcp' AND dport = 22 AND host LIKE '%'",
+          "src = '10.0.0.1' AND proto = 'tcp'" // Missing dst & dport test!
+        ],
+        error: null,
+        result: null,
+        page: 1
+      });
+      const runForensic = async () => {
+        forensicState.error = null;
+        try {
+          forensicState.result = await API.request('POST', '/api/trace', { body: { q: forensicState.q } });
+          forensicState.page = 1;
+        } catch (err) {
+          if (err.code === 'query_syntax') forensicState.error = { message: err.message, pos: err.pos };
+          else notify(err.message, 'err');
+        }
+      };
+      const drillForensicHost = (hName) => {
+        forensicState.q = `src = '10.250.1.5' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 22 AND host = '${hName}'`;
+        runForensic();
+      };
+
+      /* ==================== 8. GRAPH (Task 9: Neighborhood + 20k Overview) ==================== */
+      const graphState = reactive({
+        tab: 'neighborhood', // 'neighborhood' | 'overview'
+        host: '',
+        depth: 1,
+        onlyHigh: false,
+        onlyNat: false,
+        neighborhood: { nodes: [], edges: [], truncated: false },
+        overview: { total_nodes: 0, nodes: [], edges: [] }
+      });
+      const loadGraph = async () => {
+        if (route.query.host) graphState.host = route.query.host;
+        if (route.query.tab) graphState.tab = route.query.tab;
+        if (graphState.tab === 'neighborhood') {
+          if (!graphState.host) graphState.host = await firstHostName();
+          if (!graphState.host) return;
+          graphState.neighborhood = await API.request('GET', '/api/graph/neighborhood', {
+            query: { host: graphState.host, depth: graphState.depth, only_high: graphState.onlyHigh, only_nat: graphState.onlyNat, batch: currentBatchId.value }
+          });
+        } else {
+          graphState.overview = await API.request('GET', '/api/graph/overview', { query: { batch: currentBatchId.value } });
+        }
+      };
+      watch(() => [graphState.tab, graphState.host, graphState.depth, graphState.onlyHigh, graphState.onlyNat], () => {
+        if (route.page === 'graph') loadGraph();
+      });
+      const expandGraphNode = (nodeId) => {
+        // Nút host có id là IP; tên host là dòng đầu của nhãn.
+        const node = graphState.neighborhood.nodes.find(n => n.id === nodeId);
+        if (node && node.kind === 'host') graphState.host = String(node.label).split('\n')[0];
+        else if (!node) graphState.host = nodeId;
+        graphState.depth = Math.min(6, graphState.depth + 1);
+        notify(`Đã mở rộng lân cận tầng ${graphState.depth} quanh ${graphState.host}`);
+      };
+      const relayoutOverview = async () => {
+        graphState.overview = await API.request('POST', '/api/graph/overview/relayout');
+        notify('Đã tính lại bố cục ForceAtlas2 cho 19.840 server');
+      };
+
+      /* ==================== 9. INGEST & OPS (Task 10) ==================== */
+      const ingestState = reactive({
+        statusFilter: 'error', errorType: '', serverQ: '', page: 1, total: 0, files: [], errorTypes: [], selectedIds: [],
+        uploadedCount: 0, uploading: false, ipInput: '10.20.4.27\n10.254.171.20\n10.30.1.9', generatedScript: ''
+      });
+      // loadIngest nạp danh sách file của đợt đang xem; chưa có đợt thì để trống (vẫn tải thư mục lên được).
+      const loadIngest = async (keepPage = false) => {
+        if (keepPage !== true) ingestState.page = 1;
+        if (!currentBatchId.value) { ingestState.files = []; ingestState.errorTypes = []; ingestState.selectedIds = []; ingestState.total = 0; return; }
+        let res;
+        try {
+          res = await API.request('GET', `/api/batches/${currentBatchId.value}/files`, {
+            query: { status: ingestState.statusFilter, error_type: ingestState.errorType, server: ingestState.serverQ, page: ingestState.page, page_size: PAGE_SIZE }
+          });
+        } catch (err) { notify(err.message, 'err'); return; }
+        ingestState.files = res.items;
+        ingestState.total = res.total;
+        ingestState.errorTypes = res.error_types;
+        ingestState.selectedIds = [];
+      };
+      // onFolderSelect gửi mọi file của thư mục chọn trong một request multipart (D-216) rồi chuyển sang đợt mới.
+      const onFolderSelect = async (ev) => {
+        const files = Array.from(ev.target.files || []);
+        if (!files.length) return;
+        ingestState.uploading = true;
+        ingestState.uploadedCount = files.length;
+        try {
+          const form = new FormData();
+          files.forEach(f => form.append('files', f, f.webkitRelativePath || f.name));
+          const res = await API.request('POST', '/api/uploads', { form });
+          notify(`Đã nạp ${res.files} file snapshot vào đợt ${res.batch_id}`);
+          await loadBatches();
+          currentBatchId.value = res.batch_id;
+          await loadIngest();
+        } catch (err) { notify(err.message, 'err'); }
+        finally { ingestState.uploading = false; ev.target.value = ''; }
+      };
+      // Danh bạ tài sản IP–service: xem (GET /api/assets) và nạp file JSON ghi đè (POST /api/assets, admin).
+      const assetsState = reactive({ total: 0, loaded_at: '', source: '', items: [], loading: false });
+      const loadAssets = async () => {
+        try { Object.assign(assetsState, await API.request('GET', '/api/assets')); }
+        catch (err) { notify(err.message, 'err'); }
+      };
+      const onAssetsSelect = async (ev) => {
+        const file = (ev.target.files || [])[0];
+        if (!file) return;
+        assetsState.loading = true;
+        try {
+          const form = new FormData();
+          form.append('file', file, file.name);
+          const res = await API.request('POST', '/api/assets', { form });
+          notify(`Đã nạp ${res.loaded} IP từ ${res.source}`);
+          await loadAssets();
+        } catch (err) { notify(err.message, 'err'); }
+        finally { assetsState.loading = false; ev.target.value = ''; }
+      };
+      // forceCloseBatch đóng cưỡng bức đợt đang xem (POST /api/batches/{id}/force-close).
+      const forceCloseBatch = async () => {
+        if (!currentBatchId.value) return;
+        if (!await askConfirm({ title: 'Đóng cưỡng bức đợt ' + currentBatchId.value, message: 'File chưa xử lý xong sẽ bị bỏ. Thao tác được ghi audit_log.', okText: 'Đóng cưỡng bức', danger: true })) return;
+        try {
+          await API.request('POST', `/api/batches/${currentBatchId.value}/force-close`);
+          notify('Đã đóng cưỡng bức đợt ' + currentBatchId.value);
+          await loadBatches();
+          loadIngest();
+        } catch (err) { notify(err.message, 'err'); }
+      };
+      const selectAllRequeueable = () => {
+        ingestState.selectedIds = ingestState.files.filter(f => f.requeueable).map(f => f.id);
+      };
+      const requeueSelected = async (allMatching = false) => {
+        if (!currentBatchId.value) return;
+        if (allMatching && !await askConfirm({ title: 'Requeue theo bộ lọc', message: 'Đưa lại hàng đợi mọi file lỗi khớp bộ lọc hiện tại (không chỉ trang đang xem).', okText: 'Requeue tất cả' })) return;
+        if (!allMatching && !ingestState.selectedIds.length) return;
+        let res;
+        try {
+          res = await API.request('POST', `/api/batches/${currentBatchId.value}/requeue`, {
+            body: { file_ids: ingestState.selectedIds, all_matching: allMatching }
+          });
+        } catch (err) { notify(err.message, 'err'); return; }
+        notify(`Đã Requeue ${res.requeued.length} file` + (res.skipped.length ? ` (bỏ qua ${res.skipped.length} file không hỗ trợ requeue)` : ''));
+        loadIngest();
+      };
+      const genCollectScript = async () => {
+        const ips = ingestState.ipInput.split(/[\n,\s]+/).map(s => s.trim()).filter(Boolean);
+        const res = await API.request('POST', '/api/collect-script', { body: { ips } });
+        ingestState.generatedScript = res.script;
+      };
+
+      const opsState = reactive({ events: [], total: 0, page: 1, status: null, openIds: [] });
+      // toggleEventDetail bật/tắt khung chi tiết (kind, đợt, host, raw payload) của một sự kiện vận hành.
+      const toggleEventDetail = (id) => {
+        const i = opsState.openIds.indexOf(id);
+        if (i >= 0) opsState.openIds.splice(i, 1); else opsState.openIds.push(id);
+      };
+      const loadOps = async () => {
+        const [evRes, stRes] = await Promise.all([
+          API.request('GET', '/api/ops/events', { query: { page: opsState.page, page_size: PAGE_SIZE } }),
+          API.request('GET', '/api/ops/status')
+        ]);
+        opsState.events = evRes.items;
+        opsState.total = evRes.total;
+        opsState.status = stRes;
+        refreshUnacked();
+        loadHostOptions();
+      };
+      const ackEvent = async (id) => {
+        await API.request('POST', `/api/ops/events/${id}/ack`);
+        notify('Đã xác nhận sự kiện ' + id);
+        loadOps();
+      };
+      const toggleCleanup = async () => {
+        const next = !opsState.status.cleanup.enabled;
+        await API.request('POST', '/api/ops/cleanup-toggle', { body: { enabled: next } });
+        opsState.status.cleanup.enabled = next;
+        notify(next ? 'Đã bật lịch dọn dẹp tự động' : 'Đã tạm tắt lịch dọn dẹp');
+      };
+
+      /* ==================== 10. RISK CONFIG (Task 11) ==================== */
+      const riskCfg = reactive({ activeVersion: 2, draft: null, form: null, showDiff: false, confirmApply: false });
+      const loadRiskConfig = async () => {
+        let res;
+        try { res = await API.request('GET', '/api/risk-config'); }
+        catch (err) { notify(err.message, 'err'); return; }
+        riskCfg.activeVersion = res.active.version;
+        riskCfg.activeContent = res.active.content;
+        riskCfg.draft = res.draft;
+        riskCfg.form = JSON.parse(JSON.stringify(res.draft ? res.draft.content : res.active.content));
+      };
+      const saveRiskDraft = async () => {
+        try {
+          await API.request('PUT', '/api/risk-config/draft', { body: { content: riskCfg.form } });
+          notify('Đã lưu bản nháp cấu hình rủi ro');
+          loadRiskConfig();
+        } catch (err) { notify(err.message, 'err'); }
+      };
+      const applyRiskConfig = async () => {
+        riskCfg.confirmApply = false;
+        try {
+          await API.request('POST', '/api/risk-config/apply');
+          notify('Đã áp dụng phiên bản cấu hình mới (hiệu lực từ đợt kế tiếp)');
+          loadRiskConfig();
+        } catch (err) { notify(err.message, 'err'); }
+      };
+      const riskDiffLines = computed(() => {
+        if (!riskCfg.activeContent || !riskCfg.form) return [];
+        const diffs = [];
+        const a = riskCfg.activeContent;
+        const b = riskCfg.form;
+        if (a.sensitive_ports !== b.sensitive_ports) diffs.push({ key: 'sensitive_ports', old: a.sensitive_ports, new: b.sensitive_ports });
+        if (a.tunnel_controlled !== b.tunnel_controlled) diffs.push({ key: 'tunnel.controlled', old: a.tunnel_controlled, new: b.tunnel_controlled });
+        Object.keys(a.thresholds).forEach(k => {
+          if (String(a.thresholds[k]) !== String(b.thresholds[k])) diffs.push({ key: `thresholds.${k}`, old: a.thresholds[k], new: b.thresholds[k] });
+        });
+        Object.keys(a.weights).forEach(k => {
+          if (String(a.weights[k]) !== String(b.weights[k])) diffs.push({ key: `weights.${k}`, old: a.weights[k], new: b.weights[k] });
+        });
+        Object.keys(a.bands || {}).forEach(k => {
+          if (String((a.bands || {})[k]) !== String((b.bands || {})[k])) diffs.push({ key: `bands.${k}`, old: a.bands[k], new: (b.bands || {})[k] });
+        });
+        a.policy_severities.forEach((p, idx) => {
+          if (b.policy_severities[idx] && p.severity !== b.policy_severities[idx].severity) {
+            diffs.push({ key: `policy.${p.code}`, old: p.severity, new: b.policy_severities[idx].severity });
+          }
+        });
+        return diffs;
+      });
+
+      /* ==================== 11. USERS & AUDIT (Task 12) ==================== */
+      const usersState = reactive({ page: 1, list: [], addOpen: false, newU: '', newName: '', newRole: 'viewer', oneTimePw: null, oneTimeUser: '' });
+      const loadUsers = async () => {
+        usersState.list = await API.request('GET', '/api/users');
+        usersState.page = Math.min(usersState.page, Math.max(1, Math.ceil(usersState.list.length / PAGE_SIZE)));
+      };
+      const createUser = async () => {
+        try {
+          const res = await API.request('POST', '/api/users', { body: { username: usersState.newU, full_name: usersState.newName, role: usersState.newRole } });
+          usersState.addOpen = false;
+          usersState.newU = ''; usersState.newName = '';
+          usersState.oneTimeUser = res.user.username;
+          usersState.oneTimePw = res.temp_password; // Shown ONCE!
+          loadUsers();
+        } catch (err) { notify(err.message, 'err'); }
+      };
+      const updateUserRole = async (u, newRole) => {
+        try {
+          await API.request('PATCH', `/api/users/${u.id}`, { body: { role: newRole } });
+          notify(`Đã đổi vai trò ${u.username} → ${newRole}`);
+          loadUsers();
+        } catch (err) {
+          notify(err.message, 'err');
+          loadUsers();
+        }
+      };
+      const toggleLockUser = async (u) => {
+        if (!(u.locked_minutes > 0) && !u.disabled && !await askConfirm({ title: 'Vô hiệu hoá ' + u.username, message: 'Tài khoản sẽ không đăng nhập được cho tới khi bật lại.', okText: 'Vô hiệu hoá', danger: true })) return;
+        try {
+          if (u.locked_minutes > 0) await API.request('POST', `/api/users/${u.id}/unlock`);
+          else await API.request('PATCH', `/api/users/${u.id}`, { body: { disabled: !u.disabled } });
+          notify('Đã cập nhật trạng thái tài khoản ' + u.username);
+          loadUsers();
+        } catch (err) { notify(err.message, 'err'); }
+      };
+      const resetUserPw = async (u) => {
+        if (!await askConfirm({ title: 'Đặt lại mật khẩu ' + u.username, message: 'Mật khẩu cũ mất hiệu lực; mật khẩu tạm chỉ hiện một lần.', okText: 'Đặt lại', danger: true })) return;
+        const res = await API.request('POST', `/api/users/${u.id}/reset-password`);
+        usersState.oneTimeUser = u.username;
+        usersState.oneTimePw = res.temp_password;
+        loadUsers();
+      };
+      const closeOneTimePw = () => {
+        usersState.oneTimePw = null; // Wiped permanently upon closing!
+        usersState.oneTimeUser = '';
+      };
+
+      const auditState = reactive({ items: [], total: 0, page: 1, actor: '', action: '', result: '', object: '' });
+      const loadAudit = async () => {
+        const res = await API.request('GET', '/api/audit', {
+          query: { page: auditState.page, actor: auditState.actor, action: auditState.action, result: auditState.result, object: auditState.object }
+        });
+        auditState.items = res.items;
+        auditState.total = res.total;
+      };
+      // exportAuditCSV tải phản hồi CSV do server dựng (POST /api/audit/export, D-214) theo bộ lọc hiện tại.
+      const exportAuditCSV = async () => {
+        const filter = {};
+        ['actor', 'action', 'result', 'object'].forEach(k => { if (auditState[k]) filter[k] = auditState[k]; });
+        try {
+          const csv = await API.request('POST', '/api/audit/export', { body: filter });
+          const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+          const a = document.createElement('a'); a.href = url; a.download = 'audit_log.csv'; a.click();
+          URL.revokeObjectURL(url);
+          notify('Đã xuất CSV (server ghi audit export)');
+          loadAudit();
+        } catch (err) { notify(err.message, 'err'); }
+      };
+
+      /* ---------- Central Page Loader ---------- */
+      const loadCurrentPage = async () => {
+        pageError.value = '';
+        if (!session.user && route.page !== 'login') { go('login'); return; }
+        if (session.user && !session.user.must_change && !batchesLoaded.value) {
+          try { await loadBatches(); } catch (err) { pageError.value = err.message; }
+          batchesLoaded.value = true;
+        }
+        // Mật khẩu tạm: chỉ cho ở trang đổi mật khẩu, mọi trang khác đều bị server chặn.
+        if (session.user?.must_change) {
+          if (route.page !== 'change-password' && route.page !== 'login') go('change-password');
+          return;
+        }
+        refreshUnacked();
+        if (routeForbidden.value) {
+          return;
+        }
+        try {
+          const p = route.page;
+          // Chưa có đợt: các màn theo đợt hiển thị banner thay vì gọi API.
+          if (!batches.value.length && ['overview', 'hosts', 'host', 'diff', 'rule', 'findings', 'anomaly', 'search', 'graph'].includes(p)) return;
+          if (p === 'overview') await loadOverview();
+          else if (p === 'hosts') await loadHosts(true);
+          else if (p === 'host') await loadHostDetail();
+          else if (p === 'diff') await loadDiff();
+          else if (p === 'rule') await loadRuleDetail();
+          else if (p === 'findings') await loadFindings();
+          else if (p === 'anomaly') await loadAnomaly();
+          else if (p === 'exceptions') await loadExceptions();
+          else if (p === 'search') await runRuleSearch();
+          else if (p === 'graph') await loadGraph();
+          else if (p === 'ingest') { await loadIngest(); loadAssets(); }
+          else if (p === 'ops') await loadOps();
+          else if (p === 'risk-config') await loadRiskConfig();
+          else if (p === 'users') await loadUsers();
+          else if (p === 'audit') await loadAudit();
+        } catch (err) {
+          if (err.status === 401) go('login');
+          else pageError.value = err.message;
+        }
+      };
+
+      const onHashChange = () => {
+        const n = parseHash();
+        route.page = n.page; route.param = n.param; route.sub = n.sub; route.query = n.query;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        loadCurrentPage();
+      };
+
+      // bootstrap khôi phục phiên (GET /api/me); chưa đăng nhập thì loadCurrentPage chuyển sang màn đăng nhập.
+      const bootstrap = async () => {
+        try {
+          const me = await API.request('GET', '/api/me');
+          session.user = me.user;
+          session.recentLogins = me.recent_logins || [];
+          if (me.user.must_change) go('change-password');
+          else if (route.page === 'login') go('overview');
+        } catch (_) { /* 401: chưa có phiên */ }
+        loadCurrentPage();
+      };
+      onMounted(() => {
+        window.addEventListener('hashchange', onHashChange);
+        bootstrap();
+      });
+      onUnmounted(() => window.removeEventListener('hashchange', onHashChange));
+
+      return {
+        dark, toggleTheme, railHovered,
+        session, isOperator, isAdmin, noBatch, hostOptions,
+        batches, batchPopoverOpen, batchSearch, filteredBatches, currentBatchId, currentBatch, isLatestBatch, selectBatch,
+        route, go, routeForbidden, navGroups, activeNavId,
+        toasts, notify, copyText, unackedEventsCount, pageError, loadCurrentPage,
+        loginForm, doLogin, doLogout, pwForm, changeMyPassword,
+        overview, overviewBandsChart, overviewTrendChart,
+        hostsState, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
+        HOST_TABS, rowModal, openRowModal, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
+        diffState, loadDiff, ruleDetail,
+        PAGE_SIZE, pageOf, excPage, confirmDlg, answerConfirm,
+        findState, loadFindings, activeFinding, findingCounts, hoverFinding,
+        openFindingWithHighlight, onFindingRowEnter, onFindingRowLeave,
+        anomViewMode, anomShadowerData,
+        exceptionsList, excModal, openExceptionModal, loadExceptions, revokeException,
+        searchState, runRuleSearch, searchChartOpt,
+        forensicState, runForensic, drillForensicHost,
+        graphState, expandGraphNode, relayoutOverview,
+        ingestState, loadIngest, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
+        opsState, ackEvent, toggleEventDetail, toggleCleanup,
+        riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines,
+        usersState, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
+        auditState, loadAudit, exportAuditCSV
+      };
+    }
+  }).mount('#app');
+})();

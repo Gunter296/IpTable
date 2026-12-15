@@ -20,5 +20,10 @@ Stage `static` trong `deploy/web.Dockerfile` chạy `tools/vendor.sh` (cần m�
 ## Kiểm tra
 Đã chạy Chromium với server giả theo `engine/internal/web/contract/fixtures/contract.json`: đăng nhập rồi mở 19 route, không có lỗi Vue/JS (trừ cạnh fixture graph trỏ nút không tồn tại). `node --test web/static/js/api-client.test.mjs`. Chưa chạy walk-through trên backend thật.
 
-## Giao diện v1 (D-260)
-Prototype chuyển thành bản v1: chỉ đổi lớp trình bày (`css/ui-kit.css`, class/markup trong `index.html`). Sidebar cố định luôn hiện nhãn, nền xám lạnh + teal, phẳng, font IBM Plex (`tools/vendor.sh` tải font mới). Logic và API giữ nguyên. Đã chụp màn Tổng quan, Host, Findings, Graph, chế độ tối và màn hẹp trên harness với dữ liệu mock; chưa chạy trên backend thật.
+## Hai giao diện cạnh nhau (D-261, thay phần cấu trúc của D-260)
+| Phiên bản | Nguồn | URL giao diện | URL API |
+|---|---|---|---|
+| v1 | `web/frontend-v1/` | `/v1/` (và `/` mặc định) | `/v1/api/...` (`/api/...` ở gốc vẫn chạy) |
+| prototype (đã nối API) | `web/frontend/` | `/proto/` | `/proto/api/...` |
+
+Hai bản dùng chung một backend và một router: Server bỏ tiền tố `/v1` hoặc `/proto` trước khi vào router (`engine/internal/web/server/version.go`), nên nghiệp vụ không đổi. `api-client.js` suy tiền tố từ URL script nên mỗi UI tự gọi đúng API của nó; cookie phiên dùng chung. v1 chỉ đổi lớp trình bày (D-260): sidebar cố định, xám lạnh + teal, font IBM Plex. Đã chụp màn hình v1 trên harness mock và chạy `go test ./internal/web/server` (có test định tuyến phiên bản); chưa chạy docker build và backend thật.

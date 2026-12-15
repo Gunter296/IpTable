@@ -26,7 +26,7 @@ Tổng giới hạn không kể proxy khoảng 6,4 GiB; nên dùng VM từ 8 GiB
 ITABLE_TAG=demo deploy/scripts/build.sh
 ```
 
-Frontend được dựng ngay trong `deploy/web.Dockerfile` (stage `static`: `tools/vendor.sh` + `tools/build_static.sh` từ `web/frontend`, D-257), nên máy build chỉ cần mạng, không phải dựng `web/static` bằng tay. Sau đó chạy `docker compose -f docker-compose.yml -f docker-compose.build.yml build` trong `deploy/`.
+Frontend được dựng ngay trong `deploy/web.Dockerfile` (stage `static`: `tools/vendor.sh` + `tools/build_static.sh` từ `web/frontend-v1` ở `/` và `/v1/`, từ `web/frontend` ở `/proto/`; D-257, D-261), nên máy build chỉ cần mạng, không phải dựng `web/static` bằng tay. Sau đó chạy `docker compose -f docker-compose.yml -f docker-compose.build.yml build` trong `deploy/`.
 
 ## Bước 2: đóng gói
 

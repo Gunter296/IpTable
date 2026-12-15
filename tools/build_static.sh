@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Dựng web/static từ prototype: chép (không di chuyển) nguồn, bỏ CDN, thay data.js/mock bằng api-client.js.
 # Dùng: tools/build_static.sh [thư_mục_nguồn] [thư_mục_đích]
-#   Nguồn mặc định web/frontend (frontend nối API thật, D-253); chứa index.html, css/, js/. Có thể trỏ tới nguồn khác. Bản chép không được commit.
+#   Nguồn mặc định web/frontend-v1 (giao diện v1, D-261); bản prototype nối API ở web/frontend dựng vào web/static/proto (xem deploy/web.Dockerfile). Nguồn chứa index.html, css/, js/. Có thể trỏ tới nguồn khác. Bản chép không được commit.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC="${1:-$ROOT/web/frontend}"
+SRC="${1:-$ROOT/web/frontend-v1}"
 DST="${2:-$ROOT/web/static}"
 [ -f "$SRC/index.html" ] || { echo "không thấy $SRC/index.html" >&2; exit 1; }
 mkdir -p "$DST/js" "$DST/css"

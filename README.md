@@ -83,7 +83,7 @@ Quy trình tách làm hai máy: **máy dev có mạng** build image và đóng g
 
 ```bash
 # Máy dev (có mạng)
-# Frontend tĩnh được dựng trong Dockerfile từ web/frontend (D-257), máy build cần mạng
+# Frontend tĩnh được dựng trong Dockerfile từ web/frontend-v1 (v1) và web/frontend (prototype ở /proto/) (D-257, D-261), máy build cần mạng
 ITABLE_TAG=demo deploy/scripts/build.sh            # build itable/web:demo và itable/ingest:demo
 deploy/scripts/export.sh /tmp/itable-demo          # docker save + compose + proxy + .env.example + SHA256SUMS
 
@@ -102,7 +102,7 @@ Build lỗi mạng (`unexpected EOF`, timeout github.com/gcr.io): đặt `COMPOS
 
 - **Docker chưa được chạy thật.** Compose, Dockerfile và các script chỉ được kiểm tĩnh (test pytest/Go); chưa build image và chưa `docker compose up` trên máy thật.
 - **Chưa có dữ liệu thật.** Mọi fixture/golden đều là dữ liệu tổng hợp; hành vi trên snapshot thật, hiệu năng và dung lượng chưa đo.
-- **Frontend chưa kiểm tra đủ trên backend thật.** Giao diện ở `web/frontend/` đã nối API (D-253, D-254) và được dựng trong Dockerfile (D-257); mới chạy thử với server giả theo `contract.json`.
+- **Frontend chưa kiểm tra đủ trên backend thật.** Giao diện v1 ở `web/frontend-v1/` và prototype ở `web/frontend/` đã nối API (D-253, D-254) và được dựng trong Dockerfile (D-257); mới chạy thử với server giả theo `contract.json`.
 - Một số test hiện đỏ khi chạy với PostgreSQL thật trên nhánh main (xem [docs/development.md](docs/development.md), mục "Test đang đỏ đã biết").
 
 ## Tài liệu

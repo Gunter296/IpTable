@@ -19,7 +19,7 @@ fetch "https://cdn.jsdelivr.net/npm/lucide@$LUCIDE/dist/umd/lucide.min.js" "$OUT
 # Font: tải CSS Google Fonts (UA trình duyệt để nhận woff2), tải từng file font và viết lại url().
 CSS="$OUT/fonts/fonts.css"
 curl -fsSL -A "Mozilla/5.0 (X11; Linux x86_64) Chrome/120 Safari/537.36" \
-  "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" -o "$CSS"
+  "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" -o "$CSS"
 n=0
 for u in $(grep -o 'https://fonts.gstatic.com[^)]*' "$CSS" | sort -u); do
   n=$((n+1)); f="font$n.woff2"

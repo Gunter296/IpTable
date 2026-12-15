@@ -159,7 +159,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "same-origin")
 	h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'")
-	withGzip(s.withBasePath(s.mux)).ServeHTTP(w, r)
+	withGzip(s.withBasePath(s.withVersion(s.mux))).ServeHTTP(w, r)
 }
 
 // staticCacheControl: vendor/ ít đổi nên cache 1 ngày; còn lại phải kiểm lại (ETag/Last-Modified) mỗi lần để không dính bản cũ sau khi deploy.
