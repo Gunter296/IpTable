@@ -397,21 +397,24 @@
 
                 <div class="ui-card overflow-hidden">
                   <div class="p-3.5 border-b border-[var(--border)] flex flex-wrap items-center gap-2.5">
-                    <input v-model="hostsState.q" @input="hostsState.page=1; loadHosts()" class="ui-input w-full sm:w-60" placeholder="Tìm tên host, IP, nhãn...">
-                    <select v-model="hostsState.band" @change="hostsState.page=1; loadHosts()" class="ui-input text-xs">
+                    <input v-model="hostsState.q" @input="applyHostFilter" class="ui-input w-full sm:w-60" placeholder="Tìm tên host, IP, nhãn...">
+                    <select v-model="hostsState.band" @change="applyHostFilter" class="ui-input text-xs">
                       <option value="">Mọi hạng điểm</option>
                       <option>Critical</option><option>High</option><option>Medium</option><option>Low</option>
                     </select>
-                    <select v-model="hostsState.group" @change="hostsState.page=1; loadHosts()" class="ui-input text-xs">
-                      <option value="">Mọi nhãn nhóm</option>
-                      <option>controller</option><option>compute</option><option>docker</option><option>db</option><option>edge</option><option>k8s-worker</option>
+                    <select v-model="hostsState.group" @change="applyHostFilter" class="ui-input text-xs">
+                      <option value="">Mọi nhãn</option>
+                      <option v-for="lb in hostLabelOptions" :key="lb" :value="lb">{{ lb }}</option>
+                      <option v-if="hostsState.group && !hostLabelOptions.includes(hostsState.group)" :value="hostsState.group">{{ hostsState.group }}</option>
                     </select>
-                    <select v-model="hostsState.data" @change="hostsState.page=1; loadHosts()" class="ui-input text-xs">
+                    <select v-model="hostsState.data" @change="applyHostFilter" class="ui-input text-xs">
                       <option value="">Mọi trạng thái dữ liệu</option>
                       <option value="full">Đủ (Full)</option>
                       <option value="partial">Thiếu (Partial)</option>
                       <option value="absent">Vắng mặt (Absent)</option>
                     </select>
+                    <button v-if="hostsFiltered" @click="clearHostFilter" class="ui-btn text-xs">Xoá lọc</button>
+                    <span class="ml-auto text-xs text-[var(--muted)] tabular-nums">Hiển thị <strong>{{ hostsRange }}</strong> / {{ hostsState.total.toLocaleString('vi') }} host</span>
                   </div>
 
                   <div class="overflow-x-auto">
@@ -425,12 +428,14 @@
                       <tbody>
                         <tr v-for="h in hostsState.items" :key="h.host" @click="go('host/' + h.host + '/overview')" class="row-clk">
                           <td v-if="isOperator" @click.stop>
-                            <input type="checkbox" :value="h.host" v-model="hostsState.selected">
+                            <input type="checkbox" :value="h.host" v-model="hostsState.selected" :disabled="h.reanalyzing" :title="h.reanalyzing ? 'Đang phân tích lại' : ''">
                           </td>
                           <td class="font-bold">
                             {{ h.host }}
                             <span v-if="h.data === 'partial'" class="ui-badge b-med !text-[10px] ml-1">Partial</span>
                             <span v-else-if="h.data === 'absent'" class="ui-badge b-high !text-[10px] ml-1">Vắng mặt</span>
+                            <span v-if="h.reanalyzing" class="ui-badge b-info !text-[10px] ml-1">Đang phân tích…</span>
+                            <span v-else-if="h.reanalyzed_at" class="ui-badge !text-[10px] ml-1" :title="'Đã phân tích lại lúc ' + h.reanalyzed_at">Đã phân tích lại {{ h.reanalyzed_at }}</span>
                           </td>
                           <td class="font-mono text-xs">{{ h.ip }}<span v-if="h.service" class="ui-badge b-info !text-[10px] ml-1">{{ h.service }}</span></td>
                           <td><span class="font-mono font-extrabold mr-1.5">{{ h.score }}</span><severity-pill :value="h.band"></severity-pill></td>
@@ -443,7 +448,7 @@
                     </table>
                   </div>
                   <empty-state v-if="!hostsState.items.length"></empty-state>
-                  <pager :page="hostsState.page" :page-size="PAGE_SIZE" :total="hostsState.total" @update:page="p => { hostsState.page = p; loadHosts(); }"></pager>
+                  <pager :page="hostsState.page" :page-size="PAGE_SIZE" :total="hostsState.total" @update:page="p => { hostsState.page = p; loadHosts().catch(err => notify(err.message, 'err')); }"></pager>
                 </div>
               </section>
 
