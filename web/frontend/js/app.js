@@ -406,7 +406,8 @@
       /* ==================== 5. FINDINGS, ANOMALY, EXCEPTIONS (Task 6) ==================== */
       const findState = reactive({
         items: [], total: 0, page: 1, severity: '', policy: '', group: '', host: '', lifecycle: '', showWhitelisted: false,
-        selectedKey: 'F-9101', highlightedKey: null, highlightedEntered: false, fullModal: false, secondaryModal: null
+        sevCounts: {}, catalog: [], catalogLoaded: false,
+        selectedKey: '', highlightedKey: null, highlightedEntered: false, fullModal: false, secondaryModal: null
       });
       const openFindingWithHighlight = (findingKey) => {
         findState.severity = '';
@@ -429,39 +430,57 @@
           findState.highlightedEntered = false;
         }
       };
+      // Danh mục policy (mã + nhóm) lấy từ cấu hình rủi ro đang dùng; nạp một lần cho ô lọc "Mã policy".
+      const loadPolicyCatalog = async () => {
+        if (findState.catalogLoaded) return;
+        try {
+          const cfg = await API.request('GET', '/api/risk-config');
+          findState.catalog = (cfg.active.content.policy_severities || []).map(p => ({ code: p.code, group: p.group }));
+          findState.catalogLoaded = true;
+        } catch (e) { findState.catalog = []; }
+      };
+      // Danh mục theo nhóm; khi đã chọn nhóm thì chỉ hiện mã thuộc nhóm đó.
+      const catalogByGroup = computed(() => {
+        const out = {};
+        findState.catalog.filter(p => !findState.group || p.group === findState.group)
+          .forEach(p => { (out[p.group] = out[p.group] || []).push(p.code); });
+        return out;
+      });
+      // Bộ lọc dùng chung cho danh sách và các số đếm (không gồm severity).
+      const findingQuery = (forcedGroup) => ({
+        batch: currentBatchId.value,
+        policy: findState.policy,
+        group: forcedGroup || findState.group,
+        host: findState.host,
+        lifecycle: findState.lifecycle,
+        show_whitelisted: findState.showWhitelisted
+      });
+      // Đếm theo severity bằng total của từng truy vấn page_size=1 (đếm đủ mọi trang, không chỉ trang hiện tại).
+      const loadSeverityCounts = async (forcedGroup) => {
+        const sevs = ['Critical', 'High', 'Medium', 'Low', 'Info'];
+        const totals = await Promise.all(sevs.map(sv =>
+          API.request('GET', '/api/findings', { query: { ...findingQuery(forcedGroup), severity: sv, page_size: 1 } }).then(r => r.total)));
+        sevs.forEach((sv, i) => { findState.sevCounts[sv] = totals[i]; });
+      };
       // keepPage=true chỉ khi bấm chuyển trang; đổi bộ lọc thì về trang 1.
       const loadFindings = async (forcedGroup = null, keepPage = false) => {
         if (!keepPage) findState.page = 1;
+        loadPolicyCatalog();
         const res = await API.request('GET', '/api/findings', {
-          query: {
-            batch: currentBatchId.value,
-            severity: findState.severity,
-            policy: findState.policy,
-            group: forcedGroup || findState.group,
-            host: findState.host,
-            lifecycle: findState.lifecycle,
-            show_whitelisted: findState.showWhitelisted,
-            page: findState.page,
-            page_size: PAGE_SIZE
-          }
+          query: { ...findingQuery(forcedGroup), severity: findState.severity, page: findState.page, page_size: PAGE_SIZE }
         });
         findState.items = res.items;
         findState.total = res.total;
+        if (!keepPage) loadSeverityCounts(forcedGroup);
         if (res.items.length && !res.items.some(x => x.key === findState.selectedKey)) {
           findState.selectedKey = res.items[0].key;
         }
       };
       const activeFinding = computed(() => findState.items.find(f => f.key === findState.selectedKey) || findState.items[0] || null);
+      // Tổng = cộng 5 severity (không đổi khi đang lọc một severity); số theo severity lấy từ sevCounts (đếm toàn bộ, không theo trang).
       const findingCounts = computed(() => {
-        const base = findState.items;
-        return {
-          total: findState.total,
-          Critical: base.filter(f => f.severity === 'Critical').length,
-          High: base.filter(f => f.severity === 'High').length,
-          Medium: base.filter(f => f.severity === 'Medium').length,
-          Low: base.filter(f => f.severity === 'Low').length,
-          Info: base.filter(f => f.severity === 'Info').length
-        };
+        const c = { Critical: 0, High: 0, Medium: 0, Low: 0, Info: 0, ...findState.sevCounts };
+        return { ...c, total: c.Critical + c.High + c.Medium + c.Low + c.Info };
       });
       let hoverTimer = null;
       const hoverFinding = (k) => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => { findState.selectedKey = k; }, 45); };
@@ -910,7 +929,7 @@
         HOST_TABS, rowModal, openRowModal, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
         diffState, loadDiff, ruleDetail,
         PAGE_SIZE, pageOf, excPage, confirmDlg, answerConfirm,
-        findState, loadFindings, activeFinding, findingCounts, hoverFinding,
+        findState, catalogByGroup, loadFindings, activeFinding, findingCounts, hoverFinding,
         openFindingWithHighlight, onFindingRowEnter, onFindingRowLeave,
         anomViewMode, anomShadowerData,
         exceptionsList, excModal, openExceptionModal, loadExceptions, revokeException,
