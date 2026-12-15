@@ -1332,21 +1332,37 @@
               <!-- ============================================================
                    TASK 11: CẤU HÌNH RỦI RO (#/risk-config — Versioned, Draft/Diff/Apply)
                    ============================================================ -->
+              <section v-else-if="route.page === 'risk-config' && riskCfg.loadError" class="ui-card p-6 space-y-3">
+                <h1 class="text-xl font-extrabold tracking-tight">Cấu hình rủi ro</h1>
+                <div class="text-sm text-[var(--muted)]">Không tải được cấu hình: {{ riskCfg.loadError }}</div>
+                <button @click="loadRiskConfig" class="ui-btn">Thử lại</button>
+              </section>
               <section v-else-if="route.page === 'risk-config' && riskCfg.form" class="space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div class="flex items-center gap-2">
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
                       <h1 class="text-xl font-extrabold tracking-tight">Cấu hình rủi ro</h1>
                       <span class="ui-badge b-ok font-mono">Phiên bản v{{ riskCfg.activeVersion }} (đang dùng)</span>
                       <span v-if="riskCfg.draft" class="ui-badge b-med">Đang có bản nháp chưa áp dụng</span>
+                      <span v-if="riskDirty" class="ui-badge b-high">Có thay đổi chưa lưu</span>
                       <span v-if="!isAdmin" class="ui-badge b-info">Chế độ chỉ xem ({{ session.user.role }})</span>
+                    </div>
+                    <div class="text-xs text-[var(--muted)]">
+                      Bản v{{ riskCfg.activeVersion }} do {{ riskCfg.activeMeta.by }} áp dụng lúc {{ riskCfg.activeMeta.at }}.
+                      <span v-if="riskCfg.draft">Nháp lưu bởi {{ riskCfg.draft.updated_by }} lúc {{ riskCfg.draft.updated_at }}.</span>
+                      Thay đổi chỉ có hiệu lực từ đợt thu thập kế tiếp; đợt đã hoàn tất giữ phiên bản cũ.
                     </div>
                   </div>
                   <div v-if="isAdmin" class="flex gap-2">
-                    <button @click="saveRiskDraft" class="ui-btn">Lưu nháp</button>
+                    <button @click="resetRiskForm" :disabled="!riskDirty || riskCfg.busy" class="ui-btn">Hoàn tác</button>
+                    <button @click="saveRiskDraft()" :disabled="!riskDirty || riskCfg.busy" class="ui-btn">Lưu nháp</button>
                     <button @click="riskCfg.showDiff = !riskCfg.showDiff" class="ui-btn">So sánh ({{ riskDiffLines.length }})</button>
-                    <button @click="riskCfg.confirmApply = true" class="ui-btn ui-btn-primary">Áp dụng từ đợt sau</button>
+                    <button @click="riskCfg.confirmApply = true" :disabled="!riskDiffLines.length || riskCfg.busy" class="ui-btn ui-btn-primary">Áp dụng từ đợt sau</button>
                   </div>
+                </div>
+
+                <div v-if="riskCfg.fieldError" class="ui-card p-3 text-xs border-l-4 border-red-500">
+                  <span class="font-bold">Lỗi ở <span class="font-mono">{{ riskCfg.fieldError.field }}</span>:</span> {{ riskCfg.fieldError.msg }}
                 </div>
 
                 <!-- Diff Panel -->
@@ -1359,19 +1375,19 @@
                   </div>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                  <!-- Block 1 & 5: Policy Severities & Groups -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  <!-- Severity theo policy, nhóm theo D-119 -->
                   <div class="lg:col-span-7 ui-card overflow-hidden">
-                    <div class="px-5 py-3.5 border-b border-[var(--border)] font-bold text-sm">Severity & Nhóm theo Policy</div>
+                    <div class="px-5 py-3.5 border-b border-[var(--border)] font-bold text-sm">Severity theo Policy ({{ riskCfg.form.policy_severities.length }})</div>
                     <table class="data-grid">
-                      <thead><tr><th>Mã Policy</th><th>Nhóm (Group)</th><th>Severity</th></tr></thead>
+                      <thead><tr><th>Mã Policy</th><th>Nhóm</th><th>Severity</th></tr></thead>
                       <tbody>
-                        <tr v-for="p in riskCfg.form.policy_severities" :key="p.code">
+                        <tr v-for="p in riskCfg.form.policy_severities" :key="p.code" :class="riskChanged(p.code, p.severity) ? 'diff-add' : ''">
                           <td class="font-mono text-xs font-bold">{{ p.code }}</td>
-                          <td><span class="ui-badge b-info font-mono">{{ p.group }}</span></td>
+                          <td><span class="ui-badge b-info">{{ riskGroupLabel(p.group) }}</span></td>
                           <td>
                             <select v-model="p.severity" :disabled="!isAdmin" class="ui-input !py-1 text-xs">
-                              <option>Critical</option><option>High</option><option>Medium</option><option>Low</option><option>Info</option>
+                              <option v-for="sv in RISK_SEVERITIES" :key="sv">{{ sv }}</option>
                             </select>
                           </td>
                         </tr>
@@ -1379,36 +1395,52 @@
                     </table>
                   </div>
 
-                  <!-- Blocks 2, 3, 4, 6: Sensitive Ports, VPN Tunnel, Thresholds, Score Weights -->
                   <div class="lg:col-span-5 space-y-4">
                     <div class="ui-card p-5 space-y-3">
                       <div>
                         <label class="block text-xs font-bold mb-1">Port nhạy cảm (sensitive_ports)</label>
                         <textarea v-model="riskCfg.form.sensitive_ports" :disabled="!isAdmin" rows="2" class="ui-input w-full font-mono text-xs"></textarea>
+                        <div class="text-[11px] text-[var(--muted)] mt-1">Phân tách bằng dấu phẩy; dải dùng gạch nối; UDP thêm tiền tố <span class="font-mono">udp/</span>. Ví dụ: <span class="font-mono">22,5900-5910,udp/161</span></div>
+                        <div v-if="riskFieldErr('sensitive_ports')" class="text-[11px] text-red-600 mt-1">{{ riskFieldErr('sensitive_ports') }}</div>
                       </div>
                       <div>
                         <label class="block text-xs font-bold mb-1">VPN & Interface kiểm soát (tunnel.controlled)</label>
                         <input v-model="riskCfg.form.tunnel_controlled" :disabled="!isAdmin" class="ui-input w-full font-mono text-xs">
+                        <div class="text-[11px] text-[var(--muted)] mt-1">Dải CIDR và tên interface, phân tách bằng dấu phẩy. Phần tunnel này được hạ một bậc severity.</div>
+                        <div v-if="riskFieldErr('tunnel')" class="text-[11px] text-red-600 mt-1">{{ riskFieldErr('tunnel') }}</div>
                       </div>
                     </div>
 
                     <div class="ui-card p-5 space-y-3">
                       <div class="text-sm font-bold">Ngưỡng (Thresholds)</div>
                       <div class="grid grid-cols-2 gap-2.5 text-xs">
-                        <div v-for="k in ['pub_wide_prefix','broad_prefix','broad_iprange','max_ports_per_source','stale_snapshot_hours']" :key="k"><label class="text-[var(--muted)]">{{ k }}</label><input type="number" v-model.number="riskCfg.form.thresholds[k]" :disabled="!isAdmin" class="ui-input w-full font-mono mt-1"></div>
+                        <div v-for="k in ['pub_wide_prefix','broad_prefix','broad_iprange','max_ports_per_source','stale_snapshot_hours']" :key="k">
+                          <label class="text-[var(--muted)]">{{ k }}</label>
+                          <input type="number" v-model.number="riskCfg.form.thresholds[k]" :disabled="!isAdmin" class="ui-input w-full font-mono mt-1" :class="riskFieldErr('thresholds.' + k) ? '!border-red-500' : ''">
+                          <div v-if="riskFieldErr('thresholds.' + k)" class="text-[11px] text-red-600 mt-1">{{ riskFieldErr('thresholds.' + k) }}</div>
+                        </div>
                       </div>
                     </div>
 
                     <div class="ui-card p-5 space-y-3">
-                      <div class="text-sm font-bold">Trọng số điểm Server (C / H / M / L / I) & Mốc hạng</div>
+                      <div class="text-sm font-bold">Trọng số điểm Server (D-141)</div>
                       <div class="grid grid-cols-5 gap-2 text-xs">
-                        <div v-for="k in ['Critical','High','Medium','Low','Info']" :key="k">
+                        <div v-for="k in RISK_SEVERITIES" :key="k">
                           <label class="text-[10px] text-[var(--muted)]">{{ k }}</label>
-                          <input type="number" v-model.number="riskCfg.form.weights[k]" :disabled="!isAdmin" class="ui-input w-full font-mono !px-2 mt-1">
+                          <input type="number" v-model.number="riskCfg.form.weights[k]" :disabled="!isAdmin" class="ui-input w-full font-mono !px-2 mt-1" :class="riskFieldErr('weights.' + k) ? '!border-red-500' : ''">
                         </div>
                       </div>
+                      <div v-if="riskFieldErr('weights')" class="text-[11px] text-red-600">{{ riskFieldErr('weights') }}</div>
+                      <div class="text-sm font-bold pt-1">Mốc hạng điểm</div>
+                      <div class="grid grid-cols-3 gap-2 text-xs">
+                        <div v-for="k in ['medium_min','high_min','critical_min']" :key="k">
+                          <label class="text-[10px] text-[var(--muted)]">{{ k }}</label>
+                          <input type="number" v-model.number="riskCfg.form.bands[k]" :disabled="!isAdmin" class="ui-input w-full font-mono !px-2 mt-1" :class="riskFieldErr('bands') ? '!border-red-500' : ''">
+                        </div>
+                      </div>
+                      <div v-if="riskFieldErr('bands')" class="text-[11px] text-red-600">{{ riskFieldErr('bands') }}</div>
                       <div class="text-[11px] text-[var(--muted)] font-mono">
-                        Mốc hạng: Low &lt; {{ riskCfg.form.bands.medium_min }} · Medium ≥ {{ riskCfg.form.bands.medium_min }} · High ≥ {{ riskCfg.form.bands.high_min }} · Critical ≥ {{ riskCfg.form.bands.critical_min }}
+                        Clean = 0 · Low 1–{{ riskCfg.form.bands.medium_min - 1 }} · Medium {{ riskCfg.form.bands.medium_min }}–{{ riskCfg.form.bands.high_min - 1 }} · High {{ riskCfg.form.bands.high_min }}–{{ riskCfg.form.bands.critical_min - 1 }} · Critical ≥ {{ riskCfg.form.bands.critical_min }}
                       </div>
                     </div>
                   </div>
@@ -1603,7 +1635,7 @@
       <div class="modal-box ui-card w-full max-w-md p-6 space-y-4">
         <h3 class="font-extrabold text-base">Xác nhận áp dụng cấu hình rủi ro mới?</h3>
         <p class="text-xs text-[var(--muted)] leading-relaxed">
-          Phiên bản <strong>v{{ riskCfg.activeVersion + 1 }}</strong> sẽ trở thành bản <span class="font-mono">active</span> cho các đợt thu thập kế tiếp. Các đợt đã hoàn tất trước đó vẫn giữ nguyên phiên bản cũ.
+          Phiên bản <strong>v{{ riskCfg.activeVersion + 1 }}</strong> sẽ trở thành bản <span class="font-mono">active</span> cho các đợt thu thập kế tiếp. Các đợt đã hoàn tất trước đó vẫn giữ nguyên phiên bản cũ. Gồm {{ riskDiffLines.length }} thay đổi so với v{{ riskCfg.activeVersion }}; bản nháp sẽ được lưu rồi áp dụng.
         </p>
         <div class="flex justify-end gap-2">
           <button @click="riskCfg.confirmApply = false" class="ui-btn">Hủy</button>
