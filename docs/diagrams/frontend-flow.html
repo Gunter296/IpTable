@@ -46,7 +46,7 @@
   <h2>3. Dữ liệu nạp khi vào app và khi đổi đợt (<code>loadCore</code>, chạy song song)</h2>
   <table>
     <tr><th>Bộ nạp</th><th>Endpoint</th><th>Dùng ở</th></tr>
-    <tr><td>Tổng quan</td><td><code>GET /api/batches/{id}/summary</code></td><td>Tổng quan (D-264): dải thông báo (chỉ khi có việc; nhắc ngoại lệ chỉ đợt mới nhất) → thẻ Critical/High/Whitelist → phân bổ hạng (bấm hạng → <code>#/hosts?band=…</code>) + xu hướng → top 10 host</td></tr>
+    <tr><td>Tổng quan</td><td><code>GET /api/batches/{id}/summary</code></td><td>Dashboard (KPI, phân bổ hạng, xu hướng, top host)</td></tr>
     <tr><td>Host</td><td><code>GET /api/hosts</code></td><td>Danh sách host, palette, chọn host ở Forensic/Graph/Diff</td></tr>
     <tr><td>Finding</td><td><code>GET /api/findings</code></td><td>Findings, tổng quan host, biểu đồ policy</td></tr>
     <tr><td>Anomaly</td><td><code>GET /api/anomalies/by-shadower</code></td><td>Anomaly, cây chain unreachable</td></tr>
