@@ -55,6 +55,16 @@ def test_sample_batch_completed(db, tmp_path, parser):
     assert current_batch(db) == b
 
 
+def test_close_writes_host_score_and_band(db, tmp_path, parser):
+    eng = FakeEngine(db)
+    for i in range(3):
+        eng.add(findings=[(f"c{i}", "PUB-MGMT", "Critical"), (f"h{i}", "BROAD-MGMT", "High")])
+    b = run_batch(db, parser, make_folder(tmp_path / "c", 3), 3, eng)
+    assert BatchCloser(db).try_close(b) is True
+    # mỗi server: 1 Critical (20) + 1 High (10) = 30 → hạng medium
+    assert q(db, "SELECT DISTINCT host_score, host_band FROM batch_server_summary") == [(30, "medium")]
+
+
 def test_no_close_while_jobs_held(db, tmp_path, parser):
     b = BatchService(db).submit(make_folder(tmp_path / "c", 3), 3, "local", "c").batch_id
     closer = BatchCloser(db)
