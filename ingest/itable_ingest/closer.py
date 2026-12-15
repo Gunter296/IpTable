@@ -11,6 +11,7 @@ from itable_loader.repo import Repo
 
 from .batches import SUBMIT_LOCK
 from .policy import batch_closable
+from .scoring import HostScorer
 from .scan import BatchScanner
 
 CLOSE_LOCK = 7403
@@ -93,6 +94,7 @@ class BatchCloser:
             "(SELECT q.config_version_id FROM eval_queue q WHERE q.snapshot_id = sn.snapshot_id ORDER BY q.queue_id DESC LIMIT 1) "
             "FROM server sv JOIN LATERAL (SELECT snapshot_id, status, collected_at FROM snapshot WHERE server_id = sv.server_id "
             "ORDER BY collected_at DESC, snapshot_id DESC LIMIT 1) sn ON true WHERE sv.status = 'active'", {"b": batch_id})
+        BatchCloser._score_hosts(conn, batch_id)
         conn.execute(
             "INSERT INTO batch_open_finding(batch_id, server_id, finding_key, policy_code, severity, status, last_run_id) "
             f"SELECT %s, f.server_id, f.finding_key, f.policy_code, f.last_severity, f.status, f.last_run_id FROM finding_state f "
@@ -101,6 +103,20 @@ class BatchCloser:
             "INSERT INTO batch_open_edge(batch_id, server_id, edge_key, last_run_id) "
             f"SELECT %s, e.server_id, e.edge_key, e.last_run_id FROM edge_state e JOIN server sv USING (server_id) "
             f"WHERE sv.status = 'active' AND e.status IN {OPEN_STATES}", (batch_id,))
+
+    # Ghi host_score/host_band cho từng server của đợt từ open_by_severity, theo trọng số/mốc của cấu hình đã dùng khi đánh giá.
+    @staticmethod
+    def _score_hosts(conn, batch_id: str) -> None:
+        scorers: dict = {}
+        rows = conn.execute("SELECT server_id, open_by_severity, config_version_id FROM batch_server_summary "
+                            "WHERE batch_id = %s", (batch_id,)).fetchall()
+        for server_id, by_sev, cfg_id in rows:
+            if cfg_id not in scorers:
+                r = conn.execute("SELECT content FROM risk_config_version WHERE config_version_id = %s", (cfg_id,)).fetchone()
+                scorers[cfg_id] = HostScorer.from_content(r[0] if r else None)
+            score, band = scorers[cfg_id].evaluate(by_sev)
+            conn.execute("UPDATE batch_server_summary SET host_score = %s, host_band = %s WHERE batch_id = %s AND server_id = %s",
+                         (score, band, batch_id, server_id))
 
     # So với đợt `completed` liền trước (nếu có) -> ops_event(servers_absent) (D-053).
     @staticmethod
