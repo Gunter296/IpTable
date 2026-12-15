@@ -1,4 +1,4 @@
-# Image Web: dựng frontend (vendor.sh + build_static.sh từ web/frontend) và Go tĩnh, chạy trong distroless (D-257).
+# Image Web: dựng frontend (vendor.sh + build_static.sh: v1 từ web/frontend-v1 ở gốc /, prototype từ web/frontend ở /proto/; D-261) và Go tĩnh, chạy trong distroless (D-257).
 # Dựng từ thư mục gốc kho mã: docker build -f deploy/web.Dockerfile -t itable-web .
 # Stage frontend: tải thư viện ghim (cần mạng khi build) rồi dựng web/static từ web/frontend; không cần chạy tay trên máy host.
 FROM debian:12-slim AS static
@@ -8,8 +8,13 @@ WORKDIR /src
 COPY tools/vendor.sh tools/build_static.sh tools/
 RUN tools/vendor.sh
 COPY web/frontend web/frontend
+COPY web/frontend-v1 web/frontend-v1
 COPY web/static/js/api-client.js web/static/js/api-client.js
-RUN tools/build_static.sh
+# v1 ở gốc (/ và /v1/), prototype ở /proto/ (vendor + api-client chép kèm vì đường dẫn tương đối).
+RUN tools/build_static.sh \
+    && tools/build_static.sh web/frontend web/static/proto \
+    && cp web/static/js/api-client.js web/static/proto/js/ \
+    && cp -r web/static/vendor web/static/proto/vendor
 
 FROM golang:1.24 AS build
 WORKDIR /src/engine
