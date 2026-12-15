@@ -853,30 +853,101 @@
               </section>
 
               <!-- ============================================================
-                   TASK 6: ANOMALY (#/anomaly — "Theo rule che" + Unreachable Chains)
+                   ANOMALY (#/anomaly, D-105/D-112/D-113/D-114): "Theo finding" (chia đôi) + "Theo rule che"
                    ============================================================ -->
               <section v-else-if="route.page === 'anomaly'" class="space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                  <h1 class="text-xl font-extrabold tracking-tight">Anomaly</h1>
+                  <div>
+                    <h1 class="text-xl font-extrabold tracking-tight">Anomaly</h1>
+                    <p class="text-xs text-[var(--muted)] mt-0.5">Quan hệ giữa các rule: {{ ANOM_POLICIES.join(' · ') }} (chỉ rule do người dùng viết)</p>
+                  </div>
                   <div class="seg-tabs">
+                    <button @click="anomViewMode = 'by-finding'" class="seg-tab" :class="{ active: anomViewMode === 'by-finding' }">Theo finding</button>
                     <button @click="anomViewMode = 'by-shadower'" class="seg-tab" :class="{ active: anomViewMode === 'by-shadower' }">Theo rule che</button>
-                    <button @click="anomViewMode = 'list'" class="seg-tab" :class="{ active: anomViewMode === 'list' }">Danh sách phẳng</button>
                   </div>
                 </div>
 
-                <template v-if="anomViewMode === 'by-shadower'">
-                  <div v-for="grp in anomShadowerData.groups" :key="grp.shadower_fp" class="ui-card overflow-hidden">
-                    <div class="p-4 bg-[var(--surface-2)] border-b border-[var(--border)] space-y-2">
+                <!-- Bộ lọc (dùng chung trạng thái với Findings; nhóm cố định = anomaly) -->
+                <div class="ui-card p-3 flex flex-wrap items-center gap-2">
+                  <input v-model="findState.host" @input="loadAnomaly()" class="ui-input w-48" placeholder="Lọc theo host...">
+                  <select v-model="findState.severity" @change="loadAnomaly()" class="ui-input text-xs">
+                    <option value="">Mọi Severity</option>
+                    <option>Critical</option><option>High</option><option>Medium</option><option>Low</option><option>Info</option>
+                  </select>
+                  <select v-model="findState.policy" @change="loadAnomaly()" class="ui-input text-xs">
+                    <option value="">Mọi mã Anomaly</option>
+                    <option v-for="pc in ANOM_POLICIES" :key="pc" :value="pc">{{ pc }}</option>
+                  </select>
+                  <select v-model="findState.lifecycle" @change="loadAnomaly()" class="ui-input text-xs">
+                    <option value="">Mọi vòng đời</option>
+                    <option value="new">New</option>
+                    <option value="open_n">Chưa xử lý · N đợt</option>
+                    <option value="recurring">Tái phát</option>
+                  </select>
+                  <span class="text-xs text-[var(--muted)] ml-auto">{{ findState.total }} finding</span>
+                </div>
+
+                <!-- ===== Chế độ Theo finding: chia đôi danh sách / chi tiết ===== -->
+                <template v-if="anomViewMode === 'by-finding'">
+                  <div v-if="isAdmin && anomChecked.length" class="ui-card p-3 flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold">Đã chọn {{ anomChecked.length }} finding</span>
+                    <button @click="openExceptionModal(anomChecked)" class="ui-btn ui-btn-primary text-xs">Chấp nhận rủi ro cho {{ anomChecked.length }} finding…</button>
+                  </div>
+                  <div class="split-pane">
+                    <div class="ui-card overflow-hidden">
+                      <div class="overflow-x-auto">
+                        <table class="data-grid">
+                          <thead><tr>
+                            <th v-if="isAdmin" class="w-9"><input type="checkbox" aria-label="Chọn tất cả"
+                              :checked="findState.items.length && anomChecked.length === findState.items.length"
+                              @change="anomChecked = $event.target.checked ? findState.items.filter(f => !f.whitelisted).map(f => f.key) : []"></th>
+                            <th>Severity</th><th>Mã Policy</th><th>Host</th><th>Đối tượng</th><th>Vòng đời</th>
+                          </tr></thead>
+                          <tbody>
+                            <tr v-for="f in findState.items" :key="f.key" @click="findState.selectedKey = f.key" class="row-clk"
+                                :class="{ 'row-selected': activeFinding && activeFinding.key === f.key }">
+                              <td v-if="isAdmin" @click.stop><input type="checkbox" :value="f.key" v-model="anomChecked" :disabled="f.whitelisted" :aria-label="'Chọn ' + f.key"></td>
+                              <td><severity-pill :value="f.severity"></severity-pill></td>
+                              <td class="font-mono text-xs font-bold">{{ f.policy }}
+                                <button v-if="f.secondary && f.secondary.length" @click.stop="findState.selectedKey = f.key; findState.secondaryModal = f.secondary" class="ui-badge b-info !text-[10px] ml-1 cursor-pointer">+{{ f.secondary.length }}</button>
+                              </td>
+                              <td class="font-mono text-xs">{{ f.host }}<span v-if="f.service" class="ui-badge b-info !text-[10px] ml-1">{{ f.service }}</span></td>
+                              <td class="font-mono text-xs text-[var(--muted)]">{{ f.subject }}</td>
+                              <td>
+                                <span v-if="f.whitelisted" class="ui-badge b-ok">Đã ngoại lệ</span>
+                                <span v-else-if="f.lifecycle === 'new'" class="ui-badge b-low">New</span>
+                                <span v-else-if="f.lifecycle === 'recurring'" class="ui-badge b-med">Tái phát</span>
+                                <span v-else class="ui-badge b-info">Chưa xử lý · {{ f.open_batches }} đợt</span>
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <empty-state v-if="!findState.items.length"></empty-state>
+                      <pager :page="findState.page" :page-size="PAGE_SIZE" :total="findState.total" @update:page="p => { findState.page = p; loadAnomaly(true); }"></pager>
+                    </div>
+                    <finding-inspector v-if="activeFinding" :finding="activeFinding" :is-admin="isAdmin" :is-latest-batch="isLatestBatch"
+                      @full="findState.fullModal = true" @secondary="v => findState.secondaryModal = v" @except="openExceptionModal"
+                      @open-rule="f => go('host/' + f.host + '/rules/' + f.rule_fp)" @open-host="f => go('host/' + f.host + '/overview')"></finding-inspector>
+                  </div>
+                </template>
+
+                <!-- ===== Chế độ Theo rule che: mỗi dòng một rule che chính, mở ra thấy finding con ===== -->
+                <template v-else>
+                  <div v-for="grp in anomGroups" :key="anomGroupKey(grp)" class="ui-card overflow-hidden">
+                    <div class="p-4 bg-[var(--surface-2)] space-y-2 cursor-pointer" @click="toggleAnomGroup(grp)">
                       <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                          <span class="ui-badge b-high">Rule che chính · vô hiệu {{ grp.count }} rule</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <app-icon :name="anomOpen.includes(anomGroupKey(grp)) ? 'chevron-down' : 'chevron-right'" :size="14"></app-icon>
+                          <severity-pill :value="grp.topSeverity"></severity-pill>
+                          <span class="ui-badge b-info">Làm vô hiệu {{ grp.count }} rule</span>
                           <span class="font-mono text-xs font-bold">{{ grp.host }} · {{ grp.chain }}</span>
                         </div>
-                        <button @click="go('host/' + grp.host + '/rules/' + grp.shadower_fp)" class="ui-btn text-xs">Mở Rule che →</button>
+                        <button @click.stop="go('host/' + grp.host + '/rules/' + grp.shadower_fp)" class="ui-btn text-xs">Mở Rule che →</button>
                       </div>
-                      <div class="code-box !bg-[var(--surface)] !py-2 !text-xs font-semibold">{{ grp.raw }}</div>
+                      <div class="code-box !bg-[var(--surface)] !py-2 !text-xs font-semibold">{{ grp.raw || '(không tra được rule gốc trong snapshot)' }}</div>
                     </div>
-                    <table class="data-grid">
+                    <table v-if="anomOpen.includes(anomGroupKey(grp))" class="data-grid border-t border-[var(--border)]">
                       <thead><tr><th>Finding</th><th>Severity</th><th>Mã Policy</th><th>Đối tượng bị che</th><th>Mô tả</th></tr></thead>
                       <tbody>
                         <tr v-for="f in grp.findings" :key="f.key" @click="openFindingWithHighlight(f.key)" class="row-clk">
@@ -889,8 +960,9 @@
                       </tbody>
                     </table>
                   </div>
+                  <div v-if="!anomGroups.length" class="ui-card"><empty-state></empty-state></div>
 
-                  <!-- Unreachable Chains Separate Group -->
+                  <!-- Chain không được gọi: REDUNDANT scope chain, không có rule che (D-112, D-135) -->
                   <div class="ui-card overflow-hidden">
                     <div class="px-5 py-3.5 border-b border-[var(--border)] font-bold text-sm">Chain không được gọi (Unreachable Chains)</div>
                     <table class="data-grid">
@@ -904,25 +976,9 @@
                         </tr>
                       </tbody>
                     </table>
+                    <empty-state v-if="!anomShadowerData.unreachable_chains.length"></empty-state>
                   </div>
                 </template>
-
-                <div v-else class="ui-card overflow-hidden">
-                  <table class="data-grid">
-                    <thead><tr><th>Mã</th><th>Severity</th><th>Policy</th><th>Host</th><th>Subject</th><th>Tiêu đề</th></tr></thead>
-                    <tbody>
-                      <tr v-for="f in findState.items" :key="f.key" @click="findState.selectedKey = f.key; go('findings')" class="row-clk">
-                        <td class="font-mono text-xs font-bold">{{ f.key }}</td>
-                        <td><severity-pill :value="f.severity"></severity-pill></td>
-                        <td class="font-mono text-xs">{{ f.policy }}</td>
-                        <td class="font-mono text-xs">{{ f.host }}<span v-if="f.service" class="ui-badge b-info !text-[10px] ml-1">{{ f.service }}</span></td>
-                        <td class="font-mono text-xs">{{ f.subject }}</td>
-                        <td class="text-xs">{{ f.title }}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                  <pager :page="findState.page" :page-size="PAGE_SIZE" :total="findState.total" @update:page="p => { findState.page = p; loadFindings('anomaly', true); }"></pager>
-                </div>
               </section>
 
               <!-- ============================================================
