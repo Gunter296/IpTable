@@ -1267,10 +1267,10 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div class="ui-card p-4 space-y-2">
-                    <div class="text-xs font-bold text-[var(--muted)]">Workers (RAM container &lt; 512 MB)</div>
+                    <div class="text-xs font-bold text-[var(--muted)]">Worker (nạp &amp; đánh giá)</div>
                     <div v-for="w in opsState.status.workers" :key="w.name" class="flex items-center justify-between text-xs py-1 border-b border-[var(--border)] last:border-0">
                       <span class="font-mono">{{ w.name }}</span>
-                      <span><status-pill :value="w.status"></status-pill> <span class="font-mono text-[11px] ml-1">{{ w.mem_mb }}MB</span></span>
+                      <span><status-pill :value="w.status"></status-pill> <span class="font-mono text-[11px] ml-1" title="Số việc đã xử lý trong 24 giờ qua">{{ w.processed_24h }} việc/24h</span><span v-if="w.mem_mb" class="font-mono text-[11px] ml-1">{{ w.mem_mb }}MB</span></span>
                     </div>
                   </div>
 
@@ -1281,18 +1281,18 @@
                         {{ opsState.status.cleanup.enabled ? 'Đang BẬT' : 'Đang TẮT' }}
                       </button>
                     </div>
-                    <div class="text-xs font-mono mt-3">Lần chạy tới: {{ opsState.status.cleanup.next_run }}</div>
+                    <div class="text-xs font-mono mt-3">{{ opsState.status.cleanup.enabled && opsState.status.cleanup.next_run ? 'Lần chạy tới: ' + opsState.status.cleanup.next_run : 'Lịch đang tắt — không có lần chạy tới' }}</div>
                   </div>
 
                   <div class="ui-card p-4 flex flex-col justify-between">
                     <div class="flex justify-between text-xs">
                       <span class="font-bold text-[var(--muted)]">Dung lượng đĩa Inbox</span>
-                      <span class="font-mono font-bold">{{ opsState.status.inbox_disk.used_gb }} / {{ opsState.status.inbox_disk.total_gb }} GB</span>
+                      <span class="font-mono font-bold">{{ opsState.status.inbox_disk.total_gb > 0 ? opsState.status.inbox_disk.used_gb + ' / ' + opsState.status.inbox_disk.total_gb + ' GB (' + diskPct + '%)' : 'Chưa đọc được' }}</span>
                     </div>
                     <div class="h-3 rounded-full bg-[var(--surface-2)] overflow-hidden mt-3">
-                      <div class="h-full bg-[var(--accent)] rounded-full" :style="{ width: (opsState.status.inbox_disk.used_gb / opsState.status.inbox_disk.total_gb * 100) + '%' }"></div>
+                      <div class="h-full rounded-full" :class="diskPct >= 90 ? 'bg-[var(--danger,#c0392b)]' : diskPct >= 80 ? 'bg-amber-500' : 'bg-[var(--accent)]'" :style="{ width: diskPct + '%' }"></div>
                     </div>
-                  </div>
+                    </div>
                 </div>
 
                 <div class="ui-card overflow-hidden">
@@ -1309,7 +1309,8 @@
                         <td class="font-mono text-xs text-[var(--muted)]">{{ ev.at }}</td>
                         <td class="text-right">
                           <span v-if="ev.ack_by" class="text-xs text-[var(--muted)]">Đã xác nhận bởi <strong class="font-mono">{{ ev.ack_by }}</strong>, {{ ev.ack_at }}</span>
-                          <button v-else @click="ackEvent(ev.id)" class="ui-btn !py-1 text-xs">Xác nhận</button>
+                          <button v-else-if="isAckable(ev)" @click="ackEvent(ev.id)" class="ui-btn !py-1 text-xs">Xác nhận</button>
+                          <span v-else class="text-xs text-[var(--muted)]">Thông tin — không cần xác nhận</span>
                         </td>
                       </tr>
                       <tr v-if="opsState.openIds.includes(ev.id)">

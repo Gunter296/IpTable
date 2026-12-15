@@ -52,7 +52,7 @@
     <tr><td>Anomaly</td><td><code>GET /api/anomalies/by-shadower</code></td><td>Anomaly, cây chain unreachable</td></tr>
     <tr><td>Whitelist</td><td><code>GET /api/exceptions</code></td><td>Whitelist</td></tr>
     <tr><td>Cấu hình rủi ro</td><td><code>GET /api/risk-config</code></td><td>Cấu hình rủi ro, cổng nhạy cảm</td></tr>
-    <tr><td>Vận hành <span class="tag">operator+</span></td><td><code>GET /api/ops/events</code>, <code>/api/ops/status</code></td><td>Giám sát, chuông cảnh báo; nút "Chi tiết" mở kind, đợt, host, raw payload (D-259)</td></tr>
+    <tr><td>Vận hành <span class="tag">operator+</span></td><td><code>GET /api/ops/events</code>, <code>/api/ops/status</code></td><td>Giám sát, chuông cảnh báo; nút "Chi tiết" mở kind, đợt, host, raw payload (D-259); chỉ sự kiện High/Medium có nút Xác nhận, worker hiện việc/24h, đĩa inbox đổi màu ≥80%/90% (D-271)</td></tr>
   </table>
 
   <h2>4. Dữ liệu nạp khi mở từng màn (<code>loadRoute</code>)</h2>
