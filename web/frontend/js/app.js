@@ -389,13 +389,43 @@
         } catch (err) { notify(err.message, 'err'); }
       };
 
-      const diffState = reactive({ host: '', from: '', to: '', data: null });
-      const loadDiff = async () => {
-        if (route.param) diffState.host = route.param;
-        if (!diffState.host) diffState.host = await firstHostName();
-        if (!diffState.host) { diffState.data = null; return; }
-        diffState.data = await API.request('GET', `/api/hosts/${diffState.host}/diff`, { query: { from: diffState.from, to: diffState.to } });
+      // diffState giữ lựa chọn host/from/to, danh sách snapshot của host (snaps), kết quả diff và trạng thái tải/lỗi.
+      const diffState = reactive({ host: '', from: '', to: '', snaps: [], data: null, loading: false, error: '', batch: null });
+      // loadDiffSnaps nạp mã snapshot của host từ tab Snapshots (cột "Mã", mới nhất trước) cho hai ô chọn From/To.
+      const loadDiffSnaps = async () => {
+        const r = await API.request('GET', `/api/hosts/${diffState.host}/tab/snapshots`, { query: { batch: currentBatchId.value } });
+        const rows = ((r.blocks || [])[0] || {}).rows || [];
+        diffState.snaps = rows.map(row => row[0]);
       };
+      // loadDiff nạp snapshot + diff; bỏ from/to thì backend tự chọn hai snapshot gần nhất rồi trả về `from`/`to` đã chọn.
+      // resetPair=true khi đổi host: xoá cặp cũ vì mã snapshot chỉ thuộc về host cũ.
+      const loadDiff = async (resetPair = false) => {
+        if (route.param && route.param !== diffState.host) { diffState.host = route.param; resetPair = true; }
+        if (!diffState.host) diffState.host = await firstHostName();
+        diffState.error = '';
+        await loadHostOptions(); // ô chọn host cần danh sách host của đợt, kể cả khi vào thẳng #/diff
+        if (diffState.batch !== currentBatchId.value) { diffState.batch = currentBatchId.value; resetPair = true; } // đổi đợt: cặp cũ có thể không còn
+        if (!diffState.host) { diffState.data = null; return; }
+        if (resetPair === true) { diffState.from = ''; diffState.to = ''; diffState.snaps = []; }
+        diffState.loading = true;
+        try {
+          if (!diffState.snaps.length) await loadDiffSnaps();
+          const q = { batch: currentBatchId.value };
+          if (diffState.from) q.from = diffState.from;
+          if (diffState.to) q.to = diffState.to;
+          const d = await API.request('GET', `/api/hosts/${diffState.host}/diff`, { query: q });
+          diffState.from = d.from; diffState.to = d.to; diffState.data = d;
+        } catch (err) {
+          diffState.data = null;
+          diffState.error = err.status === 404 ? 'Host này chưa có đủ hai snapshot để so sánh.' : err.message;
+        } finally { diffState.loading = false; }
+      };
+      // diffTotals tổng +/−/~ của mọi nhóm để hiện ở đầu trang.
+      const diffTotals = computed(() => {
+        const t = { added: 0, removed: 0, changed: 0 };
+        Object.values((diffState.data || {}).summary || {}).forEach(c => { t.added += c.added; t.removed += c.removed; t.changed += c.changed; });
+        return t;
+      });
 
       const ruleDetail = ref(null);
       const loadRuleDetail = async () => {
@@ -908,7 +938,7 @@
         overview, overviewBandsChart, overviewTrendChart,
         hostsState, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
         HOST_TABS, rowModal, openRowModal, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
-        diffState, loadDiff, ruleDetail,
+        diffState, loadDiff, diffTotals, ruleDetail,
         PAGE_SIZE, pageOf, excPage, confirmDlg, answerConfirm,
         findState, loadFindings, activeFinding, findingCounts, hoverFinding,
         openFindingWithHighlight, onFindingRowEnter, onFindingRowLeave,

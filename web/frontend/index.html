@@ -571,25 +571,32 @@
                 <div class="ui-card p-4 flex flex-wrap items-end gap-3">
                   <div>
                     <label class="block text-[11px] font-bold text-[var(--muted)] mb-1">Chọn Host</label>
-                    <select v-model="diffState.host" @change="loadDiff" class="ui-input font-mono text-xs">
+                    <select v-model="diffState.host" @change="loadDiff(true)" class="ui-input font-mono text-xs">
                       <option v-for="h in hostOptions" :key="h.host" :value="h.host">{{ h.host }} ({{ h.ip }})</option>
                     </select>
                   </div>
                   <div>
                     <label class="block text-[11px] font-bold text-[var(--muted)] mb-1">Snapshot cũ (From)</label>
-                    <select v-model="diffState.from" @change="loadDiff" class="ui-input font-mono text-xs">
-                      <option>S-20261201-01</option><option>S-20261124-01</option>
+                    <select v-model="diffState.from" @change="loadDiff()" class="ui-input font-mono text-xs">
+                      <option v-for="s in diffState.snaps" :key="s" :value="s">{{ s }}</option>
                     </select>
                   </div>
                   <div>
                     <label class="block text-[11px] font-bold text-[var(--muted)] mb-1">Snapshot mới (To)</label>
-                    <select v-model="diffState.to" @change="loadDiff" class="ui-input font-mono text-xs">
-                      <option>S-20261208-01</option><option>S-20261201-01</option>
+                    <select v-model="diffState.to" @change="loadDiff()" class="ui-input font-mono text-xs">
+                      <option v-for="s in diffState.snaps" :key="s" :value="s">{{ s }}</option>
                     </select>
                   </div>
+                  <span v-if="diffState.loading" class="text-xs text-[var(--muted)]">Đang so sánh…</span>
                 </div>
+                <div v-if="diffState.error" class="ui-card p-4 text-sm text-[var(--high-fg)]">{{ diffState.error }}</div>
 
                 <template v-if="diffState.data">
+                  <p class="text-xs text-[var(--muted)]">
+                    <span class="font-mono">{{ diffState.data.from }}</span> → <span class="font-mono">{{ diffState.data.to }}</span>:
+                    <strong>+{{ diffTotals.added }}</strong> thêm, <strong>−{{ diffTotals.removed }}</strong> bớt, <strong>~{{ diffTotals.changed }}</strong> đổi.
+                    <span v-if="diffState.data.from === diffState.data.to">Hai bên là cùng một snapshot (host chỉ có một snapshot).</span>
+                  </p>
                   <!-- Summary by Group -->
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div v-for="(cnt, gName) in diffState.data.summary" :key="gName" class="ui-card p-4 flex items-center justify-between">
@@ -603,8 +610,8 @@
                   </div>
 
                   <!-- Diff Groups (+ green, - red, ~ yellow + "~ vị trí") -->
-                  <div v-for="grp in diffState.data.groups" :key="grp.name" class="ui-card p-5 space-y-2.5">
-                    <h3 class="text-sm font-bold">{{ grp.name }}</h3>
+                  <div v-for="grp in diffState.data.groups.filter(g => g.items.length)" :key="grp.name" class="ui-card p-5 space-y-2.5">
+                    <h3 class="text-sm font-bold">{{ grp.name }} <span class="text-xs font-normal text-[var(--muted)]">({{ grp.items.length }})</span></h3>
                     <div
                       v-for="(it, idx) in grp.items"
                       :key="idx"
@@ -618,6 +625,7 @@
                       <div v-else>{{ it.new || it.old }}</div>
                     </div>
                   </div>
+                  <div v-if="!diffTotals.added && !diffTotals.removed && !diffTotals.changed" class="ui-card p-6 text-center text-sm text-[var(--muted)]">Không có thay đổi giữa hai snapshot.</div>
                 </template>
               </section>
 
