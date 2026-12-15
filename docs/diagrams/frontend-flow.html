@@ -62,7 +62,7 @@
     <tr><td><code>#/rule/&lt;host&gt;/&lt;fp&gt;</code></td><td><code>GET /api/hosts/{h}/rules/{fp}</code></td><td>Whitelist từ <code>findings</code> của rule</td></tr>
     <tr><td><code>#/search</code></td><td><code>GET /api/rules/search?q=&amp;page=</code></td><td>400 <code>query_syntax</code> hiện kèm vị trí ký tự</td></tr>
     <tr><td><code>#/forensic</code></td><td><code>POST /api/trace</code></td><td>Ghép <code>src=… AND dst=… AND proto=… AND dport=… [AND host=…]</code></td></tr>
-    <tr><td><code>#/graph</code></td><td><code>GET /api/graph/neighborhood</code></td><td>Chế độ Lân cận; Toàn cảnh chưa làm</td></tr>
+    <tr><td><code>#/graph</code></td><td><code>GET /api/hosts</code> (ô chọn host), <code>GET /api/graph/neighborhood</code>, <code>GET /api/graph/overview</code>, <code>POST …/overview/relayout</code></td><td>Lân cận (host trung tâm nổi bật, Inspector tên host + hiệu lực cạnh) và Toàn cảnh (vẽ đủ cạnh, khớp khung nhìn theo toạ độ cụm; D-276)</td></tr>
     <tr><td><code>#/diff/&lt;host&gt;</code></td><td><code>GET /api/hosts/{h}/tab/snapshots</code>, <code>/diff</code></td><td>Mặc định hai snapshot gần nhất</td></tr>
     <tr><td><code>#/ingest</code> <span class="tag">operator+</span></td><td><code>POST /api/uploads</code>, <code>GET /api/batches/{id}/files</code>, <code>POST …/requeue</code>, <code>…/force-close</code>, <code>POST /api/collect-script</code></td><td>Upload nhiều file một request</td></tr>
     <tr><td><code>#/risk-config</code></td><td><code>PUT /api/risk-config/draft</code>, <code>POST …/apply</code></td><td>Sửa: admin</td></tr>
