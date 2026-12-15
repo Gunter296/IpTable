@@ -271,62 +271,32 @@
                   </div>
                 </div>
 
-                <!-- Unified Single-Row 7-Card Strip (3 Risk Metrics + 4 Operational Notices) -->
-                <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2.5">
-                  <button @click="findState.severity = 'Critical'; go('findings')" class="ui-card ui-card-interactive p-3.5 text-left cursor-pointer flex flex-col justify-between">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="text-xs font-bold text-[var(--text)]">Critical</span>
-                      <span class="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0"></span>
-                    </div>
+                <!-- Dải thông báo việc cần làm (D-122): chỉ hiện khi có việc -->
+                <div v-if="overviewNotices.length" class="space-y-1.5" role="status">
+                  <button v-for="r in overviewNotices" :key="r.key" @click="openNotice(r)"
+                          class="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg border text-left text-sm font-semibold cursor-pointer"
+                          :class="r.tone === 'crit' ? 'bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-500/10 dark:border-rose-500/30 dark:text-rose-300'
+                                : r.tone === 'warn' ? 'bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-500/10 dark:border-amber-500/30 dark:text-amber-300'
+                                : 'bg-[var(--surface-2,#F1F5F9)] border-[var(--border)] text-[var(--muted)]'">
+                    <app-icon :name="r.icon" :size="15"></app-icon>
+                    <span class="flex-1">{{ r.text }}</span>
+                    <span class="text-xs font-bold">Xem →</span>
+                  </button>
+                </div>
+
+                <!-- Thẻ Critical / High / Whitelist (D-119) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button @click="findState.severity = 'Critical'; go('findings')" class="ui-card ui-card-interactive p-3.5 text-left cursor-pointer">
+                    <div class="flex items-center justify-between gap-1"><span class="text-xs font-bold">Finding Critical</span><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span></div>
                     <div class="text-2xl font-extrabold tabular-nums mt-2 text-rose-600 dark:text-rose-400">{{ overview.cards.critical }}</div>
                   </button>
-
-                  <button @click="findState.severity = 'High'; go('findings')" class="ui-card ui-card-interactive p-3.5 text-left cursor-pointer flex flex-col justify-between">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="text-xs font-bold text-[var(--text)]">High</span>
-                      <span class="w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0"></span>
-                    </div>
+                  <button @click="findState.severity = 'High'; go('findings')" class="ui-card ui-card-interactive p-3.5 text-left cursor-pointer">
+                    <div class="flex items-center justify-between gap-1"><span class="text-xs font-bold">Finding High</span><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span></div>
                     <div class="text-2xl font-extrabold tabular-nums mt-2">{{ overview.cards.high }}</div>
                   </button>
-
-                  <button @click="go('exceptions')" class="ui-card ui-card-interactive p-3.5 text-left cursor-pointer flex flex-col justify-between">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="text-xs font-bold text-[var(--text)]">Whitelist</span>
-                      <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                    </div>
+                  <button @click="go('exceptions')" class="ui-card ui-card-interactive p-3.5 text-left cursor-pointer">
+                    <div class="flex items-center justify-between gap-1"><span class="text-xs font-bold">Whitelist</span><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span></div>
                     <div class="text-2xl font-extrabold tabular-nums mt-2 text-emerald-600 dark:text-emerald-400">{{ overview.cards.whitelisted }}</div>
-                  </button>
-
-                  <button @click="isOperator ? go('ingest') : notify('Cần quyền operator+ để mở Nạp dữ liệu', 'err')" class="ui-card ui-card-interactive p-3.5 text-left cursor-pointer flex flex-col justify-between">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="text-xs font-bold text-[var(--text)] truncate">Lỗi thu thập</span>
-                      <app-icon name="file-warning" :size="15" class="text-rose-500 shrink-0"></app-icon>
-                    </div>
-                    <div class="text-lg font-extrabold text-rose-500 tabular-nums mt-2">{{ overview.notices.collection_failed }} file</div>
-                  </button>
-
-                  <button @click="go('exceptions')" class="ui-card ui-card-interactive p-3.5 text-left cursor-pointer flex flex-col justify-between">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="text-xs font-bold text-[var(--text)] truncate">Hết hạn ≤14d</span>
-                      <app-icon name="clock" :size="15" class="text-amber-500 shrink-0"></app-icon>
-                    </div>
-                    <div class="text-lg font-extrabold text-amber-500 tabular-nums mt-2">{{ overview.notices.exceptions_expiring_14d }} mục</div>
-                  </button>
-
-                  <button @click="go('hosts?data=partial')" class="ui-card ui-card-interactive p-3.5 text-left cursor-pointer flex flex-col justify-between">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="text-xs font-bold text-[var(--text)] truncate">Host Partial</span>
-                      <app-icon name="alert-circle" :size="15" class="text-[var(--accent)] shrink-0"></app-icon>
-                    </div>
-                    <div class="text-lg font-extrabold tabular-nums mt-2">{{ overview.notices.partial }} host</div>
-                  </button>
-
-                  <button @click="go('hosts?data=absent')" class="ui-card ui-card-interactive p-3.5 text-left cursor-pointer flex flex-col justify-between">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="text-xs font-bold text-[var(--text)] truncate">Host vắng mặt</span>
-                      <app-icon name="server-off" :size="15" class="text-[var(--muted)] shrink-0"></app-icon>
-                    </div>
-                    <div class="text-lg font-extrabold tabular-nums mt-2">{{ overview.notices.absent }} host</div>
                   </button>
                 </div>
 
@@ -334,17 +304,24 @@
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
                   <div class="lg:col-span-5 ui-card p-5">
                     <div class="mb-2">
-                      <h3 class="text-sm font-bold">Phân bổ ~20.000 Host theo hạng điểm</h3>
-                      <p class="text-xs text-[var(--muted)]">Low (&lt;20) · Medium (20–39) · High (40–69) · Critical (≥70)</p>
+                      <h3 class="text-sm font-bold">Phân bổ {{ overview.batch.host_count.toLocaleString('vi') }} host theo hạng điểm</h3>
                     </div>
-                    <e-chart-box :option="overviewBandsChart" height="220px"></e-chart-box>
+                    <e-chart-box :option="overviewBandsChart" height="180px"></e-chart-box>
+                    <div class="grid grid-cols-2 gap-1.5 mt-2">
+                      <button v-for="b in overviewBandRows" :key="b.band" @click="go('hosts?band=' + b.band)" class="flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-[var(--border)] text-xs cursor-pointer hover:bg-[var(--hover,#F1F5F9)]">
+                        <span class="w-2 h-2 rounded-full shrink-0" :class="b.dot"></span>
+                        <span class="font-semibold">{{ b.label }}</span>
+                        <span class="ml-auto font-mono font-bold tabular-nums">{{ b.n.toLocaleString('vi') }}</span>
+                      </button>
+                    </div>
                   </div>
                   <div class="lg:col-span-7 ui-card p-5">
                     <div class="mb-2">
                       <h3 class="text-sm font-bold">Xu hướng số Host High & Critical qua các đợt</h3>
                       <p class="text-xs text-[var(--muted)]">Theo dõi tiến độ giảm bề mặt tấn công sau mỗi đợt audit</p>
                     </div>
-                    <e-chart-box :option="overviewTrendChart" height="220px"></e-chart-box>
+                    <e-chart-box v-if="overview.trend.length" :option="overviewTrendChart" height="260px"></e-chart-box>
+                    <div v-else class="h-[260px] flex items-center justify-center text-sm text-[var(--muted)]">Chưa có đủ đợt hoàn tất để vẽ xu hướng.</div>
                   </div>
                 </div>
 
@@ -358,6 +335,7 @@
                     <table class="data-grid">
                       <thead><tr><th>Host</th><th>IP</th><th>Điểm & Hạng</th><th>Critical</th><th>High</th><th>Nhãn</th><th>Snapshot</th></tr></thead>
                       <tbody>
+                        <tr v-if="!overview.top_hosts.length"><td colspan="7" class="text-center text-sm text-[var(--muted)] py-6">Đợt này chưa có host nào có điểm.</td></tr>
                         <tr v-for="h in overview.top_hosts" :key="h.host" @click="go('host/' + h.host + '/overview')" class="row-clk">
                           <td class="font-bold">{{ h.host }}</td>
                           <td class="font-mono text-xs">{{ h.ip }}<span v-if="h.service" class="ui-badge b-info !text-[10px] ml-1">{{ h.service }}</span></td>

@@ -258,6 +258,33 @@
       const loadOverview = async () => {
         overview.value = await API.request('GET', `/api/batches/${currentBatchId.value}/summary`);
       };
+      // overviewNotices dựng dải thông báo (D-122): chỉ các việc có số > 0, thứ tự lỗi thu thập → ngoại lệ sắp hết hạn → partial/vắng mặt.
+      // Đợt cũ không hiện nhắc ngoại lệ (nhắc chỉ có nghĩa với đợt mới nhất).
+      const overviewNotices = computed(() => {
+        const n = overview.value?.notices;
+        if (!n) return [];
+        const rows = [];
+        if (n.collection_failed > 0) rows.push({ key: 'cf', tone: 'crit', icon: 'file-warning', text: `${n.collection_failed} file lỗi thu thập (COLLECTION-FAILED)`, page: 'ingest', needOperator: true });
+        if (n.exceptions_expiring_14d > 0 && isLatestBatch.value) rows.push({ key: 'ex', tone: 'warn', icon: 'clock', text: `${n.exceptions_expiring_14d} ngoại lệ hết hạn trong 14 ngày`, page: 'exceptions' });
+        if (n.partial > 0) rows.push({ key: 'pa', tone: 'mute', icon: 'alert-circle', text: `${n.partial} host dữ liệu thiếu (partial)`, page: 'hosts?data=partial' });
+        if (n.absent > 0) rows.push({ key: 'ab', tone: 'mute', icon: 'server-off', text: `${n.absent} host vắng mặt`, page: 'hosts?data=absent' });
+        return rows;
+      });
+      // openNotice mở trang liên quan của một thông báo; Nạp dữ liệu cần quyền operator+.
+      const openNotice = (r) => {
+        if (r.needOperator && !isOperator.value) return notify('Cần quyền operator+ để mở Nạp dữ liệu', 'err');
+        go(r.page);
+      };
+      // overviewBandRows là 4 hạng điểm (D-120) kèm số host; bấm → Danh sách host lọc theo hạng.
+      const overviewBandRows = computed(() => {
+        const sb = overview.value?.score_bands || {};
+        return [
+          { band: 'Critical', label: 'Critical ≥70', n: sb.critical || 0, dot: 'bg-rose-600' },
+          { band: 'High', label: 'High 40–69', n: sb.high || 0, dot: 'bg-rose-400' },
+          { band: 'Medium', label: 'Medium 20–39', n: sb.medium || 0, dot: 'bg-amber-500' },
+          { band: 'Low', label: 'Low <20', n: sb.low || 0, dot: 'bg-emerald-500' }
+        ];
+      });
       const overviewBandsChart = computed(() => {
         const sb = overview.value?.score_bands || { low: 0, medium: 0, high: 0, critical: 0 };
         const txt = dark.value ? '#CBD5E1' : '#334155';
@@ -306,6 +333,7 @@
       const loadHosts = async (fromRoute = false) => {
         if (fromRoute) {
           hostsState.data = route.query.data || '';
+          hostsState.band = route.query.band || '';
           hostsState.page = 1;
         }
         const res = await API.request('GET', '/api/hosts', {
@@ -905,7 +933,7 @@
         route, go, routeForbidden, navGroups, activeNavId,
         toasts, notify, copyText, unackedEventsCount, pageError, loadCurrentPage,
         loginForm, doLogin, doLogout, pwForm, changeMyPassword,
-        overview, overviewBandsChart, overviewTrendChart,
+        overview, overviewBandsChart, overviewTrendChart, overviewNotices, openNotice, overviewBandRows,
         hostsState, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
         HOST_TABS, rowModal, openRowModal, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
         diffState, loadDiff, ruleDetail,
