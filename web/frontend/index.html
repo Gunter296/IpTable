@@ -47,8 +47,8 @@
           <span>{{ loginForm.error }}</span>
         </div>
 
-        <button type="submit" class="ui-btn ui-btn-primary w-full py-2.5">
-          <app-icon name="log-in" :size="16"></app-icon> Đăng nhập
+        <button type="submit" :disabled="loginForm.busy" class="ui-btn ui-btn-primary w-full py-2.5">
+          <app-icon name="log-in" :size="16"></app-icon> {{ loginForm.busy ? 'Đang đăng nhập…' : 'Đăng nhập' }}
         </button>
       </form>
 
@@ -91,7 +91,7 @@
           <span>{{ pwForm.err }}</span>
         </div>
 
-        <button type="submit" :disabled="pwForm.busy" class="ui-btn ui-btn-primary w-full py-2.5">Cập nhật mật khẩu</button>
+        <button type="submit" :disabled="pwForm.busy" class="ui-btn ui-btn-primary w-full py-2.5">{{ pwForm.busy ? 'Đang cập nhật…' : 'Cập nhật mật khẩu' }}</button>
       </form>
 
       <div class="flex items-center justify-between text-xs">
@@ -1498,9 +1498,18 @@
                   <div v-if="session.user.must_change" class="p-3.5 rounded-2xl b-med text-xs font-bold">
                     Bạn đang đăng nhập bằng mật khẩu tạm — bắt buộc đổi mật khẩu trước khi sử dụng hệ thống!
                   </div>
+                  <div class="ui-card p-5 space-y-2.5">
+                    <div class="font-bold text-sm">Thông tin tài khoản</div>
+                    <dl class="grid grid-cols-3 gap-y-2 text-xs">
+                      <dt class="text-[var(--muted)] font-bold">Tên đăng nhập</dt><dd class="col-span-2 font-mono">{{ session.user.username }}</dd>
+                      <dt class="text-[var(--muted)] font-bold">Họ tên</dt><dd class="col-span-2">{{ session.user.full_name || '—' }}</dd>
+                      <dt class="text-[var(--muted)] font-bold">Vai trò</dt><dd class="col-span-2">{{ ROLE_LABELS[session.user.role] || session.user.role }}</dd>
+                      <dt class="text-[var(--muted)] font-bold">Đăng nhập lần cuối</dt><dd class="col-span-2 font-mono">{{ session.user.last_login || '—' }}</dd>
+                    </dl>
+                  </div>
                   <div class="ui-card p-5 space-y-3.5">
-                    <div class="font-bold text-sm">Mật khẩu ({{ session.user.username }})</div>
-                    <p class="text-xs text-[var(--muted)]">Mật khẩu mới cần tối thiểu 12 ký tự.</p>
+                    <div class="font-bold text-sm">Mật khẩu</div>
+                    <p class="text-xs text-[var(--muted)]">Mật khẩu mới cần tối thiểu 12 ký tự và khác mật khẩu cũ.</p>
                     <button type="button" @click="go('change-password')" class="ui-btn ui-btn-primary">Đổi mật khẩu</button>
                   </div>
                 </div>
@@ -1509,11 +1518,13 @@
                   <table class="data-grid">
                     <thead><tr><th>Thời điểm</th><th>Địa chỉ IP</th><th>Trình duyệt / Thiết bị</th><th>Kết quả</th></tr></thead>
                     <tbody>
+                      <tr v-if="accountState.err"><td colspan="4" class="text-xs text-rose-500">{{ accountState.err }}</td></tr>
+                      <tr v-else-if="!session.recentLogins.length"><td colspan="4" class="text-xs text-[var(--muted)]">{{ accountState.loading ? 'Đang tải…' : 'Chưa có lần đăng nhập nào được ghi.' }}</td></tr>
                       <tr v-for="(lg, i) in session.recentLogins" :key="i">
                         <td class="font-mono text-xs">{{ lg.at }}</td>
                         <td class="font-mono text-xs">{{ lg.ip }}</td>
                         <td class="text-xs text-[var(--muted)]">{{ lg.ua }}</td>
-                        <td><status-pill value="OK"></status-pill></td>
+                        <td><status-pill :value="lg.result === 'ok' ? 'OK' : lg.result === 'denied' ? 'DENIED' : 'ERROR'" :label="lg.result === 'ok' ? 'Thành công' : lg.result === 'denied' ? 'Từ chối' : 'Thất bại'"></status-pill></td>
                       </tr>
                     </tbody>
                   </table>
