@@ -534,8 +534,7 @@
         presets: [
           "src = '203.0.113.7' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 8022 AND host = 'dock-hn-07'",
           "src = '172.16.8.21' AND dst = '10.20.5.3' AND proto = 'tcp' AND dport = 6443 AND host = 'cmp-hn-12'",
-          "src = '10.250.1.5' AND dst = '10.20.0.0' AND proto = 'tcp' AND dport = 22 AND host LIKE '%'",
-          "src = '10.0.0.1' AND proto = 'tcp'" // Missing dst & dport test!
+            "src = '203.0.113.7' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 8022 AND host LIKE 'dock-%'"
         ],
         error: null,
         result: null,
@@ -551,10 +550,43 @@
           else notify(err.message, 'err');
         }
       };
+      // Khối on_host của kết quả single (null khi thiếu dữ liệu).
+      const ohost = computed(() => (forensicState.result && forensicState.result.on_host) || null);
+
+      // Dựng lại truy vấn cho một host từ query_params của kết quả multi (host = tên host được bấm).
       const drillForensicHost = (hName) => {
-        forensicState.q = `src = '10.250.1.5' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 22 AND host = '${hName}'`;
+        const qp = (forensicState.result && forensicState.result.query_params) || {};
+        const str = (k) => `${k} = '${String(qp[k]).replace(/'/g, "''")}'`;
+        const conds = ['src', 'dst', 'proto'].filter(k => qp[k] != null && qp[k] !== '').map(str);
+        if (qp.dport != null && qp.dport !== '') conds.push(`dport = ${Number(qp.dport)}`);
+        conds.push(`host = '${String(hName).replace(/'/g, "''")}'`);
+        if (qp.time) conds.push(str('time'));
+        forensicState.q = conds.join(' AND ');
         runForensic();
       };
+
+      // Hiển thị NAT: backend trả {dnat_to, snat}; bản mock trả chuỗi.
+      const fmtNat = (nat) => {
+        if (!nat) return '';
+        if (typeof nat === 'string') return nat;
+        return [nat.dnat_to && `DNAT → ${nat.dnat_to}`, nat.snat && `SNAT ${nat.snat}`].filter(Boolean).join(' · ');
+      };
+      // Hiển thị một mục on_host (container/socket/process) dạng chuỗi; null → ''.
+      const fmtOnHost = (kind, v) => {
+        if (v == null || v === '') return '';
+        if (typeof v === 'string') return v;
+        if (kind === 'container') return `${v.name || v.id} (${String(v.id || '').slice(0, 12)} · ${v.network_mode || '—'})`;
+        if (kind === 'socket') return `${v.bind_addr}:${v.port}/${v.proto}${v.user ? ' · ' + v.user : ''}`;
+        if (kind === 'process') return `${v.name || '—'} · ${v.exe || '—'}${v.user ? ' (user: ' + v.user + ')' : ''}${v.unit ? ' · ' + v.unit : ''}`;
+        return JSON.stringify(v);
+      };
+      // File cấu hình sửa gần đây: {path, mtime} hoặc chuỗi.
+      const fmtRecentFile = (f) => (typeof f === 'string' ? f : `${f.path}${f.mtime ? ' (sửa ' + f.mtime + ')' : ''}`);
+      // Luồng đã thấy: {proto,src,dst,dport,state,process,direction,times_seen} hoặc chuỗi.
+      const fmtFlow = (f) => (typeof f === 'string' ? f
+        : `${f.src} → ${f.dst}:${f.dport ?? '*'} (${f.proto}${f.state ? ' ' + f.state : ''}${f.direction ? ' · ' + f.direction : ''}${f.process ? ' · ' + f.process : ''}) ×${f.times_seen}`);
+      // Verdict null = engine không kết luận được.
+      const fmtVerdict = (v) => v || 'UNKNOWN';
 
       /* ==================== 8. GRAPH (Task 9: Neighborhood + 20k Overview) ==================== */
       const graphState = reactive({
@@ -915,7 +947,7 @@
         anomViewMode, anomShadowerData,
         exceptionsList, excModal, openExceptionModal, loadExceptions, revokeException,
         searchState, runRuleSearch, searchChartOpt,
-        forensicState, runForensic, drillForensicHost,
+        forensicState, ohost, runForensic, drillForensicHost, fmtNat, fmtOnHost, fmtRecentFile, fmtFlow, fmtVerdict,
         graphState, expandGraphNode, relayoutOverview,
         ingestState, loadIngest, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
         opsState, ackEvent, toggleEventDetail, toggleCleanup,
