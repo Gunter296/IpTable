@@ -578,7 +578,23 @@
       const exceptionsList = ref([]);
       const excPage = reactive({ page: 1, total: 0 });
       const excModal = reactive({ open: false, keys: [] });
+      // Bộ lọc trạng thái trang Ngoại lệ (D-114): hiệu lực / sắp hết hạn 14 ngày / hết hạn / đã thu hồi.
+      const EXC_FILTERS = [['all', 'Tất cả'], ['active', 'Đang hiệu lực'], ['expiring', 'Sắp hết hạn (14 ngày)'], ['expired', 'Hết hạn'], ['revoked', 'Đã thu hồi']];
+      const excFilter = ref('all');
       const openExceptionModal = (keys) => { excModal.keys = Array.isArray(keys) ? keys : [keys]; excModal.open = true; };
+      // Suy ra trạng thái của một ngoại lệ từ revoked_at và expires_at (so với hôm nay).
+      const excStatus = (ex) => {
+        if (ex.revoked_at) return 'revoked';
+        const days = Math.ceil((new Date(ex.expires_at + 'T23:59:59') - new Date()) / 86400000);
+        if (days < 0) return 'expired';
+        return days <= 14 ? 'expiring' : 'active';
+      };
+      const EXC_STATUS_UI = {
+        active: ['OK', 'Hiệu lực'], expiring: ['MEDIUM', 'Sắp hết hạn'],
+        expired: ['DISABLED', 'Hết hạn'], revoked: ['ERROR', 'Đã thu hồi']
+      };
+      // Danh sách đang hiển thị sau khi lọc theo trạng thái.
+      const exceptionsShown = computed(() => exceptionsList.value.filter(ex => excFilter.value === 'all' || excStatus(ex) === excFilter.value));
       const loadExceptions = async () => {
         const res = await API.request('GET', '/api/exceptions', { query: { page: excPage.page, page_size: PAGE_SIZE } });
         exceptionsList.value = res.items;
@@ -1141,7 +1157,7 @@
         findState, catalogByGroup, loadFindings, activeFinding, findingCounts, hoverFinding,
         openFindingWithHighlight, onFindingRowEnter, onFindingRowLeave,
         anomViewMode, anomShadowerData, anomGroups, anomOpen, anomChecked, anomGroupKey, toggleAnomGroup, loadAnomaly, ANOM_POLICIES,
-        exceptionsList, excModal, openExceptionModal, loadExceptions, revokeException,
+        exceptionsList, exceptionsShown, excFilter, EXC_FILTERS, excStatus, EXC_STATUS_UI, excModal, openExceptionModal, loadExceptions, revokeException,
         searchState, runRuleSearch, searchChartOpt,
         forensicState, ohost, runForensic, drillForensicHost, fmtNat, fmtOnHost, fmtRecentFile, fmtFlow, fmtVerdict,
         graphState, expandGraphNode, relayoutOverview,

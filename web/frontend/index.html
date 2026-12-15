@@ -1024,30 +1024,39 @@
                    ============================================================ -->
               <section v-else-if="route.page === 'exceptions'" class="space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                  <h1 class="text-xl font-extrabold tracking-tight">Ngoại lệ (Chấp nhận rủi ro)</h1>
-                  <button v-if="isAdmin" @click="openExceptionModal(['F-9103', 'F-9104'])" class="ui-btn ui-btn-primary">
-                    <app-icon name="plus" :size="14"></app-icon> Chấp nhận rủi ro hàng loạt…
+                  <div>
+                    <h1 class="text-xl font-extrabold tracking-tight">Ngoại lệ (Chấp nhận rủi ro)</h1>
+                    <p class="text-xs text-[var(--muted)] mt-0.5">Finding có ngoại lệ hiệu lực không tính vào số rủi ro. Tối đa 2 năm, hiệu lực từ đợt completed mới nhất lúc thêm.</p>
+                  </div>
+                  <button v-if="isAdmin" @click="go('findings')" class="ui-btn ui-btn-primary">
+                    <app-icon name="plus" :size="14"></app-icon> Chọn finding để chấp nhận rủi ro…
                   </button>
+                </div>
+
+                <div class="seg-tabs flex-wrap">
+                  <button v-for="[fKey, fLbl] in EXC_FILTERS" :key="fKey" @click="excFilter = fKey" class="seg-tab" :class="{ active: excFilter === fKey }">{{ fLbl }}</button>
                 </div>
 
                 <div class="ui-card overflow-hidden">
                   <table class="data-grid">
-                    <thead><tr><th>Mã</th><th>Findings</th><th>Host</th><th>Lý do</th><th>Người tạo</th><th>Hết hạn</th><th>Trạng thái</th><th></th></tr></thead>
+                    <thead><tr><th>Mã</th><th>Trạng thái</th><th>Findings</th><th>Host · Policy</th><th>Lý do</th><th>Người tạo</th><th>Từ đợt</th><th>Hết hạn</th><th></th></tr></thead>
                     <tbody>
-                      <tr v-for="ex in exceptionsList" :key="ex.id">
+                      <tr v-for="ex in exceptionsShown" :key="ex.id">
                         <td class="font-mono text-xs font-bold">{{ ex.id }}</td>
+                        <td><status-pill :value="EXC_STATUS_UI[excStatus(ex)][0]" :label="EXC_STATUS_UI[excStatus(ex)][1]"></status-pill></td>
                         <td class="space-x-1"><span v-for="k in ex.finding_keys" :key="k" class="ui-badge b-accent font-mono">{{ k }}</span></td>
-                        <td class="font-mono text-xs">{{ ex.host }}</td>
+                        <td class="text-xs"><span class="font-mono">{{ ex.host }}</span> · <span class="font-mono text-[var(--muted)]">{{ ex.policy }}</span></td>
                         <td class="text-xs max-w-xs">{{ ex.reason }}</td>
                         <td class="font-mono text-xs">{{ ex.created_by }}</td>
+                        <td class="font-mono text-xs">{{ ex.valid_from_batch }}</td>
                         <td class="font-mono text-xs">{{ ex.expires_at }}</td>
-                        <td><status-pill :value="ex.revoked_at ? 'ERROR' : 'OK'" :label="ex.revoked_at ? 'Đã thu hồi' : 'Hiệu lực'"></status-pill></td>
                         <td class="text-right">
                           <button v-if="isAdmin && !ex.revoked_at" @click="revokeException(ex.id)" class="ui-btn !py-1 text-xs">Thu hồi</button>
                         </td>
                       </tr>
                     </tbody>
                   </table>
+                  <empty-state v-if="!exceptionsShown.length"></empty-state>
                   <pager :page="excPage.page" :page-size="PAGE_SIZE" :total="excPage.total" @update:page="p => { excPage.page = p; loadExceptions(); }"></pager>
                 </div>
               </section>
