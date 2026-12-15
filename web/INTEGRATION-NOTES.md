@@ -19,3 +19,6 @@ Stage `static` trong `deploy/web.Dockerfile` chạy `tools/vendor.sh` (cần m�
 
 ## Kiểm tra
 Đã chạy Chromium với server giả theo `engine/internal/web/contract/fixtures/contract.json`: đăng nhập rồi mở 19 route, không có lỗi Vue/JS (trừ cạnh fixture graph trỏ nút không tồn tại). `node --test web/static/js/api-client.test.mjs`. Chưa chạy walk-through trên backend thật.
+
+## Giao diện v1 (D-260)
+Prototype chuyển thành bản v1: chỉ đổi lớp trình bày (`css/ui-kit.css`, class/markup trong `index.html`). Sidebar cố định luôn hiện nhãn, nền xám lạnh + teal, phẳng, font IBM Plex (`tools/vendor.sh` tải font mới). Logic và API giữ nguyên. Đã chụp màn Tổng quan, Host, Findings, Graph, chế độ tối và màn hẹp trên harness với dữ liệu mock; chưa chạy trên backend thật.
