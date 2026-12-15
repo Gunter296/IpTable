@@ -74,22 +74,11 @@
       "evidence": [
         {
           "data": {
-            "cidrs": [
-              "0.0.0.0/0"
-            ],
+            "any": true,
+            "cidrs": [],
             "part": "all"
           },
-          "detail": "nguồn: 0.0.0.0/0",
-          "kind": "address"
-        },
-        {
-          "data": {
-            "cidrs": [
-              "::/0"
-            ],
-            "part": "all"
-          },
-          "detail": "nguồn: ::/0",
+          "detail": "nguồn: any (mọi địa chỉ)",
           "kind": "address"
         }
       ],

@@ -41,12 +41,11 @@
       "evidence": [
         {
           "data": {
-            "cidrs": [
-              "0.0.0.0/0"
-            ],
+            "any": true,
+            "cidrs": [],
             "part": "all"
           },
-          "detail": "nguồn: 0.0.0.0/0",
+          "detail": "nguồn: any (mọi địa chỉ)",
           "kind": "address"
         }
       ],
