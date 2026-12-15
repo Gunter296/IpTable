@@ -397,6 +397,12 @@
         diffState.data = await API.request('GET', `/api/hosts/${diffState.host}/diff`, { query: { from: diffState.from, to: diffState.to } });
       };
 
+      // fmtBytes đổi số byte sang đơn vị dễ đọc (B/KB/MB/GB).
+      const fmtBytes = (n) => {
+        const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0, v = Number(n) || 0;
+        while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+        return (i ? v.toFixed(1) : v) + ' ' + u[i];
+      };
       const ruleDetail = ref(null);
       const loadRuleDetail = async () => {
         if (!route.param || !route.sub) { ruleDetail.value = null; return; }
@@ -908,7 +914,7 @@
         overview, overviewBandsChart, overviewTrendChart,
         hostsState, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
         HOST_TABS, rowModal, openRowModal, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
-        diffState, loadDiff, ruleDetail,
+        diffState, loadDiff, ruleDetail, fmtBytes,
         PAGE_SIZE, pageOf, excPage, confirmDlg, answerConfirm,
         findState, loadFindings, activeFinding, findingCounts, hoverFinding,
         openFindingWithHighlight, onFindingRowEnter, onFindingRowLeave,

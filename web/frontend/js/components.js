@@ -203,10 +203,12 @@ window.FWA_COMPONENTS = (function () {
   const HistoryStrip = {
     props: {
       cells: { type: Array, default: () => [] },
-      events: { type: Array, default: () => [] }
+      events: { type: Array, default: () => [] },
+      labels: { type: Array, default: null } // nhãn 8 ô (cũ → mới); mặc định -7…nay vì API chưa trả id đợt
     },
-    setup() {
-      const batchLabels = ['B-8', 'B-7', 'B-6', 'B-5', 'B-4', '24/11', '01/12', '08/12'];
+    setup(props) {
+      const defaults = ['-7', '-6', '-5', '-4', '-3', '-2', '-1', 'nay'];
+      const batchLabels = new Proxy([], { get: (_, i) => (props.labels || defaults)[i] });
       const cellClass = (st) => {
         if (st === 'open') return 'hist-open';
         if (st === 'whitelisted') return 'hist-wl';
