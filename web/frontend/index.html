@@ -1167,8 +1167,25 @@
                       <div class="text-xs text-[var(--muted)] mt-1">Hỗ trợ hàng nghìn file trong một thư mục</div>
                     </label>
                     <div v-if="ingestState.uploading || ingestState.uploadedCount" class="space-y-1.5">
-                      <div class="flex justify-between text-xs"><span>Đã tiếp nhận {{ ingestState.uploadedCount }} file</span><span class="font-bold">{{ ingestState.uploading ? 'Đang tải...' : 'Hoàn tất' }}</span></div>
-                      <div class="h-2 rounded-full bg-[var(--surface-2)] overflow-hidden"><div class="h-full bg-[var(--accent)] transition-all" :style="{ width: ingestState.uploading ? '60%' : '100%' }"></div></div>
+                      <div class="flex justify-between text-xs"><span>Đã chọn {{ ingestState.uploadedCount }} file</span><span class="font-bold">{{ ingestState.uploading ? 'Đang tải lên...' : 'Đã tiếp nhận' }}</span></div>
+                      <div v-if="ingestState.uploading" class="h-2 rounded-full bg-[var(--surface-2)] overflow-hidden"><div class="h-full w-1/3 bg-[var(--accent)] animate-pulse"></div></div>
+                    </div>
+                  </div>
+
+                  <!-- Danh sách đợt (D-195): chọn đợt để xem file -->
+                  <div class="lg:col-span-6 ui-card p-5 space-y-3">
+                    <div class="font-bold text-sm">Các đợt đã nạp</div>
+                    <div v-if="!batches.length" class="text-xs text-[var(--muted)]">Chưa có đợt nào. Tải một thư mục snapshot để tạo đợt đầu tiên.</div>
+                    <div v-else class="max-h-44 overflow-auto">
+                      <table class="data-grid">
+                        <thead><tr><th>Đợt</th><th>Hoàn tất</th><th>Số host</th></tr></thead>
+                        <tbody>
+                          <tr v-for="b in batches" :key="b.id" @click="selectIngestBatch(b.id)" class="cursor-pointer" :class="{ 'bg-[var(--surface-2)]': b.id === currentBatchId }">
+                            <td class="font-mono text-xs font-bold">{{ b.id }}<span v-if="b.is_latest" class="ml-1.5 ui-badge b-info">Mới nhất</span></td>
+                            <td class="text-xs">{{ b.completed_at }}</td><td class="font-mono text-xs">{{ b.host_count }}</td>
+                          </tr>
+                        </tbody>
+                      </table>
                     </div>
                   </div>
 
@@ -1198,12 +1215,12 @@
                   </div>
 
                   <!-- Offline Collect Script Generator (D-201: No remote exec!) -->
-                  <div class="lg:col-span-6 ui-card p-5 space-y-3">
+                  <div class="lg:col-span-12 ui-card p-5 space-y-3">
                     <div class="flex items-center justify-between">
                       <span class="font-bold text-sm">Tạo lệnh thu thập (Offline Script — không chạy từ Web)</span>
                       <button @click="genCollectScript" class="ui-btn ui-btn-primary !py-1.5 text-xs">Tạo lệnh thu thập</button>
                     </div>
-                    <textarea v-model="ingestState.ipInput" rows="3" class="ui-input w-full font-mono text-xs" placeholder="Nhập danh sách IP (mỗi dòng 1 IP)..."></textarea>
+                    <textarea v-model="ingestState.ipInput" rows="3" class="ui-input w-full font-mono text-xs" placeholder="Nhập danh sách IP, mỗi dòng một IP (ví dụ 10.0.0.5)"></textarea>
                     <div v-if="ingestState.generatedScript" class="space-y-1.5">
                       <div class="flex justify-between items-center text-xs"><span class="text-[var(--muted)]">Script sinh ra:</span><button @click="copyText(ingestState.generatedScript)" class="ui-btn !py-0.5 text-xs">Sao chép</button></div>
                       <div class="code-box !text-[11px] max-h-36">{{ ingestState.generatedScript }}</div>
@@ -1215,28 +1232,30 @@
                 <div class="ui-card overflow-hidden">
                   <div class="p-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div class="font-bold text-sm">Chi tiết file đợt {{ currentBatchId }}</div>
-                      <div class="text-xs text-[var(--muted)]">{{ ingestState.total }} file theo bộ lọc hiện tại</div>
+                      <div class="font-bold text-sm">Chi tiết file đợt {{ currentBatchId || '—' }}</div>
+                      <div class="text-xs text-[var(--muted)]">{{ ingestState.total }} file theo bộ lọc hiện tại · cả đợt {{ ingestState.batchFiles }} file, {{ ingestState.batchErrors }} lỗi</div>
+                      <div v-if="ingestState.batchFiles" class="h-1.5 w-56 mt-1.5 rounded-full bg-[var(--surface-2)] overflow-hidden" title="Tỷ lệ file không lỗi">
+                        <div class="h-full bg-[var(--accent)]" :style="{ width: Math.round((ingestState.batchFiles - ingestState.batchErrors) * 100 / ingestState.batchFiles) + '%' }"></div>
+                      </div>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                      <button @click="requeueSelected(false)" :disabled="!ingestState.selectedIds.length" class="ui-btn ui-btn-primary text-xs">
+                      <button @click="requeueSelected(false)" :disabled="!currentBatchId || !ingestState.selectedIds.length" class="ui-btn ui-btn-primary text-xs">
                         Requeue đã chọn ({{ ingestState.selectedIds.length }})
                       </button>
-                      <button @click="selectAllRequeueable(); requeueSelected(true)" class="ui-btn text-xs">Chọn tất cả theo bộ lọc & Requeue</button>
-                      <button @click="forceCloseBatch" class="ui-btn text-xs text-rose-500">Đóng cưỡng bức</button>
+                      <button @click="requeueSelected(true)" :disabled="!currentBatchId || !ingestState.total" class="ui-btn text-xs">Requeue tất cả theo bộ lọc</button>
+                      <button @click="forceCloseBatch" :disabled="!currentBatchId" class="ui-btn text-xs text-rose-500">Đóng cưỡng bức</button>
                     </div>
                   </div>
 
                   <div class="p-3 bg-[var(--surface-2)] border-b border-[var(--border)] flex flex-wrap items-center gap-2">
-                    <div class="seg-tabs">
-                      <button @click="ingestState.statusFilter = 'error'; loadIngest()" class="seg-tab" :class="{ active: ingestState.statusFilter === 'error' }">Chỉ lỗi (Mặc định)</button>
-                      <button @click="ingestState.statusFilter = 'all'; loadIngest()" class="seg-tab" :class="{ active: ingestState.statusFilter === 'all' }">Tất cả file</button>
-                    </div>
-                    <select v-model="ingestState.errorType" @change="loadIngest" class="ui-input text-xs font-mono">
+                    <select v-model="ingestState.statusFilter" @change="loadIngest()" class="ui-input text-xs">
+                      <option v-for="o in ingestStatusOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                    </select>
+                    <select v-model="ingestState.errorType" @change="loadIngest()" class="ui-input text-xs font-mono">
                       <option value="">Mọi loại lỗi</option>
                       <option v-for="et in ingestState.errorTypes" :key="et.type" :value="et.type">{{ et.type }} ({{ et.count }})</option>
                     </select>
-                    <input v-model="ingestState.serverQ" @input="loadIngest" class="ui-input text-xs w-48" placeholder="Lọc theo server...">
+                    <input v-model="ingestState.serverQ" @input="loadIngestDebounced" class="ui-input text-xs w-48" placeholder="Lọc theo server...">
                   </div>
 
                   <table class="data-grid">
@@ -1248,11 +1267,12 @@
                           <input v-if="f.requeueable" type="checkbox" :value="f.id" v-model="ingestState.selectedIds">
                         </td>
                         <td class="font-mono text-xs font-bold">{{ f.server }}</td>
-                        <td><status-pill :value="f.status"></status-pill></td>
+                        <td><status-pill :value="f.status" :label="ingestStatusLabel(f.status)"></status-pill></td>
                         <td class="font-mono text-xs">{{ f.attempts }}</td>
                         <td class="font-mono text-xs">{{ f.error_type || '—' }}</td>
                         <td class="text-xs text-[var(--muted)] max-w-md break-words" :title="f.last_error">{{ (f.last_error || '—').length > 200 ? f.last_error.slice(0, 200) + '…' : (f.last_error || '—') }}</td>
                       </tr>
+                      <tr v-if="!ingestState.files.length"><td colspan="6" class="text-center text-xs text-[var(--muted)] py-6">{{ !currentBatchId ? 'Chưa có đợt nào để xem file.' : ingestState.loadingFiles ? 'Đang tải...' : (ingestState.statusFilter === 'error' ? 'Không có file lỗi.' : 'Không có file khớp bộ lọc.') }}</td></tr>
                     </tbody>
                   </table>
                   <pager :page="ingestState.page" :page-size="PAGE_SIZE" :total="ingestState.total" @update:page="p => { ingestState.page = p; loadIngest(true); }"></pager>
