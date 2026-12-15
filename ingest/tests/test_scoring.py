@@ -1,4 +1,4 @@
-"""HostScorer: điểm và hạng khớp seed web (D-141), cấu hình tuỳ chỉnh và trần 100."""
+"""HostScorer: điểm và hạng khớp seed web (D-141), cấu hình tuỳ chỉnh và không có trần."""
 from itable_ingest.scoring import HostScorer
 
 
@@ -10,8 +10,8 @@ def test_default_scores_match_web_seed():
     assert s.evaluate({}) == (0, "low")
 
 
-def test_cap_and_case_insensitive_severity():
-    assert HostScorer().evaluate({"Critical": 50}) == (100, "critical")
+def test_no_cap_and_case_insensitive_severity():
+    assert HostScorer().evaluate({"Critical": 50}) == (1000, "critical")
 
 
 def test_custom_config_overrides_defaults():

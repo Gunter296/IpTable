@@ -1,9 +1,8 @@
-"""Điểm và hạng rủi ro của server theo cấu hình rủi ro (D-141): điểm = tổng (trọng số × số finding mở) theo severity, tối đa 100."""
+"""Điểm và hạng rủi ro của server theo cấu hình rủi ro (D-141): điểm = tổng (trọng số × số finding mở) theo severity."""
 from __future__ import annotations
 
 DEFAULT_WEIGHTS = {"critical": 20, "high": 10, "medium": 6, "low": 2, "info": 1}
 DEFAULT_BANDS = {"medium_min": 20, "high_min": 40, "critical_min": 70}
-MAX_SCORE = 100
 
 
 class HostScorer:
@@ -19,10 +18,10 @@ class HostScorer:
         scoring = (content or {}).get("scoring") or {}
         return cls(scoring.get("weights"), scoring.get("bands"))
 
-    # Điểm = Σ trọng số × số finding mở của từng severity (không phân biệt hoa thường), trần 100.
+    # Điểm = Σ trọng số × số finding mở của từng severity (không phân biệt hoa thường), không có trần.
     def score(self, open_by_severity: dict | None) -> int:
         total = sum(self.weights.get(str(sev).lower(), 0) * int(n) for sev, n in (open_by_severity or {}).items())
-        return min(MAX_SCORE, total)
+        return total
 
     # Hạng của điểm: critical/high/medium/low theo mốc *_min.
     def band(self, score: int) -> str:
