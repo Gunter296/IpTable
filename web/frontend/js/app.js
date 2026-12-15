@@ -941,55 +941,83 @@
         return d && d.total_gb > 0 ? Math.min(100, Math.round(d.used_gb / d.total_gb * 100)) : 0;
       });
 
-      /* ==================== 10. RISK CONFIG (Task 11) ==================== */
-      const riskCfg = reactive({ activeVersion: 2, draft: null, form: null, showDiff: false, confirmApply: false });
-      const loadRiskConfig = async () => {
-        let res;
-        try { res = await API.request('GET', '/api/risk-config'); }
-        catch (err) { notify(err.message, 'err'); return; }
+      /* ==================== 10. RISK CONFIG (Task 11, D-204, D-273) ==================== */
+      // Tên hiển thị của nhóm policy (D-119).
+      const RISK_GROUP_LABEL = { exposure: 'Exposure', chain_host: 'Chain/host', anomaly: 'Anomaly', ops: 'Vận hành' };
+      const RISK_SEVERITIES = ['Critical', 'High', 'Medium', 'Low', 'Info'];
+      const riskCfg = reactive({ activeVersion: 0, activeMeta: null, activeContent: null, draft: null, form: null,
+        showDiff: false, confirmApply: false, loadError: '', fieldError: null, busy: false });
+      const cloneJSON = (o) => JSON.parse(JSON.stringify(o));
+      // riskGroupLabel trả tên hiển thị của nhóm, nhóm lạ giữ nguyên mã.
+      const riskGroupLabel = (g) => RISK_GROUP_LABEL[g] || g;
+      // applyRiskState nạp phản hồi {active, draft} của API vào state; form lấy từ bản nháp nếu có.
+      const applyRiskState = (res) => {
         riskCfg.activeVersion = res.active.version;
+        riskCfg.activeMeta = { by: res.active.updated_by, at: res.active.updated_at };
         riskCfg.activeContent = res.active.content;
-        riskCfg.draft = res.draft;
-        riskCfg.form = JSON.parse(JSON.stringify(res.draft ? res.draft.content : res.active.content));
+        riskCfg.draft = res.draft || null;
+        riskCfg.form = cloneJSON(res.draft ? res.draft.content : res.active.content);
+        riskCfg.loadError = '';
+        riskCfg.fieldError = null;
       };
-      const saveRiskDraft = async () => {
+      // loadRiskConfig gọi GET /api/risk-config; lỗi hiện thành khối báo lỗi thay vì trang trắng.
+      const loadRiskConfig = async () => {
+        try { applyRiskState(await API.request('GET', '/api/risk-config')); }
+        catch (err) { riskCfg.loadError = err.message; riskCfg.form = null; notify(err.message, 'err'); }
+      };
+      // riskFail ghi lỗi trường (nếu có) để tô viền và báo lỗi.
+      const riskFail = (err) => { riskCfg.fieldError = err.field ? { field: err.field, msg: err.message } : null; notify(err.message, 'err'); };
+      // saveRiskDraft lưu form thành bản nháp (PUT /api/risk-config/draft); trả true nếu thành công.
+      const saveRiskDraft = async (quiet) => {
+        riskCfg.busy = true;
         try {
-          await API.request('PUT', '/api/risk-config/draft', { body: { content: riskCfg.form } });
-          notify('Đã lưu bản nháp cấu hình rủi ro');
-          loadRiskConfig();
-        } catch (err) { notify(err.message, 'err'); }
+          applyRiskState(await API.request('PUT', '/api/risk-config/draft', { body: { content: riskCfg.form } }));
+          if (quiet !== true) notify('Đã lưu bản nháp cấu hình rủi ro');
+          return true;
+        } catch (err) { riskFail(err); return false; }
+        finally { riskCfg.busy = false; }
       };
+      // applyRiskConfig lưu form làm nháp rồi áp dụng (POST /api/risk-config/apply), hiệu lực từ đợt kế tiếp.
       const applyRiskConfig = async () => {
         riskCfg.confirmApply = false;
+        if (!(await saveRiskDraft(true))) return;
+        riskCfg.busy = true;
         try {
-          await API.request('POST', '/api/risk-config/apply');
-          notify('Đã áp dụng phiên bản cấu hình mới (hiệu lực từ đợt kế tiếp)');
-          loadRiskConfig();
-        } catch (err) { notify(err.message, 'err'); }
+          applyRiskState(await API.request('POST', '/api/risk-config/apply'));
+          notify('Đã áp dụng phiên bản v' + riskCfg.activeVersion + ' (hiệu lực từ đợt kế tiếp)');
+        } catch (err) { riskFail(err); }
+        finally { riskCfg.busy = false; }
       };
-      const riskDiffLines = computed(() => {
-        if (!riskCfg.activeContent || !riskCfg.form) return [];
-        const diffs = [];
-        const a = riskCfg.activeContent;
-        const b = riskCfg.form;
-        if (a.sensitive_ports !== b.sensitive_ports) diffs.push({ key: 'sensitive_ports', old: a.sensitive_ports, new: b.sensitive_ports });
-        if (a.tunnel_controlled !== b.tunnel_controlled) diffs.push({ key: 'tunnel.controlled', old: a.tunnel_controlled, new: b.tunnel_controlled });
-        Object.keys(a.thresholds).forEach(k => {
-          if (String(a.thresholds[k]) !== String(b.thresholds[k])) diffs.push({ key: `thresholds.${k}`, old: a.thresholds[k], new: b.thresholds[k] });
-        });
-        Object.keys(a.weights).forEach(k => {
-          if (String(a.weights[k]) !== String(b.weights[k])) diffs.push({ key: `weights.${k}`, old: a.weights[k], new: b.weights[k] });
-        });
-        Object.keys(a.bands || {}).forEach(k => {
-          if (String((a.bands || {})[k]) !== String((b.bands || {})[k])) diffs.push({ key: `bands.${k}`, old: a.bands[k], new: (b.bands || {})[k] });
-        });
-        a.policy_severities.forEach((p, idx) => {
-          if (b.policy_severities[idx] && p.severity !== b.policy_severities[idx].severity) {
-            diffs.push({ key: `policy.${p.code}`, old: p.severity, new: b.policy_severities[idx].severity });
-          }
-        });
-        return diffs;
+      // resetRiskForm bỏ thay đổi chưa lưu, quay về bản nháp (hoặc bản đang dùng).
+      const resetRiskForm = () => {
+        riskCfg.form = cloneJSON(riskCfg.draft ? riskCfg.draft.content : riskCfg.activeContent);
+        riskCfg.fieldError = null;
+      };
+      // riskDiff so hai nội dung cấu hình, trả danh sách {key, old, new} cho mọi trường khác nhau.
+      const riskDiff = (a, b) => {
+        const out = [];
+        const add = (key, x, y) => { if (String(x) !== String(y)) out.push({ key, old: x, new: y }); };
+        add('sensitive_ports', a.sensitive_ports, b.sensitive_ports);
+        add('tunnel.controlled', a.tunnel_controlled, b.tunnel_controlled);
+        ['thresholds', 'weights', 'bands'].forEach(g => Object.keys(a[g] || {}).forEach(k => add(g + '.' + k, a[g][k], (b[g] || {})[k])));
+        const bySev = Object.fromEntries((b.policy_severities || []).map(p => [p.code, p.severity]));
+        (a.policy_severities || []).forEach(p => add('policy.' + p.code, p.severity, bySev[p.code]));
+        return out;
+      };
+      const riskDiffLines = computed(() => (riskCfg.activeContent && riskCfg.form) ? riskDiff(riskCfg.activeContent, riskCfg.form) : []);
+      // riskDirty: form khác bản đã lưu (nháp hoặc bản đang dùng) tức có thay đổi chưa lưu.
+      const riskDirty = computed(() => {
+        if (!riskCfg.form) return false;
+        const saved = riskCfg.draft ? riskCfg.draft.content : riskCfg.activeContent;
+        return riskDiff(saved, riskCfg.form).length > 0;
       });
+      // riskChanged: policy có severity khác bản đang dùng (để tô dòng trong bảng).
+      const riskChanged = (code, sev) => {
+        const p = (riskCfg.activeContent.policy_severities || []).find(x => x.code === code);
+        return !!p && p.severity !== sev;
+      };
+      // riskFieldErr trả thông báo lỗi nếu lỗi máy chủ thuộc trường (hoặc nhóm trường) có tiền tố field.
+      const riskFieldErr = (field) => (riskCfg.fieldError && riskCfg.fieldError.field.startsWith(field)) ? riskCfg.fieldError.msg : '';
 
       /* ==================== 11. USERS & AUDIT (Task 12) ==================== */
       const usersState = reactive({ page: 1, list: [], addOpen: false, newU: '', newName: '', newRole: 'viewer', oneTimePw: null, oneTimeUser: '' });
@@ -1193,7 +1221,7 @@
         graphState, expandGraphNode, relayoutOverview,
         ingestState, loadIngest, loadIngestDebounced, selectIngestBatch, ingestStatusOptions, ingestStatusLabel, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
         opsState, ackEvent, isAckable, diskPct, toggleEventDetail, toggleCleanup,
-        riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines,
+        riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines, riskDirty, riskChanged, riskFieldErr, resetRiskForm, riskGroupLabel, loadRiskConfig, RISK_SEVERITIES,
         usersState, isLastAdmin, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
         auditState, AUDIT_ACTIONS, loadAudit, applyAuditFilter, clearAuditFilter, exportAuditCSV
       };
