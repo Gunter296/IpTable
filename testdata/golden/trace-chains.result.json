@@ -232,20 +232,6 @@
           },
           "detail": "CIDR public: 192.0.2.0/24",
           "kind": "address"
-        },
-        {
-          "detail": "lệnh jump trên đường đi",
-          "kind": "related_rule",
-          "role": "via_jump",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "fingerprint": "4444444444444444",
-            "occurrence": 1,
-            "position": 3,
-            "raw": "-A INPUT -p tcp -m tcp --dport 8080 -j USER",
-            "table": "filter"
-          }
         }
       ],
       "finding_key": "66b774742f9a4cd0f073debe",
@@ -278,20 +264,6 @@
           },
           "detail": "CIDR public: 192.0.2.0/24",
           "kind": "address"
-        },
-        {
-          "detail": "lệnh jump trên đường đi",
-          "kind": "related_rule",
-          "role": "via_jump",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "fingerprint": "4444444444444444",
-            "occurrence": 1,
-            "position": 3,
-            "raw": "-A INPUT -p tcp -m tcp --dport 8080 -j USER",
-            "table": "filter"
-          }
         }
       ],
       "finding_key": "6badeaaef289d39cf93d3cae",

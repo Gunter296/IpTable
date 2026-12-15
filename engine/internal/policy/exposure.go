@@ -262,17 +262,23 @@ func ruleHitKey(v walk.Visit, h expHit) string {
 // partLabel là nhãn tiếng Việt của phần nguồn trong evidence (giữ "CIDR public" của PUB-MGMT cũ).
 var partLabel = map[string]string{"pub": "CIDR public", "priv": "CIDR private", "fake": "CIDR public có route nội bộ", "all": "nguồn"}
 
-// hitEvidence dựng evidence: CIDR của phần nguồn, route liên quan (với FAKE-PRIVATE), ghi chú partial, đường jump.
+// hitEvidence dựng evidence: CIDR của phần nguồn ("any" khi mở mọi nguồn), route liên quan (với FAKE-PRIVATE), ghi chú partial.
+// Không kèm lệnh jump trên đường đi: chuỗi jump đã hiện ở "Chuỗi Jump tới rule" của trang chi tiết rule.
 func hitEvidence(ctx *Context, fam string, v walk.Visit, h expHit, cl SourceClass) []model.Evidence {
 	cidrs := h.src.Strings()
 	sort.Strings(cidrs)
 	d := partLabel[h.part] + ": "
-	if cidrs == nil {
+	data := map[string]any{"cidrs": cidrs}
+	switch {
+	case cl.All:
+		// Nguồn của rule là mọi địa chỉ (any): ghi "any", không liệt kê phần bù của dải private/reserved.
+		d = "nguồn: any (mọi địa chỉ)"
+		data = map[string]any{"cidrs": []string{}, "any": true}
+	case cidrs == nil:
 		d += "mọi nguồn"
-	} else {
+	default:
 		d += join(cidrs)
 	}
-	data := map[string]any{"cidrs": cidrs}
 	if h.part != "pub" {
 		data["part"] = h.part
 	}
@@ -283,7 +289,7 @@ func hitEvidence(ctx *Context, fam string, v walk.Visit, h expHit, cl SourceClas
 	for _, n := range cl.Notes {
 		ev = append(ev, model.Evidence{Kind: "note", Detail: n})
 	}
-	return append(ev, jumpEvidence(ctx, fam, v)...)
+	return ev
 }
 
 // routeEvidence liệt kê route nội bộ giao với phần nguồn (để người xem biết vì sao là FAKE-PRIVATE).

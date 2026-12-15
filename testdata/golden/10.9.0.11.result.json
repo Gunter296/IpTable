@@ -341,21 +341,6 @@
           "kind": "address"
         },
         {
-          "detail": "lệnh jump trên đường đi",
-          "kind": "related_rule",
-          "role": "via_jump",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "file_line": 37,
-            "fingerprint": "a3d3b56a26b1943e",
-            "occurrence": 1,
-            "position": 6,
-            "raw": "-A INPUT -j USER-IN",
-            "table": "filter"
-          }
-        },
-        {
           "data": {
             "positions": [
               2
@@ -451,21 +436,6 @@
           "kind": "address"
         },
         {
-          "detail": "lệnh jump trên đường đi",
-          "kind": "related_rule",
-          "role": "via_jump",
-          "rule": {
-            "chain": "INPUT",
-            "family": "ip",
-            "file_line": 37,
-            "fingerprint": "a3d3b56a26b1943e",
-            "occurrence": 1,
-            "position": 6,
-            "raw": "-A INPUT -j USER-IN",
-            "table": "filter"
-          }
-        },
-        {
           "data": {
             "positions": [
               2
@@ -533,12 +503,11 @@
       "evidence": [
         {
           "data": {
-            "cidrs": [
-              "0.0.0.0/0"
-            ],
+            "any": true,
+            "cidrs": [],
             "part": "all"
           },
-          "detail": "nguồn: 0.0.0.0/0",
+          "detail": "nguồn: any (mọi địa chỉ)",
           "kind": "address"
         }
       ],
@@ -567,12 +536,11 @@
       "evidence": [
         {
           "data": {
-            "cidrs": [
-              "0.0.0.0/0"
-            ],
+            "any": true,
+            "cidrs": [],
             "part": "all"
           },
-          "detail": "nguồn: 0.0.0.0/0",
+          "detail": "nguồn: any (mọi địa chỉ)",
           "kind": "address"
         }
       ],

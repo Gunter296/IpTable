@@ -58,20 +58,6 @@
           "kind": "address"
         },
         {
-          "detail": "lệnh jump trên đường đi",
-          "kind": "related_rule",
-          "role": "via_jump",
-          "rule": {
-            "chain": "PREROUTING",
-            "family": "ip",
-            "fingerprint": "df802035b563f55e",
-            "occurrence": 1,
-            "position": 1,
-            "raw": "-A PREROUTING #1 -j jumpDOCKER",
-            "table": "nat"
-          }
-        },
-        {
           "data": {
             "container_ip": "172.17.0.2",
             "container_port": 80,

@@ -15,63 +15,6 @@
           "kind": "address"
         },
         {
-          "detail": "lệnh jump trên đường đi",
-          "kind": "related_rule",
-          "role": "via_jump",
-          "rule": {
-            "chain": "PREROUTING",
-            "family": "ip",
-            "fingerprint": "550f8d75be7664b2",
-            "occurrence": 1,
-            "position": 1,
-            "raw": "-A PREROUTING #1 -j jumpKUBE-SERVICES",
-            "table": "nat"
-          }
-        },
-        {
-          "detail": "lệnh jump trên đường đi",
-          "kind": "related_rule",
-          "role": "via_jump",
-          "rule": {
-            "chain": "KUBE-SERVICES",
-            "comment": "default/lb:http",
-            "family": "ip",
-            "fingerprint": "e98181f029b61b70",
-            "occurrence": 1,
-            "position": 1,
-            "raw": "-A KUBE-SERVICES #1 -j jumpKUBE-FW-BBBB",
-            "table": "nat"
-          }
-        },
-        {
-          "detail": "lệnh jump trên đường đi",
-          "kind": "related_rule",
-          "role": "via_jump",
-          "rule": {
-            "chain": "KUBE-FW-BBBB",
-            "family": "ip",
-            "fingerprint": "edff79993c8b0b95",
-            "occurrence": 1,
-            "position": 1,
-            "raw": "-A KUBE-FW-BBBB #1 -j jumpKUBE-EXT-BBBB",
-            "table": "nat"
-          }
-        },
-        {
-          "detail": "lệnh jump trên đường đi",
-          "kind": "related_rule",
-          "role": "via_jump",
-          "rule": {
-            "chain": "KUBE-EXT-BBBB",
-            "family": "ip",
-            "fingerprint": "49f9b4b4f5d60a70",
-            "occurrence": 1,
-            "position": 1,
-            "raw": "-A KUBE-EXT-BBBB #1 -j jumpKUBE-SEP-BBBB",
-            "table": "nat"
-          }
-        },
-        {
           "data": {
             "container_ip": "10.244.1.9",
             "container_port": 9090,
