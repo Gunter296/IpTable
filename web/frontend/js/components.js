@@ -75,10 +75,10 @@ window.FWA_COMPONENTS = (function () {
       cls() {
         const v = (this.value || '').toUpperCase();
         if (['CRITICAL'].includes(v)) return 'b-crit';
-        if (['HIGH', 'ERROR', 'FAILED', 'DENIED', 'DISABLED', 'TEMP_LOCKED'].includes(v)) return 'b-high';
-        if (['MEDIUM', 'PARTIAL', 'ALLOW', 'DNAT', 'MUST_CHANGE', 'RECURRING'].includes(v)) return 'b-med';
+        if (['HIGH', 'ERROR', 'FAILED', 'DENIED', 'DISABLED', 'TEMP_LOCKED', 'COLLECTION_FAILED'].includes(v)) return 'b-high';
+        if (['MEDIUM', 'PARTIAL', 'REJECTED_STALE', 'PROCESSING', 'ALLOW', 'DNAT', 'MUST_CHANGE', 'RECURRING'].includes(v)) return 'b-med';
         if (['LOW', 'NEW'].includes(v)) return 'b-low';
-        if (['OK', 'DONE', 'DROP', 'FULL', 'UP', 'ACTIVE', 'IDLE', 'READY'].includes(v)) return 'b-ok';
+        if (['OK', 'DONE', 'DROP', 'FULL', 'UP', 'ACTIVE', 'IDLE', 'READY', 'LOADED'].includes(v)) return 'b-ok';
         return 'b-info';
       }
     },
