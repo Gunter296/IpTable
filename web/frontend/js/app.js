@@ -209,9 +209,10 @@
       const pageError = ref('');
 
       /* ==================== 1. LOGIN & ACCOUNT ==================== */
-      const loginForm = reactive({ username: '', password: '', error: '' });
+      const loginForm = reactive({ username: '', password: '', error: '', busy: false });
       const doLogin = async () => {
-        loginForm.error = '';
+        if (loginForm.busy) return;
+        loginForm.error = ''; loginForm.busy = true;
         try {
           const res = await API.request('POST', '/api/login', { body: { username: loginForm.username.trim(), password: loginForm.password } });
           session.user = res.user;
@@ -226,7 +227,19 @@
           }
         } catch (err) {
           loginForm.error = err.message;
-        }
+        } finally { loginForm.busy = false; loginForm.password = ''; }
+      };
+      // loadAccount nạp lại user + 10 lần đăng nhập gần nhất từ GET /api/me (POST /api/login không trả danh sách này).
+      const accountState = reactive({ loading: false, err: '' });
+      const ROLE_LABELS = { admin: 'Quản trị (admin)', operator: 'Vận hành (operator)', viewer: 'Chỉ xem (viewer)' };
+      const loadAccount = async () => {
+        accountState.loading = true; accountState.err = '';
+        try {
+          const me = await API.request('GET', '/api/me');
+          session.user = me.user;
+          session.recentLogins = me.recent_logins || [];
+        } catch (err) { accountState.err = err.message; }
+        finally { accountState.loading = false; }
       };
       const doLogout = async () => {
         await API.request('POST', '/api/logout');
@@ -1036,6 +1049,7 @@
           else if (p === 'risk-config') await loadRiskConfig();
           else if (p === 'users') await loadUsers();
           else if (p === 'audit') await loadAudit();
+          else if (p === 'account') await loadAccount();
         } catch (err) {
           if (err.status === 401) go('login');
           else pageError.value = err.message;
@@ -1072,7 +1086,7 @@
         batches, batchPopoverOpen, batchSearch, filteredBatches, currentBatchId, currentBatch, isLatestBatch, selectBatch,
         route, go, routeForbidden, navGroups, activeNavId,
         toasts, notify, copyText, unackedEventsCount, pageError, loadCurrentPage,
-        loginForm, doLogin, doLogout, pwForm, changeMyPassword,
+        loginForm, doLogin, doLogout, pwForm, changeMyPassword, accountState, loadAccount, ROLE_LABELS,
         overview, overviewBandsChart, overviewTrendChart,
         hostsState, hostLabelOptions, hostsFiltered, hostsRange, applyHostFilter, clearHostFilter, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
         HOST_TABS, rowModal, openRowModal, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
