@@ -788,17 +788,30 @@
         refreshUnacked();
         loadHostOptions();
       };
+      // isAckable cho biết sự kiện có cần xác nhận không: chỉ mức High/Medium (error/warning, D-197).
+      const isAckable = (ev) => ev.level === 'High' || ev.level === 'Medium';
+      // ackEvent xác nhận một sự kiện; lỗi (vd đã có người xác nhận, 409) hiện toast rồi nạp lại danh sách.
       const ackEvent = async (id) => {
-        await API.request('POST', `/api/ops/events/${id}/ack`);
-        notify('Đã xác nhận sự kiện ' + id);
+        try {
+          await API.request('POST', `/api/ops/events/${id}/ack`);
+          notify('Đã xác nhận sự kiện ' + id);
+        } catch (err) { notify(err.message, 'err'); }
         loadOps();
       };
+      // toggleCleanup bật/tắt lịch dọn dẹp rồi nạp lại trạng thái để lấy next_run mới từ server.
       const toggleCleanup = async () => {
         const next = !opsState.status.cleanup.enabled;
-        await API.request('POST', '/api/ops/cleanup-toggle', { body: { enabled: next } });
-        opsState.status.cleanup.enabled = next;
-        notify(next ? 'Đã bật lịch dọn dẹp tự động' : 'Đã tạm tắt lịch dọn dẹp');
+        try {
+          await API.request('POST', '/api/ops/cleanup-toggle', { body: { enabled: next } });
+          notify(next ? 'Đã bật lịch dọn dẹp tự động' : 'Đã tạm tắt lịch dọn dẹp');
+        } catch (err) { notify(err.message, 'err'); }
+        loadOps();
       };
+      // diskPct trả % dung lượng inbox đã dùng (0 nếu server chưa đọc được tổng dung lượng).
+      const diskPct = computed(() => {
+        const d = opsState.status && opsState.status.inbox_disk;
+        return d && d.total_gb > 0 ? Math.min(100, Math.round(d.used_gb / d.total_gb * 100)) : 0;
+      });
 
       /* ==================== 10. RISK CONFIG (Task 11) ==================== */
       const riskCfg = reactive({ activeVersion: 2, draft: null, form: null, showDiff: false, confirmApply: false });
@@ -1005,7 +1018,7 @@
         forensicState, ohost, runForensic, drillForensicHost, fmtNat, fmtOnHost, fmtRecentFile, fmtFlow, fmtVerdict,
         graphState, expandGraphNode, relayoutOverview,
         ingestState, loadIngest, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
-        opsState, ackEvent, toggleEventDetail, toggleCleanup,
+        opsState, ackEvent, isAckable, diskPct, toggleEventDetail, toggleCleanup,
         riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines,
         usersState, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
         auditState, loadAudit, exportAuditCSV
