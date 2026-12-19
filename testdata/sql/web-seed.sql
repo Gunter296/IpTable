@@ -1,12 +1,12 @@
 -- Sinh bởi tools/make_web_seed.py (D-237). Chạy sau samples.sql.
 UPDATE server SET extra = jsonb_build_object('labels', jsonb_build_array('prod', CASE WHEN server_id IN (1,4) THEN 'web' ELSE 'infra' END));
-INSERT INTO risk_config_version(version,status,content,content_sha256,created_by,activated_at) VALUES (1,'active','{"version": "1.0", "sensitive_ports": {"tcp": [[22, 22], [3306, 3306]]}, "policies": {"PUB-MGMT": {"severity": "critical"}}, "scoring": {"weights": {"Critical": 20, "High": 10, "Medium": 6, "Low": 2, "Info": 1}, "bands": {"medium_min": 20, "high_min": 40, "critical_min": 70}}}'::jsonb,repeat('0',64),'seed',now());
-INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('PUB-MGMT','critical','exposure');
-INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('PUB-SVC','medium','exposure');
-INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('NO-FINAL-DROP','high','chain_host');
-INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('DUPLICATE','low','anomaly');
-INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('SHADOWED','low','anomaly');
-INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('CAPTURE-INCOMPLETE','info','ops');
+INSERT INTO risk_config_version(version,status,content,content_sha256,created_by,activated_at) VALUES (1,'active','{"version": "1.0", "sensitive_ports": {"tcp": [[22, 22], [3306, 3306]]}, "policies": {"PUB-MGMT": {"severity": "critical"}}, "scoring": {"weights": {"Critical": 20, "High": 10, "Medium": 6, "Low": 2, "Info": 1}, "bands": {"medium_min": 20, "high_min": 40, "critical_min": 70}}}'::jsonb,repeat('0',64),'seed',now()) ON CONFLICT (version) DO UPDATE SET status=EXCLUDED.status, content=EXCLUDED.content, content_sha256=EXCLUDED.content_sha256, created_by=EXCLUDED.created_by, activated_at=EXCLUDED.activated_at;
+INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('PUB-MGMT','critical','exposure') ON CONFLICT (policy_code) DO UPDATE SET default_severity=EXCLUDED.default_severity, "group"=EXCLUDED."group";
+INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('PUB-SVC','medium','exposure') ON CONFLICT (policy_code) DO UPDATE SET default_severity=EXCLUDED.default_severity, "group"=EXCLUDED."group";
+INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('NO-FINAL-DROP','high','chain_host') ON CONFLICT (policy_code) DO UPDATE SET default_severity=EXCLUDED.default_severity, "group"=EXCLUDED."group";
+INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('DUPLICATE','low','anomaly') ON CONFLICT (policy_code) DO UPDATE SET default_severity=EXCLUDED.default_severity, "group"=EXCLUDED."group";
+INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('SHADOWED','low','anomaly') ON CONFLICT (policy_code) DO UPDATE SET default_severity=EXCLUDED.default_severity, "group"=EXCLUDED."group";
+INSERT INTO policy_def(policy_code,default_severity,"group") VALUES ('CAPTURE-INCOMPLETE','info','ops') ON CONFLICT (policy_code) DO UPDATE SET default_severity=EXCLUDED.default_severity, "group"=EXCLUDED."group";
 INSERT INTO ingest_batch(batch_id,status,submitted_at,started_at,completed_at,finished_at,source_kind,files_total,loaded) VALUES ('B-20261124','completed','2026-11-24 00:00+00','2026-11-24 00:01+00','2026-11-24 01:00+00','2026-11-24 01:00+00','web',2,2),('B-20261201','completed','2026-12-01 00:00+00','2026-12-01 00:01+00','2026-12-01 01:00+00','2026-12-01 01:00+00','web',4,4),('B-20261208','completed','2026-12-08 00:00+00','2026-12-08 00:01+00','2026-12-08 01:00+00','2026-12-08 01:00+00','web',3,3);
 INSERT INTO ingest_batch(batch_id,status,submitted_at,source_kind,files_total) VALUES ('B-20261209','processing','2026-12-09 00:00+00','web',1);
 INSERT INTO snapshot_manifest(manifest_id,server_id,manifest_hash) VALUES (5,1,'seed-5');

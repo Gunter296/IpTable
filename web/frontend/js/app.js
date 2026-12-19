@@ -567,7 +567,7 @@
       const ANOM_POLICIES = ['SHADOWED', 'DEAD-AFTER-DROP', 'REDUNDANT', 'DUPLICATE'];
       const SEV_RANK = { Critical: 5, High: 4, Medium: 3, Low: 2, Info: 1 };
       const anomViewMode = ref('by-finding'); // 'by-finding' | 'by-shadower'
-      const anomShadowerData = reactive({ groups: [], unreachable_chains: [] });
+      const anomShadowerData = reactive({ groups: [], total_groups: 0, unreachable_chains: [] });
       const anomOpen = ref([]);    // khoá nhóm rule che đang mở: "host|shadower_fp"
       const anomChecked = ref([]); // finding đang chọn để chấp nhận rủi ro hàng loạt (D-114)
       const anomGroupKey = (g) => g.host + '|' + g.shadower_fp;
@@ -589,6 +589,7 @@
           API.request('GET', '/api/anomalies/by-shadower', { query: { batch: currentBatchId.value } })
         ]);
         anomShadowerData.groups = sh.groups || [];
+        anomShadowerData.total_groups = sh.total_groups || 0;
         anomShadowerData.unreachable_chains = sh.unreachable_chains || [];
       };
       // Phím ↑↓ đổi finding đang chọn ở chế độ Theo finding (D-113).
@@ -786,7 +787,8 @@
       const ingestState = reactive({
         statusFilter: 'error', errorType: '', serverQ: '', page: 1, total: 0, files: [], errorTypes: [], selectedIds: [],
         batchFiles: 0, batchErrors: 0, loadingFiles: false,
-        uploadedCount: 0, uploading: false, ipInput: '', generatedScript: ''
+        uploadedCount: 0, uploading: false, ipInput: '', generatedScript: '',
+        pendingBatch: ''   // đợt vừa tải lên, chưa đóng (API /api/batches chỉ trả đợt đã hoàn tất)
       });
       // ingestStatusOptions là các trạng thái cho bộ lọc: "Chỉ lỗi" (mặc định), "Tất cả" và từng trạng thái đơn lẻ.
       const ingestStatusOptions = [{ value: 'error', label: 'Chỉ lỗi (mặc định)' }, { value: 'all', label: 'Tất cả file' }]
@@ -827,6 +829,25 @@
       const loadIngestDebounced = () => { clearTimeout(ingestTimer); ingestTimer = setTimeout(() => loadIngest(), 300); };
       // selectBatch chuyển sang xem đợt khác trong trang Nạp dữ liệu.
       const selectIngestBatch = async (id) => { currentBatchId.value = id; ingestState.errorType = ''; await loadIngest(); };
+      // watchPendingBatch hỏi lại mỗi 3 giây (khi đang ở trang Nạp dữ liệu) cho tới khi đợt vừa tải lên đóng xong,
+      // để danh sách đợt và tiến độ tự cập nhật mà không cần tải lại trang. Dừng sau 2 giờ hoặc khi rời trang.
+      let pendingTimer = null;
+      const watchPendingBatch = (id) => {
+        clearTimeout(pendingTimer);
+        ingestState.pendingBatch = id;
+        const started = Date.now();
+        const tick = async () => {
+          if (ingestState.pendingBatch !== id) return;
+          if (route.page !== 'ingest' || Date.now() - started > 2 * 3600 * 1000) { ingestState.pendingBatch = ''; return; }
+          try {
+            await loadBatches();
+            if (batches.value.some(b => b.id === id)) { ingestState.pendingBatch = ''; currentBatchId.value = id; notify(`Đợt ${id} đã đóng xong`); await loadIngest(); return; }
+            await loadIngestProgress();
+          } catch (_) { /* lỗi mạng tạm thời: thử lại ở lần sau */ }
+          pendingTimer = setTimeout(tick, 3000);
+        };
+        pendingTimer = setTimeout(tick, 3000);
+      };
       // onFolderSelect gửi mọi file của thư mục chọn trong một request multipart (D-216) rồi chuyển sang đợt mới.
       const onFolderSelect = async (ev) => {
         const files = Array.from(ev.target.files || []);
@@ -841,6 +862,7 @@
           await loadBatches();
           currentBatchId.value = res.batch_id;
           await loadIngest();
+          watchPendingBatch(res.batch_id);
         } catch (err) { notify(err.message, 'err'); }
         finally { ingestState.uploading = false; ev.target.value = ''; }
       };

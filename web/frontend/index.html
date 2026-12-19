@@ -982,6 +982,7 @@
 
                 <!-- ===== Chế độ Theo rule che: mỗi dòng một rule che chính, mở ra thấy finding con ===== -->
                 <template v-else>
+                  <p v-if="anomShadowerData.total_groups > anomGroups.length" class="text-xs text-[var(--muted)]">Hiển thị {{ anomGroups.length.toLocaleString('vi') }} / {{ anomShadowerData.total_groups.toLocaleString('vi') }} nhóm rule che lớn nhất. Lọc theo host ở chế độ Theo finding để xem nhóm nhỏ hơn.</p>
                   <div v-for="grp in anomGroups" :key="anomGroupKey(grp)" class="ui-card overflow-hidden">
                     <div class="p-4 bg-[var(--surface-2)] space-y-2 cursor-pointer" @click="toggleAnomGroup(grp)">
                       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1007,6 +1008,7 @@
                         </tr>
                       </tbody>
                     </table>
+                    <p v-if="anomOpen.includes(anomGroupKey(grp)) && grp.count > grp.findings.length" class="px-4 py-2 text-xs text-[var(--muted)] border-t border-[var(--border)]">Hiện {{ grp.findings.length }} / {{ grp.count }} finding nặng nhất của nhóm.</p>
                   </div>
                   <div v-if="!anomGroups.length" class="ui-card"><empty-state></empty-state></div>
 
@@ -1289,7 +1291,8 @@
                   <!-- Danh sách đợt (D-195): chọn đợt để xem file -->
                   <div class="lg:col-span-6 ui-card p-5 space-y-3">
                     <div class="font-bold text-sm">Các đợt đã nạp</div>
-                    <div v-if="!batches.length" class="text-xs text-[var(--muted)]">Chưa có đợt nào. Tải một thư mục snapshot để tạo đợt đầu tiên.</div>
+                    <div v-if="ingestState.pendingBatch" class="text-xs flex items-center gap-2 text-[var(--accent)]"><span class="animate-pulse">●</span> Đợt <span class="font-mono font-bold">{{ ingestState.pendingBatch }}</span> đang nạp và đánh giá: {{ ingestState.batchFiles }} file. Danh sách tự cập nhật khi đợt đóng.</div>
+                    <div v-if="!batches.length && !ingestState.pendingBatch" class="text-xs text-[var(--muted)]">Chưa có đợt nào. Tải một thư mục snapshot để tạo đợt đầu tiên.</div>
                     <div v-else class="max-h-44 overflow-auto">
                       <table class="data-grid">
                         <thead><tr><th>Đợt</th><th>Hoàn tất</th><th>Số host</th></tr></thead>

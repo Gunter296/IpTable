@@ -904,8 +904,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [groups, unreachable_chains]
+                required: [groups, total_groups, unreachable_chains]
                 properties:
+                  total_groups:
+                    type: integer
+                    description: Tổng số nhóm (host, rule che); groups chỉ chứa tối đa 300 nhóm lớn nhất, mỗi nhóm tối đa 20 finding nặng nhất (D-280).
                   groups:
                     type: array
                     items:
