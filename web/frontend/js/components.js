@@ -493,6 +493,19 @@ window.FWA_COMPONENTS = (function () {
       const activeInspector = computed(() => hovered.value || pinned.value);
       let cy = null;
 
+      // hostName lấy tên host từ nhãn nút ("tên\nIP"); nút dải mạng trả về id.
+      const hostName = (d) => d.kind === 'host' ? String(d.label || d.id).split('\n')[0] : d.id;
+      // isCenter cho biết nút là host trung tâm (centerHost có thể là tên hoặc IP).
+      const isCenter = (d) => d.kind === 'host' && (d.ip === props.centerHost || hostName(d) === props.centerHost);
+      // centerValue chuẩn hoá centerHost về tên host trong danh sách để ô chọn luôn khớp một option.
+      const centerValue = computed(() => {
+        const h = props.hostList.find(x => x.host === props.centerHost || x.ip === props.centerHost);
+        return h ? h.host : props.centerHost;
+      });
+      // hostChoices là danh sách host cho ô chọn; thêm host hiện tại nếu nằm ngoài 200 host đầu.
+      const hostChoices = computed(() => props.hostList.some(h => h.host === centerValue.value) || !centerValue.value
+        ? props.hostList : [{ host: centerValue.value }, ...props.hostList]);
+
       const buildStyle = () => {
         const txt = props.dark ? '#F1F5F9' : '#0F172A';
         const bgLbl = props.dark ? '#121826' : '#FFFFFF';
@@ -510,6 +523,8 @@ window.FWA_COMPONENTS = (function () {
               'border-width': 3, 'border-color': bgLbl
             }
           },
+          // Host trung tâm: viền accent dày để nhận ra điểm bắt đầu của lân cận (D-206).
+          { selector: 'node.center', style: { 'border-width': 5, 'border-color': props.dark ? '#38BDF8' : '#4F46E5' } },
           {
             // Task 9: Network range node (`kind: range`) drawn as gray rectangle!
             selector: 'node[kind = "range"]',
@@ -546,7 +561,7 @@ window.FWA_COMPONENTS = (function () {
         if (!cyRef.value || !window.cytoscape) return;
         if (cy) cy.destroy();
         const elements = [
-          ...props.nodes.map(n => ({ data: { ...n } })),
+          ...props.nodes.map(n => ({ data: { ...n }, classes: isCenter(n) ? 'center' : '' })),
           ...props.edges.map(e => ({ data: { ...e } }))
         ];
         cy = window.cytoscape({
@@ -599,10 +614,10 @@ window.FWA_COMPONENTS = (function () {
       const fitGraph = () => cy && cy.fit(undefined, 54);
 
       onMounted(() => nextTick(mountCy));
-      watch(() => [props.nodes, props.edges, props.dark], () => nextTick(mountCy), { deep: true });
+      watch(() => [props.nodes, props.edges, props.dark, props.centerHost], () => nextTick(mountCy), { deep: true });
       onUnmounted(() => cy && cy.destroy());
 
-      return { cyRef, layoutName, pinned, activeInspector, runLayout, zoomBy, fitGraph };
+      return { cyRef, layoutName, pinned, activeInspector, runLayout, zoomBy, fitGraph, hostName, centerValue, hostChoices };
     },
     template: `
       <div class="canvas-stage">
@@ -626,8 +641,8 @@ window.FWA_COMPONENTS = (function () {
           <div class="grid grid-cols-3 gap-2">
             <div class="col-span-2">
               <label class="block text-[10px] font-bold text-[var(--muted)] mb-1">Host trung tâm</label>
-              <select :value="centerHost" @change="$emit('update:centerHost', $event.target.value)" class="ui-input w-full !py-1 !px-2 text-xs font-mono">
-                <option v-for="h in hostList" :key="h.host" :value="h.host">{{ h.host }}</option>
+              <select :value="centerValue" @change="$emit('update:centerHost', $event.target.value)" class="ui-input w-full !py-1 !px-2 text-xs font-mono">
+                <option v-for="h in hostChoices" :key="h.host" :value="h.host">{{ h.host }}</option>
               </select>
             </div>
             <div>
@@ -672,7 +687,7 @@ window.FWA_COMPONENTS = (function () {
             <template v-if="activeInspector.kind === 'node'">
               <div class="flex items-start justify-between gap-2">
                 <div>
-                  <div class="font-bold text-sm">{{ activeInspector.data.id }}</div>
+                  <div class="font-bold text-sm">{{ activeInspector.data.kind === 'range' ? 'Dải mạng' : hostName(activeInspector.data) }}</div>
                   <div class="font-mono text-xs text-[var(--muted)]">
                     {{ activeInspector.data.ip }} · {{ (activeInspector.data.labels || []).join(', ') }}
                   </div>
@@ -702,6 +717,8 @@ window.FWA_COMPONENTS = (function () {
                 <div class="font-mono font-bold">{{ activeInspector.data.source }} → {{ activeInspector.data.target }}</div>
                 <div class="flex justify-between"><span class="text-[var(--muted)]">Proto/Port</span><span class="font-mono font-bold">{{ activeInspector.data.label }}</span></div>
                 <div class="flex justify-between"><span class="text-[var(--muted)]">Severity cạnh</span><severity-pill :value="activeInspector.data.severity || ''"></severity-pill></div>
+                <div class="flex justify-between"><span class="text-[var(--muted)]">Hiệu lực</span><span class="font-mono font-bold">{{ activeInspector.data.effectiveness || '—' }}</span></div>
+                <div v-if="activeInspector.data.rule_fp" class="flex justify-between"><span class="text-[var(--muted)]">Rule</span><span class="font-mono">{{ String(activeInspector.data.rule_fp).slice(0, 12) }}</span></div>
                 <div class="flex justify-between"><span class="text-[var(--muted)]">Qua NAT</span><span>{{ activeInspector.data.nat ? 'Có (nét đứt)' : 'Không' }}</span></div>
               </div>
             </template>
@@ -753,10 +770,19 @@ window.FWA_COMPONENTS = (function () {
           cam.zoom = 1.55;
           cam.x = -c.cx * cam.zoom;
           cam.y = -c.cy * cam.zoom;
-        } else {
-          cam.x = 0; cam.y = 0; cam.zoom = 0.78;
-        }
+        } else fitAll();
         requestAnimationFrame(draw);
+      };
+
+      // fitAll đặt camera để thấy trọn mọi cụm theo toạ độ bố cục tính sẵn (thay vì zoom cố định).
+      const fitAll = () => {
+        const cs = visibleClusters.value, cvs = canvasRef.value;
+        if (!cs.length || !cvs) { cam.x = 0; cam.y = 0; cam.zoom = 0.78; return; }
+        const r = cvs.parentElement.getBoundingClientRect();
+        const x0 = Math.min(...cs.map(c => c.cx - c.r - 16)), x1 = Math.max(...cs.map(c => c.cx + c.r + 16));
+        const y0 = Math.min(...cs.map(c => c.cy - c.r - 16)), y1 = Math.max(...cs.map(c => c.cy + c.r + 16));
+        cam.zoom = Math.min(8, Math.max(0.05, Math.min(r.width / (x1 - x0), r.height / (y1 - y0)) * 0.9));
+        cam.x = -((x0 + x1) / 2) * cam.zoom; cam.y = -((y0 + y1) / 2) * cam.zoom;
       };
 
       const draw = () => {
@@ -780,14 +806,14 @@ window.FWA_COMPONENTS = (function () {
         // Draw edges
         ctx.lineWidth = 0.7 / cam.zoom;
         const nodeMap = new Map();
-        for (let i = 0; i < 650 && i < nodes.length; i++) nodeMap.set(nodes[i].id, nodes[i]);
+        for (const n of nodes) nodeMap.set(n.id, n);
         for (const e of (props.graphData.edges || [])) {
-          if (props.onlyHigh && !e.severity) continue;
+          if (props.onlyHigh && e.severity !== 'High' && e.severity !== 'Critical') continue;
           const a = nodeMap.get(e.source);
           const b = nodeMap.get(e.target);
           if (!a || !b) continue;
           if (filterCluster && a.cluster !== filterCluster && b.cluster !== filterCluster) continue;
-          ctx.strokeStyle = e.severity ? 'rgba(225,29,72,0.34)' : (props.dark ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.14)');
+          ctx.strokeStyle = (e.severity === 'High' || e.severity === 'Critical') ? 'rgba(225,29,72,0.34)' : (props.dark ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.14)');
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
@@ -924,7 +950,7 @@ window.FWA_COMPONENTS = (function () {
       const onWheel = (e) => {
         e.preventDefault();
         const factor = e.deltaY < 0 ? 1.18 : 0.85;
-        cam.zoom = Math.min(8, Math.max(0.4, cam.zoom * factor));
+        cam.zoom = Math.min(8, Math.max(0.05, cam.zoom * factor));
         requestAnimationFrame(draw);
       };
       const onDown = (e) => { dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY; };
@@ -970,11 +996,12 @@ window.FWA_COMPONENTS = (function () {
         requestAnimationFrame(draw);
       };
 
-      const zoomBy = (f) => { cam.zoom = Math.min(8, Math.max(0.4, cam.zoom * f)); requestAnimationFrame(draw); };
+      const zoomBy = (f) => { cam.zoom = Math.min(8, Math.max(0.05, cam.zoom * f)); requestAnimationFrame(draw); };
       const resetCam = () => focusCluster(activeCluster.value);
 
-      onMounted(() => { nextTick(draw); window.addEventListener('resize', draw); });
-      watch(() => [props.graphData, props.onlyHigh, props.dark], () => nextTick(draw));
+      onMounted(() => { nextTick(() => { if (!activeCluster.value) fitAll(); draw(); }); window.addEventListener('resize', draw); });
+      watch(() => props.graphData, () => nextTick(() => { if (!activeCluster.value) fitAll(); draw(); }));
+      watch(() => [props.onlyHigh, props.dark], () => nextTick(draw));
       onUnmounted(() => window.removeEventListener('resize', draw));
 
       return {
@@ -1002,9 +1029,9 @@ window.FWA_COMPONENTS = (function () {
               {{ activeCluster ? ('Cụm ' + activeCluster) : ('Toàn cảnh ' + (graphData.total_nodes || 0).toLocaleString('vi') + ' Server') }}
             </span>
             <button v-if="activeCluster" @click="focusCluster(null)" class="ui-btn !py-0.5 !px-2 !text-[11px] text-[var(--accent)]">
-              ← Toàn cảnh 5 cụm
+              ← Toàn cảnh {{ visibleClusters.length }} cụm
             </button>
-            <span v-else class="ui-badge b-accent font-mono">5 cụm</span>
+            <span v-else class="ui-badge b-accent font-mono">{{ visibleClusters.length }} cụm</span>
           </div>
 
           <p class="text-[11px] text-[var(--muted)] leading-relaxed">
@@ -1056,10 +1083,10 @@ window.FWA_COMPONENTS = (function () {
             <div class="p-2 rounded-xl bg-[var(--surface-2)]"><div class="text-[var(--muted)]">Rules</div><div class="font-bold">{{ selected.rules }}</div></div>
           </div>
           <div class="flex gap-2">
-            <button @click="$emit('open-neighborhood', selected.named ? selected.id : 'ctl-hn-01')" class="ui-btn ui-btn-primary flex-1">
+            <button @click="$emit('open-neighborhood', selected.id)" class="ui-btn ui-btn-primary flex-1">
               Mở lân cận
             </button>
-            <button @click="$emit('open-host', selected.named ? selected.id : 'ctl-hn-01')" class="ui-btn">Chi tiết</button>
+            <button @click="$emit('open-host', selected.id)" class="ui-btn">Chi tiết</button>
           </div>
         </div>
 
