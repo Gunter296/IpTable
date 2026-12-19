@@ -752,6 +752,8 @@ window.FWA_COMPONENTS = (function () {
       let lastX = 0, lastY = 0;
 
       const visibleClusters = computed(() => props.graphData?.clusters || []);
+      // namedServerCount: số server thật (nút có tên host) — các nút còn lại là dải mạng/IP ngoài.
+      const namedServerCount = computed(() => (props.graphData?.nodes || []).filter(n => n.named).length);
       const currentClusterObj = computed(() => visibleClusters.value.find(c => c.name === activeCluster.value) || null);
       const clusterTopHosts = computed(() => {
         if (!activeCluster.value || !props.graphData?.nodes) return [];
@@ -863,8 +865,9 @@ window.FWA_COMPONENTS = (function () {
 
         // LEVEL 1: Crisp Cluster Name Badges (ZERO overlapping node text!)
         if (!filterCluster) {
+          const placed = []; // khung nhãn đã vẽ: cụm có tâm gần nhau thì đẩy nhãn sau xuống dưới để không đè chữ
           for (const c of visibleClusters.value) {
-            const label = `${c.name} (${c.totalNodes.toLocaleString('vi')})`;
+            const label = `${c.name} (${(c.count ?? 0).toLocaleString('vi')})`; // count = số nút của cụm; totalNodes là tổng toàn đồ thị
             const sub = `${c.highCount} High · Nhấn để mở cụm`;
             const fs = 13 / cam.zoom;
             const fsSub = 10 / cam.zoom;
@@ -872,7 +875,9 @@ window.FWA_COMPONENTS = (function () {
             const w = Math.max(ctx.measureText(label).width, 130 / cam.zoom) + 22 / cam.zoom;
             const h = 38 / cam.zoom;
             const bx = c.cx - w / 2;
-            const by = c.cy - h / 2;
+            let by = c.cy - h / 2;
+            while (placed.some(r => bx < r.x + r.w && r.x < bx + w && by < r.y + r.h && r.y < by + h)) by += h + 6 / cam.zoom;
+            placed.push({ x: bx, y: by, w, h });
             ctx.fillStyle = props.dark ? 'rgba(18, 24, 38, 0.92)' : 'rgba(255, 255, 255, 0.94)';
             ctx.strokeStyle = props.dark ? 'rgba(148, 163, 184, 0.35)' : 'rgba(15, 23, 42, 0.16)';
             ctx.lineWidth = 1.2 / cam.zoom;
@@ -1005,7 +1010,7 @@ window.FWA_COMPONENTS = (function () {
       onUnmounted(() => window.removeEventListener('resize', draw));
 
       return {
-        canvasRef, activeCluster, visibleClusters, currentClusterObj, clusterTopHosts,
+        canvasRef, activeCluster, visibleClusters, currentClusterObj, namedServerCount, clusterTopHosts,
         selected, cam, focusCluster, onWheel, onDown, onMove, onUp, onClick, zoomBy, resetCam
       };
     },
@@ -1026,7 +1031,7 @@ window.FWA_COMPONENTS = (function () {
         <div class="ui-glass absolute top-4 left-4 z-10 rounded-2xl p-3.5 w-76 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold">
-              {{ activeCluster ? ('Cụm ' + activeCluster) : ('Toàn cảnh ' + (graphData.total_nodes || 0).toLocaleString('vi') + ' Server') }}
+              {{ activeCluster ? ('Cụm ' + activeCluster) : ('Toàn cảnh ' + namedServerCount.toLocaleString('vi') + ' server · ' + (graphData.total_nodes || 0).toLocaleString('vi') + ' nút') }}
             </span>
             <button v-if="activeCluster" @click="focusCluster(null)" class="ui-btn !py-0.5 !px-2 !text-[11px] text-[var(--accent)]">
               ← Toàn cảnh {{ visibleClusters.length }} cụm
@@ -1036,7 +1041,7 @@ window.FWA_COMPONENTS = (function () {
 
           <p class="text-[11px] text-[var(--muted)] leading-relaxed">
             {{ activeCluster
-              ? 'Đang xem riêng cụm ' + activeCluster + ' (' + (currentClusterObj?.totalNodes || 0).toLocaleString('vi') + ' server). Rê chuột vào điểm để xem tên mà không bị chồng chữ.'
+              ? 'Đang xem riêng cụm ' + activeCluster + ' (' + (currentClusterObj?.count || 0).toLocaleString('vi') + ' nút). Rê chuột vào điểm để xem tên mà không bị chồng chữ.'
               : 'Nhấn trực tiếp vào 1 cụm trên bản đồ (hoặc chọn bên dưới) để mở toàn cảnh cụm đó.' }}
           </p>
 
@@ -1048,7 +1053,7 @@ window.FWA_COMPONENTS = (function () {
               @click="focusCluster(activeCluster === c.name ? null : c.name)"
               class="query-chip !text-[11px]"
               :class="{ '!bg-[var(--accent)] !text-[var(--accent-fg)] !border-transparent': activeCluster === c.name }">
-              {{ c.name }} ({{ c.highCount }})
+              {{ c.name }} ({{ c.count }} nút · {{ c.highCount }} High)
             </button>
           </div>
 

@@ -42,7 +42,7 @@ var tabDefs = map[string][]blockDef{
 	"sshd": {{"SSHD hiệu lực & login.defs", []string{"Nhóm", "Khoá", "Giá trị"},
 		`SELECT section_code, key, coalesce(value,'') FROM host_kv WHERE ` + kvScope("'SSHD_EFFECTIVE','LOGIN_DEFS'") + ` ORDER BY section_code, key`}},
 	"interfaces": {{"Interface", []string{"Tên", "Trạng thái", "Loại", "Địa chỉ", "MAC", "MTU"},
-		`SELECT name, coalesce(state,''), coalesce(kind,''), coalesce(addrs::text,''), coalesce(mac,''), coalesce(mtu::text,'') FROM net_interface WHERE ` + t2Scope + ` ORDER BY name`}},
+		`SELECT name, coalesce(state,''), coalesce(kind,''), coalesce((SELECT string_agg(coalesce(a->>'cidr', a::text), ', ') FROM jsonb_array_elements(CASE WHEN jsonb_typeof(addrs)='array' THEN addrs ELSE '[]'::jsonb END) a), addrs::text, ''), coalesce(mac,''), coalesce(mtu::text,'') FROM net_interface WHERE ` + t2Scope + ` ORDER BY name`}},
 	"routes": {{"Route", []string{"Family", "Bảng", "Đích", "Gateway", "Dev", "Metric"},
 		`SELECT coalesce(family,''), coalesce(table_name,''), coalesce(dst,''), coalesce(gateway,''), coalesce(dev,''), coalesce(metric::text,'') FROM route WHERE ` + t2Scope + ` ORDER BY dst`}},
 	"iprules": {{"Policy routing (ip rule)", []string{"Family", "Ưu tiên", "From", "To", "Fwmark", "Iif", "Bảng"},

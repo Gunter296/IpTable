@@ -1179,6 +1179,9 @@
       const onHashChange = () => {
         const n = parseHash();
         route.page = n.page; route.param = n.param; route.sub = n.sub; route.query = n.query;
+        // Đổi trang (vd. nút Back) thì đóng hộp thoại của trang cũ để lớp phủ không chặn trang mới; giữ hộp mật khẩu tạm (chỉ hiện một lần).
+        usersState.addOpen = false; rowModal.open = false; excModal.open = false;
+        if (confirmDlg.open) answerConfirm(false);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         loadCurrentPage();
       };
