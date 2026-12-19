@@ -18,6 +18,7 @@
       HistoryStrip: C.HistoryStrip,
       EvidenceView: C.EvidenceView,
       ExceptionModal: C.ExceptionModal,
+      FindingInspector: C.FindingInspector,
       EChartBox: C.EChartBox,
       NeighborhoodGraph: C.NeighborhoodGraph,
       OverviewGraph20k: C.OverviewGraph20k
@@ -519,14 +520,47 @@
       let hoverTimer = null;
       const hoverFinding = (k) => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => { findState.selectedKey = k; }, 45); };
 
-      const anomViewMode = ref('by-shadower'); // 'by-shadower' | 'list'
+      // Anomaly (D-105, D-112): mặc định "Theo finding"; "Theo rule che" gom theo rule che chính.
+      const ANOM_POLICIES = ['SHADOWED', 'DEAD-AFTER-DROP', 'REDUNDANT', 'DUPLICATE'];
+      const SEV_RANK = { Critical: 5, High: 4, Medium: 3, Low: 2, Info: 1 };
+      const anomViewMode = ref('by-finding'); // 'by-finding' | 'by-shadower'
       const anomShadowerData = reactive({ groups: [], unreachable_chains: [] });
-      const loadAnomaly = async () => {
-        await loadFindings('anomaly');
-        const sh = await API.request('GET', '/api/anomalies/by-shadower', { query: { batch: currentBatchId.value } });
-        anomShadowerData.groups = sh.groups;
-        anomShadowerData.unreachable_chains = sh.unreachable_chains;
+      const anomOpen = ref([]);    // khoá nhóm rule che đang mở: "host|shadower_fp"
+      const anomChecked = ref([]); // finding đang chọn để chấp nhận rủi ro hàng loạt (D-114)
+      const anomGroupKey = (g) => g.host + '|' + g.shadower_fp;
+      // Nhóm rule che kèm severity cao nhất trong nhóm (D-112).
+      const anomGroups = computed(() => anomShadowerData.groups.map(g => ({
+        ...g,
+        topSeverity: g.findings.reduce((m, f) => (SEV_RANK[f.severity] || 0) > (SEV_RANK[m] || 0) ? f.severity : m, 'Info')
+      })));
+      const toggleAnomGroup = (g) => {
+        const k = anomGroupKey(g);
+        anomOpen.value = anomOpen.value.includes(k) ? anomOpen.value.filter(x => x !== k) : [...anomOpen.value, k];
       };
+      const loadAnomaly = async (keepPage = false) => {
+        // Bộ lọc dùng chung với Findings; mã policy ngoài 4 mã Anomaly sẽ làm trang trống nên bỏ.
+        if (findState.policy && !ANOM_POLICIES.includes(findState.policy)) findState.policy = '';
+        anomChecked.value = [];
+        const [, sh] = await Promise.all([
+          loadFindings('anomaly', keepPage),
+          API.request('GET', '/api/anomalies/by-shadower', { query: { batch: currentBatchId.value } })
+        ]);
+        anomShadowerData.groups = sh.groups || [];
+        anomShadowerData.unreachable_chains = sh.unreachable_chains || [];
+      };
+      // Phím ↑↓ đổi finding đang chọn ở chế độ Theo finding (D-113).
+      const anomKeyNav = (e) => {
+        if (route.page !== 'anomaly' || anomViewMode.value !== 'by-finding' || !findState.items.length) return;
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        const i = findState.items.findIndex(f => f.key === findState.selectedKey);
+        const n = Math.min(findState.items.length - 1, Math.max(0, i + d));
+        findState.selectedKey = findState.items[n].key;
+      };
+      onMounted(() => window.addEventListener('keydown', anomKeyNav));
+      onUnmounted(() => window.removeEventListener('keydown', anomKeyNav));
 
       const exceptionsList = ref([]);
       const excPage = reactive({ page: 1, total: 0 });
@@ -1046,7 +1080,7 @@
         PAGE_SIZE, pageOf, excPage, confirmDlg, answerConfirm,
         findState, catalogByGroup, loadFindings, activeFinding, findingCounts, hoverFinding,
         openFindingWithHighlight, onFindingRowEnter, onFindingRowLeave,
-        anomViewMode, anomShadowerData,
+        anomViewMode, anomShadowerData, anomGroups, anomOpen, anomChecked, anomGroupKey, toggleAnomGroup, loadAnomaly, ANOM_POLICIES,
         exceptionsList, excModal, openExceptionModal, loadExceptions, revokeException,
         searchState, runRuleSearch, searchChartOpt,
         forensicState, ohost, runForensic, drillForensicHost, fmtNat, fmtOnHost, fmtRecentFile, fmtFlow, fmtVerdict,

@@ -411,6 +411,42 @@ window.FWA_COMPONENTS = (function () {
   };
 
   /* ---------- 11. EChartBox ---------- */
+  /* FindingInspector: khung chi tiết một finding (bên phải bố cục chia đôi, D-113). Chỉ phát sự kiện, không tự gọi API. */
+  const FindingInspector = {
+    components: { SeverityPill, EvidenceView, HistoryStrip },
+    props: { finding: Object, isAdmin: Boolean, isLatestBatch: { type: Boolean, default: true } },
+    emits: ['full', 'secondary', 'except', 'open-rule', 'open-host'],
+    template: `
+      <aside class="ui-card inspector-sticky p-5">
+        <div :key="finding.key" class="inspector-body space-y-4">
+          <div v-if="!isLatestBatch && finding.past_note" class="p-2.5 rounded-xl b-med text-xs font-semibold">Đợt cũ: {{ finding.past_note }}</div>
+          <div class="flex items-start justify-between gap-2 pb-3 border-b border-[var(--border)]">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <severity-pill :value="finding.severity"></severity-pill>
+                <span class="font-mono font-extrabold text-sm">{{ finding.policy }}</span>
+                <span class="font-mono text-xs text-[var(--muted)]">({{ finding.key }})</span>
+              </div>
+              <h3 class="text-sm font-bold mt-1.5 leading-snug">{{ finding.title }}</h3>
+            </div>
+            <button @click="$emit('full')" class="ui-btn !py-1 !px-2.5 text-xs shrink-0">Xem đủ</button>
+          </div>
+          <evidence-view :items="finding.evidence"></evidence-view>
+          <div v-if="finding.secondary && finding.secondary.length" class="p-3 rounded-xl bg-[var(--surface-2)] flex items-center justify-between text-xs">
+            <span>Có <strong>{{ finding.secondary.length }}</strong> finding phụ đi kèm</span>
+            <button @click="$emit('secondary', finding.secondary)" class="text-[var(--accent)] font-bold hover:underline cursor-pointer">Xem finding phụ</button>
+          </div>
+          <history-strip :cells="finding.history.cells" :events="finding.history.events"></history-strip>
+          <div class="flex flex-wrap gap-2 pt-2 border-t border-[var(--border)]">
+            <button v-if="isAdmin && !finding.whitelisted" @click="$emit('except', [finding.key])" class="ui-btn ui-btn-primary">Chấp nhận rủi ro…</button>
+            <button @click="$emit('open-rule', finding)" class="ui-btn">Chi tiết Rule</button>
+            <button @click="$emit('open-host', finding)" class="ui-btn">Mở Host</button>
+          </div>
+        </div>
+      </aside>
+    `
+  };
+
   const EChartBox = {
     props: { option: { type: Object, required: true }, height: { type: String, default: '240px' } },
     template: `<div ref="el" :style="{ height }" class="w-full"></div>`,
@@ -1047,7 +1083,7 @@ window.FWA_COMPONENTS = (function () {
 
   return {
     AppIcon, SeverityPill, StatusPill, ErrorState, EmptyState, Pager,
-    QueryBox, HistoryStrip, EvidenceView, ExceptionModal,
+    QueryBox, HistoryStrip, EvidenceView, ExceptionModal, FindingInspector,
     EChartBox, NeighborhoodGraph, OverviewGraph20k
   };
 })();

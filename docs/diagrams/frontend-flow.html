@@ -49,7 +49,7 @@
     <tr><td>Tổng quan</td><td><code>GET /api/batches/{id}/summary</code></td><td>Dashboard (KPI, phân bổ hạng, xu hướng, top host)</td></tr>
     <tr><td>Host</td><td><code>GET /api/hosts</code></td><td>Danh sách host, palette, chọn host ở Forensic/Graph/Diff</td></tr>
     <tr><td>Finding</td><td><code>GET /api/findings</code></td><td>Findings, tổng quan host, biểu đồ policy</td></tr>
-    <tr><td>Anomaly</td><td><code>GET /api/anomalies/by-shadower</code></td><td>Anomaly, cây chain unreachable</td></tr>
+    <tr><td>Anomaly</td><td><code>GET /api/findings?group=anomaly</code> + <code>GET /api/anomalies/by-shadower</code> (song song, <code>loadAnomaly</code>)</td><td>Anomaly (D-272): mặc định "Theo finding" chia đôi + <code>finding-inspector</code>, chọn nhiều → ngoại lệ; "Theo rule che" mở/đóng, severity cao nhất; "Chain không được gọi"</td></tr>
     <tr><td>Whitelist</td><td><code>GET /api/exceptions</code></td><td>Whitelist</td></tr>
     <tr><td>Cấu hình rủi ro</td><td><code>GET /api/risk-config</code></td><td>Cấu hình rủi ro, cổng nhạy cảm</td></tr>
     <tr><td>Vận hành <span class="tag">operator+</span></td><td><code>GET /api/ops/events</code>, <code>/api/ops/status</code></td><td>Giám sát, chuông cảnh báo; nút "Chi tiết" mở kind, đợt, host, raw payload (D-259); chỉ sự kiện High/Medium có nút Xác nhận, worker hiện việc/24h, đĩa inbox đổi màu ≥80%/90% (D-271)</td></tr>
