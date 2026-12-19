@@ -354,6 +354,7 @@
                     <h3 class="text-sm font-bold">Top 10 Host điểm rủi ro cao nhất</h3>
                     <button @click="go('hosts')" class="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer">Mở danh sách toàn bộ host →</button>
                   </div>
+                  <p class="px-5 py-1.5 text-[11px] text-[var(--muted)] border-b border-[var(--border)]">Điểm và cột Critical/High tính cả finding phụ đi kèm; trang Findings chỉ liệt kê finding chính nên số có thể nhỏ hơn (D-279).</p>
                   <div class="overflow-x-auto">
                     <table class="data-grid">
                       <thead><tr><th>Host</th><th>IP</th><th>Điểm & Hạng</th><th>Critical</th><th>High</th><th>Nhãn</th><th>Snapshot</th></tr></thead>
@@ -416,6 +417,7 @@
                     <button v-if="hostsFiltered" @click="clearHostFilter" class="ui-btn text-xs">Xoá lọc</button>
                     <span class="ml-auto text-xs text-[var(--muted)] tabular-nums">Hiển thị <strong>{{ hostsRange }}</strong> / {{ hostsState.total.toLocaleString('vi') }} host</span>
                   </div>
+                  <p class="px-5 py-1.5 text-[11px] text-[var(--muted)] border-b border-[var(--border)]">Điểm và cột Critical/High tính cả finding phụ đi kèm; trang Findings chỉ liệt kê finding chính nên số có thể nhỏ hơn (D-279).</p>
 
                   <div class="overflow-x-auto">
                     <table class="data-grid">
