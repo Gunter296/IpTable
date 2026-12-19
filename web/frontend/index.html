@@ -1068,8 +1068,8 @@
                   <div class="lg:col-span-6 ui-card p-5 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-[var(--surface-2)]">
                       <div class="flex items-center gap-2">
-                        <status-pill :value="forensicState.result.verdict"></status-pill>
-                        <span v-if="forensicState.result.nat" class="ui-badge b-med font-mono">{{ forensicState.result.nat }}</span>
+                        <status-pill :value="fmtVerdict(forensicState.result.verdict)"></status-pill>
+                        <span v-if="fmtNat(forensicState.result.nat)" class="ui-badge b-med font-mono">{{ fmtNat(forensicState.result.nat) }}</span>
                       </div>
                       <span class="text-xs font-semibold">
                         Độ tin cậy:
@@ -1077,7 +1077,7 @@
                       </span>
                     </div>
                     <div class="text-xs text-[var(--muted)]">
-                      <strong>Lý do độ tin cậy:</strong> {{ forensicState.result.reasons.join('; ') }}
+                      <strong>Lý do độ tin cậy:</strong> {{ (forensicState.result.reasons || []).join('; ') }}
                     </div>
 
                     <div class="space-y-2.5">
@@ -1103,29 +1103,30 @@
                   </div>
 
                   <!-- "Đường đi trên máy" (on_host inventory correlation) -->
-                  <div class="lg:col-span-6 ui-card p-5 space-y-3">
+                  <div v-if="!ohost" class="lg:col-span-6 ui-card p-5 text-xs italic text-[var(--muted)]">Không có dữ liệu inventory để dựng "Đường đi trên máy" (xem lý do độ tin cậy).</div>
+                  <div v-else class="lg:col-span-6 ui-card p-5 space-y-3">
                     <h3 class="text-sm font-bold">Đường đi trên máy (Inventory Correlation)</h3>
                     <dl class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                      <div class="p-3 rounded-xl bg-[var(--surface-2)]"><dt class="text-[var(--muted)]">Interface vào / ra</dt><dd class="font-mono font-bold mt-1">{{ forensicState.result.on_host.iface_in }} → {{ forensicState.result.on_host.iface_out }}</dd></div>
-                      <div class="p-3 rounded-xl bg-[var(--surface-2)]"><dt class="text-[var(--muted)]">Container đích</dt><dd class="font-mono font-bold mt-1">{{ forensicState.result.on_host.container || 'không có trong snapshot' }}</dd></div>
-                      <div class="p-3 rounded-xl bg-[var(--surface-2)]"><dt class="text-[var(--muted)]">Listening Socket</dt><dd class="font-mono font-bold mt-1">{{ forensicState.result.on_host.socket || 'không có trong snapshot' }}</dd></div>
-                      <div class="p-3 rounded-xl bg-[var(--surface-2)]"><dt class="text-[var(--muted)]">Tiến trình (Process)</dt><dd class="font-mono font-bold mt-1">{{ forensicState.result.on_host.process || 'không có trong snapshot' }}</dd></div>
+                      <div class="p-3 rounded-xl bg-[var(--surface-2)]"><dt class="text-[var(--muted)]">Interface vào / ra</dt><dd class="font-mono font-bold mt-1">{{ ohost.iface_in || '—' }} → {{ ohost.iface_out || '—' }}</dd></div>
+                      <div class="p-3 rounded-xl bg-[var(--surface-2)]"><dt class="text-[var(--muted)]">Container đích</dt><dd class="font-mono font-bold mt-1">{{ fmtOnHost('container', ohost.container) || 'không có trong snapshot' }}</dd></div>
+                      <div class="p-3 rounded-xl bg-[var(--surface-2)]"><dt class="text-[var(--muted)]">Listening Socket</dt><dd class="font-mono font-bold mt-1">{{ fmtOnHost('socket', ohost.socket) || 'không có trong snapshot' }}</dd></div>
+                      <div class="p-3 rounded-xl bg-[var(--surface-2)]"><dt class="text-[var(--muted)]">Tiến trình (Process)</dt><dd class="font-mono font-bold mt-1">{{ fmtOnHost('process', ohost.process) || 'không có trong snapshot' }}</dd></div>
                     </dl>
                     <div class="p-3 rounded-xl bg-[var(--surface-2)] text-xs space-y-1">
                       <div class="text-[var(--muted)] font-semibold">Binary / SHA-256 / Package</div>
-                      <div v-if="forensicState.result.on_host.file" class="font-mono">
-                        {{ forensicState.result.on_host.file.exe }} · {{ forensicState.result.on_host.file.pkg }}<br>
-                        <span class="text-[11px] text-[var(--muted)]">sha256: {{ forensicState.result.on_host.file.sha256 }}</span>
+                      <div v-if="ohost.file" class="font-mono">
+                        {{ ohost.file.exe }}<span v-if="ohost.file.pkg"> · {{ ohost.file.pkg }}</span><br>
+                        <span class="text-[11px] text-[var(--muted)]">sha256: {{ ohost.file.sha256 }}</span>
                       </div>
                       <div v-else class="italic text-[var(--muted)]">không có trong snapshot</div>
                     </div>
                     <div class="p-3 rounded-xl bg-[var(--surface-2)] text-xs space-y-1">
                       <div class="text-[var(--muted)] font-semibold">File cấu hình sửa gần đây & Kết nối đã thấy</div>
-                      <div v-if="forensicState.result.on_host.recent_files.length" class="font-mono space-y-0.5">
-                        <div v-for="rf in forensicState.result.on_host.recent_files" :key="rf">• {{ rf }}</div>
+                      <div v-if="(ohost.recent_files || []).length" class="font-mono space-y-0.5">
+                        <div v-for="(rf, i) in (ohost.recent_files || [])" :key="i">• {{ fmtRecentFile(rf) }}</div>
                       </div>
                       <div v-else class="italic text-[var(--muted)]">không có trong snapshot</div>
-                      <div v-for="fl in forensicState.result.on_host.flows" :key="fl" class="font-mono text-[var(--accent)] pt-1">⚡ {{ fl }}</div>
+                      <div v-for="(fl, i) in (ohost.flows || [])" :key="i" class="font-mono text-[var(--accent)] pt-1">⚡ {{ fmtFlow(fl) }}</div>
                     </div>
                   </div>
                 </div>
@@ -1138,7 +1139,7 @@
                     <tbody>
                       <tr v-for="r in pageOf(forensicState.result.rows, forensicState.page)" :key="r.host" @click="drillForensicHost(r.host)" class="row-clk">
                         <td class="font-bold">{{ r.host }} <span class="font-mono text-xs text-[var(--muted)]">({{ r.ip }})</span></td>
-                        <td><status-pill :value="r.verdict"></status-pill> <span v-if="r.nat" class="ui-badge b-med font-mono ml-1">{{ r.nat }}</span></td>
+                        <td><status-pill :value="fmtVerdict(r.verdict)"></status-pill> <span v-if="fmtNat(r.nat)" class="ui-badge b-med font-mono ml-1">{{ fmtNat(r.nat) }}</span></td>
                         <td><status-pill :value="r.confidence" :label="r.confidence === 'full' ? 'Đủ' : 'Partial'"></status-pill></td>
                         <td class="font-mono text-xs">{{ r.deciding_rule }}</td>
                         <td class="text-right"><button @click.stop="go('graph?host=' + r.host)" class="ui-btn !py-1 text-xs">Mở Graph</button></td>
