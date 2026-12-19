@@ -545,8 +545,7 @@
           "port = 22 AND policy = 'PUB-SVC'",
           "severity = 'High' OR severity = 'Critical'",
           "(src = '10.20.0.0/16' OR src = '0.0.0.0/0') AND action != 'DROP'",
-          "host LIKE 'dock-%'",
-          "port = 22; DROP TABLE x" // Demo chip to test SQLi Syntax Rejection!
+          "host LIKE 'dock-%'"
         ],
         items: [], total: 0, page: 1, chart: [], error: null
       });
@@ -559,8 +558,11 @@
           searchState.total = res.total;
           searchState.chart = res.chart;
         } catch (err) {
-          if (err.code === 'query_syntax') searchState.error = { message: err.message, pos: err.pos };
-          else pageError.value = err.message;
+          if (err.code === 'query_syntax') {
+            // Lỗi cú pháp: xoá kết quả cũ để không hiển thị dữ liệu của truy vấn trước dưới thông báo lỗi.
+            searchState.error = { message: err.message, pos: err.pos };
+            searchState.items = []; searchState.total = 0; searchState.chart = [];
+          } else pageError.value = err.message;
         }
       };
       const searchChartOpt = computed(() => {
