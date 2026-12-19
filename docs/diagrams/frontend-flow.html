@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ItableV2 — luồng chạy frontend (D-253)</title>
+<title>ItableV2 — luồng chạy frontend (D-253, gộp các luồng sửa trang D-277)</title>
 <style>
   :root { --bg:#f8fafc; --card:#fff; --bd:#e2e8f0; --tx:#0f172a; --mu:#64748b; --ac:#4f46e5; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --card:#121826; --bd:#263148; --tx:#e5e9f2; --mu:#94a3b8; --ac:#818cf8; } }
@@ -26,7 +26,7 @@
 <body>
 <main>
   <h1>Luồng chạy frontend ItableV2</h1>
-  <p class="sub">Theo D-253, giao diện v1 theo D-260. Frontend là trang tĩnh Vue 3 do <code>itable-web</code> phục vụ; mọi dữ liệu đi qua <code>/api/*</code> (cookie phiên + CSRF).</p>
+  <p class="sub">Theo D-253, giao diện v1 theo D-260; các trang đã sửa theo D-263…D-276, gộp chung một branch theo D-277. Frontend là trang tĩnh Vue 3 do <code>itable-web</code> phục vụ; mọi dữ liệu đi qua <code>/api/*</code> (cookie phiên + CSRF).</p>
 
   <h2>1. Khởi động và đăng nhập</h2>
   <div class="flow">
