@@ -758,17 +758,23 @@
 
                 <!-- Filters -->
                 <div class="ui-card p-3 flex flex-wrap items-center gap-2">
-                  <input v-model="findState.host" @input="loadFindings()" class="ui-input w-48" placeholder="Lọc theo host, tiêu đề...">
+                  <input v-model="findState.host" @input="loadFindings()" class="ui-input w-48" placeholder="Lọc theo host...">
                   <select v-model="findState.severity" @change="loadFindings()" class="ui-input text-xs">
                     <option value="">Mọi Severity</option>
                     <option>Critical</option><option>High</option><option>Medium</option><option>Low</option><option>Info</option>
                   </select>
-                  <select v-model="findState.group" @change="loadFindings()" class="ui-input text-xs">
+                  <select v-model="findState.group" @change="findState.policy = ''; loadFindings()" class="ui-input text-xs">
                     <option value="">Mọi nhóm (4 nhóm)</option>
                     <option value="exposure">exposure</option>
                     <option value="chain_host">chain_host</option>
                     <option value="ops">ops</option>
                     <option value="anomaly">anomaly</option>
+                  </select>
+                  <select v-model="findState.policy" @change="loadFindings()" class="ui-input text-xs">
+                    <option value="">Mọi mã policy</option>
+                    <optgroup v-for="(codes, g) in catalogByGroup" :key="g" :label="g">
+                      <option v-for="c in codes" :key="c" :value="c">{{ c }}</option>
+                    </optgroup>
                   </select>
                   <select v-model="findState.lifecycle" @change="loadFindings()" class="ui-input text-xs">
                     <option value="">Mọi vòng đời</option>
