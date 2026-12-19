@@ -1580,31 +1580,41 @@
                 </div>
 
                 <div class="ui-card overflow-hidden">
-                  <div class="p-3.5 border-b border-[var(--border)] flex flex-wrap gap-2">
-                    <input v-model="auditState.actor" @input="auditState.page=1; loadAudit()" class="ui-input text-xs w-44" placeholder="Lọc người thực hiện...">
-                    <input v-model="auditState.object" @input="auditState.page=1; loadAudit()" class="ui-input text-xs w-52" placeholder="Lọc đối tượng...">
-                    <select v-model="auditState.result" @change="auditState.page=1; loadAudit()" class="ui-input text-xs">
+                  <div class="p-3.5 border-b border-[var(--border)] flex flex-wrap items-center gap-2">
+                    <input v-model="auditState.actor" @input="applyAuditFilter(300)" class="ui-input text-xs w-40" placeholder="Lọc người thực hiện...">
+                    <select v-model="auditState.action" @change="applyAuditFilter()" class="ui-input text-xs">
+                      <option value="">Mọi hành động</option>
+                      <option v-for="x in AUDIT_ACTIONS" :key="x" :value="x">{{ x }}</option>
+                    </select>
+                    <input v-model="auditState.object" @input="applyAuditFilter(300)" class="ui-input text-xs w-44" placeholder="Lọc đối tượng...">
+                    <select v-model="auditState.result" @change="applyAuditFilter()" class="ui-input text-xs">
                       <option value="">Mọi kết quả</option>
                       <option value="ok">OK</option>
                       <option value="denied">Từ chối (denied)</option>
                       <option value="error">Lỗi (error)</option>
                     </select>
+                    <label class="text-xs text-[var(--muted)] flex items-center gap-1">Từ <input type="date" v-model="auditState.from" @change="applyAuditFilter()" class="ui-input text-xs"></label>
+                    <label class="text-xs text-[var(--muted)] flex items-center gap-1">Đến <input type="date" v-model="auditState.to" @change="applyAuditFilter()" class="ui-input text-xs"></label>
+                    <button @click="clearAuditFilter" class="ui-btn text-xs">Xoá lọc</button>
+                    <span class="ml-auto text-xs text-[var(--muted)]">{{ auditState.total }} dòng</span>
                   </div>
+                  <div v-if="auditState.error" class="p-3.5 text-xs font-bold b-high">{{ auditState.error }}</div>
                   <table class="data-grid">
                     <thead><tr><th>Thời gian</th><th>Người · Vai trò</th><th>Hành động</th><th>Đối tượng</th><th>Kết quả</th><th>IP</th></tr></thead>
                     <tbody>
                       <tr v-for="a in auditState.items" :key="a.id">
                         <td class="font-mono text-xs text-[var(--muted)]">{{ a.at }}</td>
-                        <td class="text-xs"><strong class="font-mono">{{ a.actor }}</strong> · <span class="text-[var(--muted)]">{{ a.role }}</span></td>
+                        <td class="text-xs"><strong class="font-mono">{{ a.actor || '(chưa đăng nhập)' }}</strong><template v-if="a.role"> · <span class="text-[var(--muted)]">{{ a.role }}</span></template></td>
                         <td class="font-mono text-xs font-bold">{{ a.action }}</td>
-                        <td class="font-mono text-xs">{{ a.object }}</td>
+                        <td class="font-mono text-xs">{{ a.object || '—' }}</td>
                         <td>
                           <status-pill :value="a.result === 'ok' ? 'OK' : a.result === 'denied' ? 'DENIED' : 'ERROR'" :label="a.result === 'ok' ? 'OK' : a.result === 'denied' ? 'Từ chối' : 'Lỗi'"></status-pill>
                         </td>
-                        <td class="font-mono text-xs">{{ a.ip }}</td>
+                        <td class="font-mono text-xs">{{ a.ip || '—' }}</td>
                       </tr>
                     </tbody>
                   </table>
+                  <empty-state v-if="!auditState.items.length && !auditState.loading && !auditState.error"></empty-state>
                   <pager :page="auditState.page" :page-size="PAGE_SIZE" :total="auditState.total" @update:page="p => { auditState.page = p; loadAudit(); }"></pager>
                 </div>
               </section>

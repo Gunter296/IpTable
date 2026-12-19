@@ -1003,20 +1003,53 @@
         usersState.oneTimeUser = '';
       };
 
-      const auditState = reactive({ items: [], total: 0, page: 1, actor: '', action: '', result: '', object: '' });
-      const loadAudit = async () => {
-        const res = await API.request('GET', '/api/audit', {
-          query: { page: auditState.page, actor: auditState.actor, action: auditState.action, result: auditState.result, object: auditState.object }
-        });
-        auditState.items = res.items;
-        auditState.total = res.total;
+      // AUDIT_ACTIONS: các action server ghi vào audit_log (khớp đúng, D-194) để lọc bằng danh sách chọn.
+      const AUDIT_ACTIONS = ['login', 'logout', 'change_password', 'create_user', 'update_user', 'reset_password', 'unlock_user',
+        'export_audit_csv', 'create_exception', 'revoke_exception', 'reveal_secret', 'forensic_trace', 'reanalyze_hosts',
+        'graph_relayout', 'save_risk_draft', 'apply_risk_config', 'load_assets', 'upload_snapshots', 'force_close_batch',
+        'requeue_files', 'ack_event', 'generate_collect_script', 'toggle_cleanup'];
+      const AUDIT_FILTERS = ['actor', 'action', 'result', 'object', 'from', 'to'];
+      const auditState = reactive({ items: [], total: 0, page: 1, actor: '', action: '', result: '', object: '', from: '', to: '', loading: false, error: '' });
+      // auditFilter gom các bộ lọc đang có giá trị (dùng chung cho danh sách và xuất CSV).
+      const auditFilter = () => {
+        const f = {};
+        AUDIT_FILTERS.forEach(k => { if (auditState[k]) f[k] = auditState[k]; });
+        return f;
       };
+      // auditRangeInvalid báo khoảng ngày sai (từ > đến) để chặn gọi API.
+      const auditRangeInvalid = () => !!(auditState.from && auditState.to && auditState.from > auditState.to);
+      // loadAudit nạp trang audit theo bộ lọc; lỗi hiện ngay trên trang thay vì giữ dữ liệu cũ.
+      const loadAudit = async (fromRoute = false) => {
+        if (fromRoute) {
+          AUDIT_FILTERS.forEach(k => { auditState[k] = route.query[k] || ''; });
+          auditState.page = 1;
+        }
+        auditState.error = '';
+        if (auditRangeInvalid()) { auditState.items = []; auditState.total = 0; auditState.error = 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.'; return; }
+        auditState.loading = true;
+        try {
+          const res = await API.request('GET', '/api/audit', { query: { page: auditState.page, page_size: PAGE_SIZE, ...auditFilter() } });
+          auditState.items = res.items;
+          auditState.total = res.total;
+        } catch (err) {
+          if (err.status === 401) throw err;
+          auditState.items = []; auditState.total = 0; auditState.error = err.message;
+        } finally { auditState.loading = false; }
+      };
+      let auditTimer = null;
+      // applyAuditFilter về trang 1 và nạp lại; ô gõ chờ 300ms để không gọi API mỗi phím.
+      const applyAuditFilter = (delay = 0) => {
+        auditState.page = 1;
+        clearTimeout(auditTimer);
+        auditTimer = setTimeout(loadAudit, delay);
+      };
+      // clearAuditFilter xoá toàn bộ bộ lọc.
+      const clearAuditFilter = () => { AUDIT_FILTERS.forEach(k => { auditState[k] = ''; }); applyAuditFilter(); };
       // exportAuditCSV tải phản hồi CSV do server dựng (POST /api/audit/export, D-214) theo bộ lọc hiện tại.
       const exportAuditCSV = async () => {
-        const filter = {};
-        ['actor', 'action', 'result', 'object'].forEach(k => { if (auditState[k]) filter[k] = auditState[k]; });
+        if (auditRangeInvalid()) { notify('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.', 'err'); return; }
         try {
-          const csv = await API.request('POST', '/api/audit/export', { body: filter });
+          const csv = await API.request('POST', '/api/audit/export', { body: auditFilter() });
           const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
           const a = document.createElement('a'); a.href = url; a.download = 'audit_log.csv'; a.click();
           URL.revokeObjectURL(url);
@@ -1060,7 +1093,7 @@
           else if (p === 'ops') await loadOps();
           else if (p === 'risk-config') await loadRiskConfig();
           else if (p === 'users') await loadUsers();
-          else if (p === 'audit') { if (route.query.actor !== undefined) auditState.actor = route.query.actor; await loadAudit(); }
+          else if (p === 'audit') await loadAudit(true);
           else if (p === 'account') await loadAccount();
         } catch (err) {
           if (err.status === 401) go('login');
@@ -1115,7 +1148,7 @@
         opsState, ackEvent, isAckable, diskPct, toggleEventDetail, toggleCleanup,
         riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines,
         usersState, isLastAdmin, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
-        auditState, loadAudit, exportAuditCSV
+        auditState, AUDIT_ACTIONS, loadAudit, applyAuditFilter, clearAuditFilter, exportAuditCSV
       };
     }
   }).mount('#app');
