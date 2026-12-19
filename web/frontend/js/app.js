@@ -303,10 +303,22 @@
 
       /* ==================== 3. HOSTS LIST (Task 4) ==================== */
       const hostsState = reactive({ items: [], total: 0, page: 1, q: '', band: '', group: '', data: '', selected: [] });
+      // hostLabelOptions: các nhãn đang có ở host của đợt (lấy từ hostOptions), dùng cho ô lọc Nhãn thay danh sách cố định.
+      const hostLabelOptions = computed(() => [...new Set(hostOptions.value.flatMap(h => h.labels || []))].sort());
+      // hostsFiltered cho biết có bộ lọc nào đang bật (để hiện nút "Xoá lọc").
+      const hostsFiltered = computed(() => !!(hostsState.q || hostsState.band || hostsState.group || hostsState.data));
+      // hostsRange là khoảng dòng đang hiển thị, ví dụ "1–15".
+      const hostsRange = computed(() => hostsState.total ? `${(hostsState.page - 1) * PAGE_SIZE + 1}–${(hostsState.page - 1) * PAGE_SIZE + hostsState.items.length}` : '0');
+      // loadHosts nạp một trang host theo bộ lọc; fromRoute=true nhận band/group/data/q từ URL (vd. từ Tổng quan) và về trang 1.
       const loadHosts = async (fromRoute = false) => {
         if (fromRoute) {
           hostsState.data = route.query.data || '';
+          hostsState.band = route.query.band || '';
+          hostsState.group = route.query.group || '';
+          hostsState.q = route.query.q || '';
           hostsState.page = 1;
+          hostsState.selected = [];
+          loadHostOptions();
         }
         const res = await API.request('GET', '/api/hosts', {
           query: { batch: currentBatchId.value, page: hostsState.page, page_size: PAGE_SIZE, q: hostsState.q, band: hostsState.band, group: hostsState.group, data: hostsState.data }
@@ -314,14 +326,21 @@
         hostsState.items = res.items;
         hostsState.total = res.total;
       };
+      // applyHostFilter về trang 1 và nạp lại khi đổi bộ lọc.
+      const applyHostFilter = () => { hostsState.page = 1; hostsState.selected = []; loadHosts().catch(err => notify(err.message, 'err')); };
+      // clearHostFilter xoá mọi bộ lọc.
+      const clearHostFilter = () => { Object.assign(hostsState, { q: '', band: '', group: '', data: '' }); applyHostFilter(); };
+      // toggleSelectAllHosts chọn/bỏ chọn các host trên trang, trừ host đang được phân tích lại.
       const toggleSelectAllHosts = (ev) => {
-        hostsState.selected = ev.target.checked ? hostsState.items.map(h => h.host) : [];
+        hostsState.selected = ev.target.checked ? hostsState.items.filter(h => !h.reanalyzing).map(h => h.host) : [];
       };
+      // reanalyzeSelectedHosts đưa host đã chọn vào hàng đợi phân tích lại và báo cả host bị bỏ qua (D-210).
       const reanalyzeSelectedHosts = async () => {
         if (!hostsState.selected.length) return;
         try {
           const res = await API.request('POST', '/api/hosts/reanalyze', { body: { hosts: hostsState.selected, batch: currentBatchId.value } });
-          notify(`Đã đưa ${res.queued.length} host vào hàng đợi eval_queue (scope='reanalyze')`);
+          const skipped = (res.skipped || []).length;
+          notify(`Đã đưa ${res.queued.length} host vào hàng đợi phân tích lại` + (skipped ? `, bỏ qua ${skipped} host (${res.skipped.map(x => x.host + ': ' + x.reason).join('; ')})` : ''));
           hostsState.selected = [];
           loadHosts();
         } catch (err) { notify(err.message, 'err'); }
@@ -915,7 +934,7 @@
         toasts, notify, copyText, unackedEventsCount, pageError, loadCurrentPage,
         loginForm, doLogin, doLogout, pwForm, changeMyPassword,
         overview, overviewBandsChart, overviewTrendChart,
-        hostsState, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
+        hostsState, hostLabelOptions, hostsFiltered, hostsRange, applyHostFilter, clearHostFilter, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
         HOST_TABS, rowModal, openRowModal, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
         diffState, loadDiff, ruleDetail,
         PAGE_SIZE, pageOf, excPage, confirmDlg, answerConfirm,
