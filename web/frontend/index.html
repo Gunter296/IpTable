@@ -1546,13 +1546,13 @@
                     <tbody>
                       <tr v-for="u in pageOf(usersState.list, usersState.page)" :key="u.id">
                         <td class="font-mono text-xs font-bold">{{ u.username }}</td>
-                        <td>{{ u.full_name }}</td>
+                        <td>{{ u.full_name || '—' }}</td>
                         <td>
-                          <select :value="u.role" @change="updateUserRole(u, $event.target.value)" class="ui-input !py-1 text-xs font-mono">
+                          <select :value="u.role" :disabled="isLastAdmin(u)" :title="isLastAdmin(u) ? 'Admin hoạt động cuối cùng, không thể hạ vai trò' : ''" @change="updateUserRole(u, $event.target.value)" class="ui-input !py-1 text-xs font-mono">
                             <option>viewer</option><option>operator</option><option>admin</option>
                           </select>
                         </td>
-                        <td class="font-mono text-xs text-[var(--muted)]">{{ u.last_login }}</td>
+                        <td class="font-mono text-xs text-[var(--muted)]">{{ u.last_login || 'Chưa đăng nhập' }}</td>
                         <td>
                           <status-pill v-if="u.disabled" value="DISABLED" label="Bị khoá"></status-pill>
                           <status-pill v-else-if="u.locked_minutes > 0" value="TEMP_LOCKED" :label="'Tạm khoá (còn ' + u.locked_minutes + ' phút)'"></status-pill>
@@ -1561,9 +1561,10 @@
                         </td>
                         <td class="text-right space-x-1.5 whitespace-nowrap">
                           <button @click="resetUserPw(u)" class="ui-btn !py-1 text-xs">Đặt lại mật khẩu</button>
-                          <button @click="toggleLockUser(u)" class="ui-btn !py-1 text-xs">
+                          <button @click="toggleLockUser(u)" :disabled="isLastAdmin(u)" :title="isLastAdmin(u) ? 'Admin hoạt động cuối cùng, không thể khoá' : ''" class="ui-btn !py-1 text-xs">
                             {{ (u.disabled || u.locked_minutes > 0) ? 'Mở khoá' : 'Khoá' }}
                           </button>
+                          <a :href="'#/audit?actor=' + encodeURIComponent(u.username)" class="ui-btn !py-1 text-xs">Audit</a>
                         </td>
                       </tr>
                     </tbody>
@@ -1745,8 +1746,8 @@
     <div v-if="usersState.addOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs" @click.self="usersState.addOpen = false">
       <form @submit.prevent="createUser" class="modal-box ui-card w-full max-w-md p-6 space-y-4">
         <h3 class="font-extrabold text-base">Thêm tài khoản mới</h3>
-        <div><label class="block text-xs font-bold text-[var(--muted)] mb-1">Tên đăng nhập</label><input v-model="usersState.newU" required class="ui-input w-full font-mono"></div>
-        <div><label class="block text-xs font-bold text-[var(--muted)] mb-1">Họ tên</label><input v-model="usersState.newName" required class="ui-input w-full"></div>
+        <div><label class="block text-xs font-bold text-[var(--muted)] mb-1">Tên đăng nhập</label><input v-model="usersState.newU" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._@\-]{0,63}" title="Chữ, số, . _ @ - ; bắt đầu bằng chữ hoặc số" class="ui-input w-full font-mono"></div>
+        <div><label class="block text-xs font-bold text-[var(--muted)] mb-1">Họ tên</label><input v-model="usersState.newName" maxlength="200" placeholder="Không bắt buộc" class="ui-input w-full"></div>
         <div><label class="block text-xs font-bold text-[var(--muted)] mb-1">Vai trò</label><select v-model="usersState.newRole" class="ui-input w-full"><option>viewer</option><option>operator</option><option>admin</option></select></div>
         <div class="flex justify-end gap-2"><button type="button" @click="usersState.addOpen = false" class="ui-btn">Hủy</button><button type="submit" class="ui-btn ui-btn-primary">Tạo & Sinh mật khẩu tạm</button></div>
       </form>
