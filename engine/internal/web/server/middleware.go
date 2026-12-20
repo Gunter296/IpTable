@@ -43,6 +43,9 @@ func (s *Server) wrap(rt Route, h http.HandlerFunc) http.Handler {
 				return
 			}
 			ctx = context.WithValue(ctx, keyPrincipal, p)
+			if ri := reqInfoFrom(ctx); ri != nil {
+				ri.User = p.Username
+			}
 			r = r.WithContext(ctx)
 			if !s.authorize(w, r, rt, p, ai) {
 				return
@@ -172,3 +175,6 @@ func (w *statusWriter) WriteHeader(code int) {
 	w.status = code
 	w.ResponseWriter.WriteHeader(code)
 }
+
+// Unwrap trả writer bên dưới (cho RecordError và http.ResponseController).
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }

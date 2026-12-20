@@ -95,7 +95,7 @@
         overview: 'viewer', hosts: 'viewer', host: 'viewer', diff: 'viewer', rule: 'viewer',
         findings: 'viewer', anomaly: 'viewer', exceptions: 'viewer', search: 'viewer',
         forensic: 'viewer', graph: 'viewer', 'risk-config': 'viewer', account: 'viewer', 'change-password': 'viewer',
-        ingest: 'operator', ops: 'operator',
+        ingest: 'operator', ops: 'operator', errors: 'operator',
         users: 'admin', audit: 'admin'
       };
 
@@ -131,6 +131,7 @@
         if (isOperator.value) {
           adminGroup.push({ id: 'ingest', label: 'Nạp dữ liệu', icon: 'upload-cloud' });
           adminGroup.push({ id: 'ops', label: 'Vận hành', icon: 'activity', badge: unackedEventsCount.value });
+          adminGroup.push({ id: 'errors', label: 'Nhật ký lỗi', icon: 'file-warning' });
         }
         adminGroup.push({ id: 'risk-config', label: 'Cấu hình rủi ro', icon: 'sliders-horizontal' });
         if (isAdmin.value) {
@@ -963,6 +964,70 @@
         return d && d.total_gb > 0 ? Math.min(100, Math.round(d.used_gb / d.total_gb * 100)) : 0;
       });
 
+      /* ---------- Nhật ký lỗi (D-281): nạp / engine / worker / web sai ở bước nào, vì sao ---------- */
+      // ERROR_SOURCE ánh xạ nguồn lỗi (error_log.source) sang nhãn tiếng Việt.
+      const ERROR_SOURCE = { ingest_file: 'Nạp file', eval_queue: 'Đánh giá (engine)', worker: 'Worker / chốt đợt', web: 'Web' };
+      const errorSourceLabel = (s) => ERROR_SOURCE[s] || s;
+      // ERROR_FILTER_KEYS là các bộ lọc đọc được từ query của hash, để trang khác mở thẳng đúng lỗi (#/errors?batch=..).
+      const ERROR_FILTER_KEYS = ['batch', 'source', 'stage', 'server', 'q', 'job_id'];
+      const errorsState = reactive({ batch: '', source: '', stage: '', server: '', q: '', job_id: '', page: 1,
+        items: [], total: 0, stages: [], loading: false });
+      // loadErrors nạp một trang nhật ký lỗi; fromRoute=true thì lấy bộ lọc từ hash (khi vào trang).
+      const loadErrors = async (fromRoute = false) => {
+        if (fromRoute === true) {
+          ERROR_FILTER_KEYS.forEach(k => { errorsState[k] = route.query[k] || ''; });
+          errorsState.page = 1;
+        }
+        errorsState.loading = true;
+        try {
+          const query = { page: errorsState.page, page_size: PAGE_SIZE };
+          ERROR_FILTER_KEYS.forEach(k => { query[k] = errorsState[k]; });
+          const res = await API.request('GET', '/api/errors', { query });
+          Object.assign(errorsState, { items: res.items, total: res.total, stages: res.stages });
+        } finally { errorsState.loading = false; }
+      };
+      // applyErrorFilter về trang 1 rồi nạp lại; delay>0 thì chờ người dùng ngừng gõ.
+      let errorsTimer = null;
+      const applyErrorFilter = (delay = 0) => {
+        clearTimeout(errorsTimer);
+        errorsTimer = setTimeout(() => { errorsState.page = 1; loadErrors().catch(err => notify(err.message, 'err')); }, delay);
+      };
+      // filterErrorStage bật/tắt lọc theo một bước (bấm lại chip đang chọn thì bỏ lọc).
+      const filterErrorStage = (stage) => { errorsState.stage = errorsState.stage === stage ? '' : stage; applyErrorFilter(); };
+      // clearErrorFilter xoá mọi bộ lọc của trang nhật ký lỗi.
+      const clearErrorFilter = () => { ERROR_FILTER_KEYS.forEach(k => { errorsState[k] = ''; }); applyErrorFilter(); };
+      // fileErrorsLink trả link nhật ký lỗi của một file nạp (id dạng BF-<n> là ingest_file.file_id).
+      const fileErrorsLink = (f) => '#/errors?source=ingest_file&job_id=' + String(f.id).replace(/^BF-/, '');
+
+      // errorModal: hộp xem đủ một lỗi (bước, traceback/stack, stderr của engine, lệnh chạy) để sửa lỗi.
+      const errorModal = reactive({ open: false, loading: false, item: null });
+      // openErrorModal tải GET /api/errors/{id} (id dạng ERR-<n> hoặc số) rồi mở hộp.
+      const openErrorModal = async (id) => {
+        const key = String(id).startsWith('ERR-') ? String(id) : 'ERR-' + id;
+        Object.assign(errorModal, { open: true, loading: true, item: null });
+        try { errorModal.item = await API.request('GET', `/api/errors/${encodeURIComponent(key)}`); }
+        catch (err) { errorModal.open = false; notify(err.message, 'err'); }
+        finally { errorModal.loading = false; }
+      };
+      // ERROR_DETAIL_BLOCKS là các khoá detail hiện thành khối riêng; phần còn lại hiện dạng JSON.
+      const ERROR_DETAIL_BLOCKS = [
+        { key: 'traceback', label: 'Traceback / stack' },
+        { key: 'stderr_tail', label: 'Log cuối của engine (stderr)' },
+        { key: 'error_chain', label: 'Chuỗi lỗi (web)' },
+        { key: 'command', label: 'Lệnh đã chạy' }
+      ];
+      // errorDetailRest trả phần detail chưa hiện riêng (exit_code, request_id, worker…), null nếu không còn gì.
+      const errorDetailRest = computed(() => {
+        const d = errorModal.item && errorModal.item.detail;
+        if (!d) return null;
+        const rest = Object.fromEntries(Object.entries(d).filter(([k]) => !ERROR_DETAIL_BLOCKS.some(b => b.key === k)));
+        return Object.keys(rest).length ? rest : null;
+      });
+      // errorBlockText đổi một giá trị detail thành chữ (mảng lệnh nối bằng dấu cách).
+      const errorBlockText = (v) => Array.isArray(v) ? v.join(' ') : String(v);
+      // copyErrorReport sao chép toàn bộ lỗi dạng JSON để dán vào ticket sửa lỗi.
+      const copyErrorReport = () => copyText(JSON.stringify(errorModal.item, null, 2));
+
       /* ==================== 10. RISK CONFIG (Task 11, D-204, D-273) ==================== */
       // Tên hiển thị của nhóm policy (D-119).
       const RISK_GROUP_LABEL = { exposure: 'Exposure', chain_host: 'Chain/host', anomaly: 'Anomaly', ops: 'Vận hành' };
@@ -1188,6 +1253,7 @@
           else if (p === 'graph') await loadGraph();
           else if (p === 'ingest') { await loadIngest(); loadAssets(); }
           else if (p === 'ops') await loadOps();
+          else if (p === 'errors') await loadErrors(true);
           else if (p === 'risk-config') await loadRiskConfig();
           else if (p === 'users') await loadUsers();
           else if (p === 'audit') await loadAudit(true);
@@ -1202,7 +1268,7 @@
         const n = parseHash();
         route.page = n.page; route.param = n.param; route.sub = n.sub; route.query = n.query;
         // Đổi trang (vd. nút Back) thì đóng hộp thoại của trang cũ để lớp phủ không chặn trang mới; giữ hộp mật khẩu tạm (chỉ hiện một lần).
-        usersState.addOpen = false; rowModal.open = false; excModal.open = false;
+        usersState.addOpen = false; rowModal.open = false; excModal.open = false; errorModal.open = false;
         if (confirmDlg.open) answerConfirm(false);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         loadCurrentPage();
@@ -1246,6 +1312,8 @@
         graphState, expandGraphNode, relayoutOverview,
         ingestState, loadIngest, loadIngestDebounced, selectIngestBatch, ingestStatusOptions, ingestStatusLabel, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
         opsState, ackEvent, isAckable, diskPct, toggleEventDetail, toggleCleanup,
+        errorsState, loadErrors, applyErrorFilter, filterErrorStage, clearErrorFilter, errorSourceLabel, ERROR_SOURCE, fileErrorsLink,
+        errorModal, openErrorModal, ERROR_DETAIL_BLOCKS, errorDetailRest, errorBlockText, copyErrorReport,
         riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines, riskDirty, riskChanged, riskFieldErr, resetRiskForm, riskGroupLabel, loadRiskConfig, RISK_SEVERITIES,
         usersState, isLastAdmin, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
         auditState, AUDIT_ACTIONS, loadAudit, applyAuditFilter, clearAuditFilter, exportAuditCSV

@@ -11,6 +11,7 @@ from .reader import RawSection, RawSnapshot, SnapshotReader
 from .registry import SectionDef, SectionRegistry
 from .rules.source_selector import SourceSelector, capture_by_table
 from .sections import host
+from .stages import describe, stage
 
 _OK = ("ok", "truncated")
 
@@ -23,28 +24,35 @@ class SnapshotAssembler:
         self.hasher = SectionHasher()
         self.selector = SourceSelector(registry)
 
-    # Dựng SnapshotDoc; snapshot COLLECTION_FAILED chỉ có meta.
+    # Dựng SnapshotDoc; snapshot COLLECTION_FAILED chỉ có meta. Mỗi bước gắn tên vào lỗi để biết file hỏng ở đâu (D-281).
     def build(self, path: Path) -> SnapshotDoc:
-        snap = SnapshotReader(self.registry).read(path)
+        with stage("parse.read"):
+            snap = SnapshotReader(self.registry).read(path)
         if snap.header.status == "COLLECTION_FAILED":
-            return SnapshotDoc(meta=self._meta(snap, SectionContext()))
+            with stage("parse.meta"):
+                return SnapshotDoc(meta=self._meta(snap, SectionContext()))
         ctx, deferred = SectionContext(), []
-        entries = self._classify(snap, ctx, deferred)
-        ctx.tz = self._tz(ctx)
+        with stage("parse.classify"):
+            entries = self._classify(snap, ctx, deferred)
+            ctx.tz = self._tz(ctx)
         infos: dict[int, SectionInfo] = {}
         for dependent in (False, True):
             for idx, (sec, sdef) in entries.items():
                 if (sdef.code in DEPENDENT) == dependent:
-                    infos[idx] = self._run(sec, sdef, ctx, deferred)
+                    with stage(f"parse.section:{sdef.code}"):
+                        infos[idx] = self._run(sec, sdef, ctx, deferred)
         sections = [infos[i] for i in sorted(infos)]
         hashes = {s.code: s.content_hash for s in sections}
-        rulesets = self.selector.build(snap)
+        with stage("parse.rulesets"):
+            rulesets = self.selector.build(snap)
         sections += self._absent(sections)
-        meta = self._meta(snap, ctx)
+        with stage("parse.meta"):
+            meta = self._meta(snap, ctx)
         warnings = [ParseWarning(code=c, section_code=s, detail=d) for c, s, d in ctx.warnings]
-        return SnapshotDoc(meta=meta, warnings=warnings, manifest_hash=manifest_hash(hashes), sections=sections,
-                           rulesets=rulesets, capture=capture_by_table(snap, rulesets), records=ctx.records,
-                           deferred=deferred)
+        with stage("parse.assemble"):
+            return SnapshotDoc(meta=meta, warnings=warnings, manifest_hash=manifest_hash(hashes), sections=sections,
+                               rulesets=rulesets, capture=capture_by_table(snap, rulesets), records=ctx.records,
+                               deferred=deferred)
 
     # Section có trong contract (tier != skip) mà file không có -> status absent (không có hash).
     def _absent(self, present: list[SectionInfo]) -> list[SectionInfo]:
@@ -79,7 +87,7 @@ class SnapshotAssembler:
             except Exception as exc:  # một section lỗi không dừng các section khác
                 info.status = ctx.statuses[sdef.code] = "parse_error"
                 deferred.append(Deferred(section_code=sdef.code, title=sec.title, file_line=sec.line_start,
-                                         reason="parse_error", raw=str(exc)))
+                                         reason="parse_error", raw=describe(exc)))
                 return info
         if records is not None:
             ctx.records[sdef.code] = records

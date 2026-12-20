@@ -74,7 +74,7 @@ func (h *Handler) loginError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrBadCredentials):
 		server.WriteError(w, 401, "bad_credentials", "Sai tên đăng nhập hoặc mật khẩu")
 	default:
-		server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+		server.InternalError(w, err)
 	}
 }
 
@@ -97,7 +97,7 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	p := server.CurrentUser(r.Context())
 	u, err := h.Svc.Store.ByID(r.Context(), p.ID)
 	if err != nil {
-		server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+		server.InternalError(w, err)
 		return
 	}
 	recs, _ := h.Svc.Store.RecentLogins(r.Context(), p.Username, 10)
@@ -127,6 +127,6 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, ErrBadCredentials):
 		server.WriteError(w, 400, "bad_credentials", "Mật khẩu hiện tại không đúng.", server.WithField("old_password"))
 	default:
-		server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+		server.InternalError(w, err)
 	}
 }

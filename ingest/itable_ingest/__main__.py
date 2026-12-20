@@ -11,6 +11,7 @@ from pathlib import Path
 import psycopg
 
 from itable_loader.db import Database
+from itable_loader.errorlog import configure_logging
 
 from .batches import BatchService, SubmitError
 from .closer import BatchCloser
@@ -107,6 +108,7 @@ def _cmd_run(args, db: Database, cfg: IngestConfig) -> int:
     from .procs import ProcessFactory, WorkerSpec
     from .runner import IngestRunner
     from .supervisor import Supervisor
+    configure_logging("itable-ingest", "supervisor")
     events = mp.get_context("spawn").Queue()
     spec = WorkerSpec(db.dsn, db.search_path, cfg.heartbeat.interval_s, os.environ.get("ITABLE_ENGINE", "itable-engine"),
                       db_backoff=tuple(cfg.retry.db_backoff_min), eval_backoff=tuple(cfg.retry.eval_backoff_min))

@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .db import Database
+from .errorlog import ErrorReport
 from .ingest import SnapshotIngestor
 from .repo import Repo
 from .worker import EvalWorker
@@ -98,7 +99,8 @@ class FolderImporter:
             doc = self.parser.build(path)
         except Exception as exc:
             sha = hashlib.sha256(path.read_bytes()).hexdigest()
-            result = self.ingestor.record_unparsable(batch, path.name, sha, f"{type(exc).__name__}: {exc}")
+            report = ErrorReport.from_exception(exc, "parse", source_path=str(path))
+            result = self.ingestor.record_unparsable(batch, path.name, sha, report.summary(), report)
         else:
             result = self.ingestor.ingest(doc, batch, path.name)
         setattr(summary, _COUNTERS[result.status], getattr(summary, _COUNTERS[result.status]) + 1)

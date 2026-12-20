@@ -7,6 +7,8 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Protocol
 
+from itable_loader.errorlog import ErrorLog, ErrorReport
+
 from .closer import BatchCloser
 
 log = logging.getLogger(__name__)
@@ -41,5 +43,14 @@ class IngestRunner:
         try:
             self.supervisor.tick(datetime.now(timezone.utc))
             self.closer.tick()
-        except Exception:
+        except Exception as exc:
             log.exception("vòng điều phối lỗi")
+            self._record(exc)
+
+    # Ghi lỗi vòng điều phối vào error_log (D-281); lỗi lặp mỗi giây chỉ ghi lại sau 10 phút. DB hỏng thì chỉ còn log.
+    def _record(self, exc: Exception) -> None:
+        try:
+            with self.closer.db.tx() as conn:
+                ErrorLog.record(conn, "worker", ErrorReport.from_exception(exc, "supervisor"), dedupe_minutes=10)
+        except Exception:
+            log.exception("không ghi được nhật ký lỗi vòng điều phối")

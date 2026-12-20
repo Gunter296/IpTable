@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -200,5 +201,33 @@ func TestRoutesTruncatedSkips(t *testing.T) {
 	}
 	if !evaluated["PUB-MGMT"] {
 		t.Fatalf("evaluated_policies thiếu PUB-MGMT: %v", r.Evaluated)
+	}
+}
+
+// TestRunFailureLastLineIsJSON: lỗi thì dòng stderr cuối là JSON có stage/error/exit_code để Loader ghi nhật ký lỗi (D-281).
+func TestRunFailureLastLineIsJSON(t *testing.T) {
+	_, dsn := fixture(t)
+	code, _, e := invoke(t, dsn, "--snapshot-id", "2", "--config-version", "99")
+	lines := strings.Split(strings.TrimSpace(e), "\n")
+	var last struct {
+		Msg, Stage, Error string
+		ExitCode          int `json:"exit_code"`
+	}
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &last); err != nil {
+		t.Fatalf("dòng cuối không phải JSON: %q", lines[len(lines)-1])
+	}
+	if code != 1 || last.Msg != "run failed" || last.Stage != "config" || last.ExitCode != 1 || last.Error == "" {
+		t.Fatalf("code=%d last=%+v", code, last)
+	}
+}
+
+// TestRunSuccessLogsSteps: chạy thành công vẫn có log JSON từng bước ở stderr (không lẫn vào stdout).
+func TestRunSuccessLogsSteps(t *testing.T) {
+	_, dsn := fixture(t)
+	code, _, e := invoke(t, dsn, "--snapshot-id", "2")
+	for _, want := range []string{`"msg":"config loaded"`, `"msg":"input loaded"`, `"msg":"evaluated"`, `"msg":"run done"`} {
+		if code != 0 || !strings.Contains(e, want) {
+			t.Fatalf("thiếu %s trong stderr (code=%d): %s", want, code, e)
+		}
 	}
 }

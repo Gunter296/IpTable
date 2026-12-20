@@ -1361,6 +1361,7 @@
                       </button>
                       <button @click="requeueSelected(true)" :disabled="!currentBatchId || !ingestState.total" class="ui-btn text-xs">Requeue tất cả theo bộ lọc</button>
                       <button @click="forceCloseBatch" :disabled="!currentBatchId" class="ui-btn text-xs text-rose-500">Đóng cưỡng bức</button>
+                      <a v-if="currentBatchId" :href="'#/errors?batch=' + encodeURIComponent(currentBatchId)" class="ui-btn text-xs"><app-icon name="file-warning" :size="13"></app-icon> Nhật ký lỗi của đợt</a>
                     </div>
                   </div>
 
@@ -1387,7 +1388,9 @@
                         <td><status-pill :value="f.status" :label="ingestStatusLabel(f.status)"></status-pill></td>
                         <td class="font-mono text-xs">{{ f.attempts }}</td>
                         <td class="font-mono text-xs">{{ f.error_type || '—' }}</td>
-                        <td class="text-xs text-[var(--muted)] max-w-md break-words" :title="f.last_error">{{ (f.last_error || '—').length > 200 ? f.last_error.slice(0, 200) + '…' : (f.last_error || '—') }}</td>
+                        <td class="text-xs text-[var(--muted)] max-w-md break-words" :title="f.last_error">{{ (f.last_error || '—').length > 200 ? f.last_error.slice(0, 200) + '…' : (f.last_error || '—') }}
+                          <a v-if="f.last_error" :href="fileErrorsLink(f)" class="ml-1 text-[var(--accent)] font-bold whitespace-nowrap">Nhật ký</a>
+                        </td>
                       </tr>
                       <tr v-if="!ingestState.files.length"><td colspan="6" class="text-center text-xs text-[var(--muted)] py-6">{{ !currentBatchId ? 'Chưa có đợt nào để xem file.' : ingestState.loadingFiles ? 'Đang tải...' : (ingestState.statusFilter === 'error' ? 'Không có file lỗi.' : 'Không có file khớp bộ lọc.') }}</td></tr>
                     </tbody>
@@ -1454,7 +1457,8 @@
                         <td colspan="4" class="bg-[var(--surface-2,transparent)]">
                           <div class="text-xs font-mono space-y-1 py-2">
                             <div>Loại sự kiện (kind): <strong>{{ ev.kind }}</strong> · Đợt: <strong>{{ ev.batch_id || '—' }}</strong> · Host: <strong>{{ ev.host || '—' }}</strong></div>
-                            <div v-if="ev.detail && ev.detail.error" class="text-[var(--danger,#c0392b)]">Lỗi: {{ ev.detail.error }}</div>
+                            <div v-if="ev.detail && ev.detail.error" class="text-[var(--danger,#c0392b)]">Lỗi<span v-if="ev.detail.stage"> ở bước <strong>{{ ev.detail.stage }}</strong></span>: {{ ev.detail.error }}</div>
+                            <button v-if="ev.detail && ev.detail.error_id" @click="openErrorModal(ev.detail.error_id)" class="ui-btn !py-0.5 !px-2 text-xs font-sans">Xem nhật ký lỗi (traceback)</button>
                             <div class="text-[var(--muted)]">Raw payload (ops_event.payload):</div>
                             <pre class="whitespace-pre-wrap break-all p-2 border border-[var(--border)] rounded">{{ JSON.stringify(ev.detail, null, 2) }}</pre>
                           </div>
@@ -1464,6 +1468,58 @@
                     </tbody>
                   </table>
                   <pager :page="opsState.page" :page-size="PAGE_SIZE" :total="opsState.total" @update:page="p => { opsState.page = p; loadOps(); }"></pager>
+                </div>
+              </section>
+
+              <!-- ============================================================
+                   D-281: NHẬT KÝ LỖI (#/errors — nạp file, engine, worker, web)
+                   ============================================================ -->
+              <section v-else-if="route.page === 'errors'" class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <h1 class="text-xl font-extrabold tracking-tight">Nhật ký lỗi</h1>
+                  <span class="text-xs text-[var(--muted)]">Mỗi lần nạp hoặc chạy engine lỗi là một dòng: sai ở bước nào, vì sao, kèm traceback để sửa.</span>
+                </div>
+
+                <div v-if="errorsState.stages.length" class="flex flex-wrap gap-1.5" data-testid="error-stages">
+                  <button v-for="s in errorsState.stages" :key="s.stage" @click="filterErrorStage(s.stage)"
+                          class="ui-btn !py-0.5 !px-2 text-xs font-mono" :class="{ 'ui-btn-primary': errorsState.stage === s.stage }">
+                    {{ s.stage }} <span class="opacity-70">({{ s.count }})</span>
+                  </button>
+                </div>
+
+                <div class="ui-card overflow-hidden">
+                  <div class="p-3.5 border-b border-[var(--border)] flex flex-wrap items-center gap-2">
+                    <select v-model="errorsState.source" @change="applyErrorFilter()" class="ui-input text-xs">
+                      <option value="">Mọi nguồn</option>
+                      <option v-for="(label, key) in ERROR_SOURCE" :key="key" :value="key">{{ label }}</option>
+                    </select>
+                    <select v-model="errorsState.batch" @change="applyErrorFilter()" class="ui-input text-xs font-mono">
+                      <option value="">Mọi đợt</option>
+                      <option v-if="errorsState.batch && !batches.some(b => b.id === errorsState.batch)" :value="errorsState.batch">{{ errorsState.batch }}</option>
+                      <option v-for="b in batches" :key="b.id" :value="b.id">{{ b.id }}</option>
+                    </select>
+                    <input v-model="errorsState.stage" @input="applyErrorFilter(300)" class="ui-input text-xs w-40 font-mono" placeholder="Bước (vd engine)">
+                    <input v-model="errorsState.server" @input="applyErrorFilter(300)" class="ui-input text-xs w-44" placeholder="Host, IP hoặc tên file...">
+                    <input v-model="errorsState.q" @input="applyErrorFilter(300)" class="ui-input text-xs w-52" placeholder="Nội dung lỗi hoặc mã tra cứu...">
+                    <span v-if="errorsState.job_id" class="text-xs font-mono px-2 py-1 rounded bg-[var(--surface-2)]">Việc #{{ errorsState.job_id }}</span>
+                    <button @click="clearErrorFilter" class="ui-btn text-xs">Xoá lọc</button>
+                    <span class="ml-auto text-xs text-[var(--muted)]">{{ errorsState.total }} lỗi</span>
+                  </div>
+                  <table class="data-grid">
+                    <thead><tr><th>Thời điểm</th><th>Nguồn</th><th>Bước</th><th>Host / File</th><th>Lỗi</th><th>Lần thử</th></tr></thead>
+                    <tbody>
+                      <tr v-for="e in errorsState.items" :key="e.id" @click="openErrorModal(e.id)" class="cursor-pointer" data-testid="error-row">
+                        <td class="font-mono text-xs text-[var(--muted)] whitespace-nowrap">{{ e.at }}</td>
+                        <td class="text-xs whitespace-nowrap">{{ errorSourceLabel(e.source) }}</td>
+                        <td class="font-mono text-xs font-bold">{{ e.stage }}</td>
+                        <td class="font-mono text-xs break-all min-w-[10rem]"><div v-if="e.host || !e.file_name">{{ e.host || '—' }}</div><div v-if="e.file_name" class="text-[var(--muted)]">{{ e.file_name }}</div></td>
+                        <td class="text-xs max-w-xl break-words"><span v-if="e.error_type" class="font-mono font-bold">{{ e.error_type }}: </span>{{ e.message.length > 220 ? e.message.slice(0, 220) + '…' : e.message }}</td>
+                        <td class="font-mono text-xs">{{ e.attempt || '—' }}<span v-if="e.error_kind" class="text-[var(--muted)]"> · {{ e.error_kind }}</span></td>
+                      </tr>
+                      <tr v-if="!errorsState.items.length"><td colspan="6" class="text-center text-xs text-[var(--muted)] py-6">{{ errorsState.loading ? 'Đang tải...' : 'Không có lỗi nào khớp bộ lọc.' }}</td></tr>
+                    </tbody>
+                  </table>
+                  <pager :page="errorsState.page" :page-size="PAGE_SIZE" :total="errorsState.total" @update:page="p => { errorsState.page = p; loadErrors(); }"></pager>
                 </div>
               </section>
 
@@ -1755,6 +1811,45 @@
             </tr>
           </tbody>
         </table>
+      </div>
+    </div>
+  </transition>
+
+  <!-- 1c) D-281: Modal chi tiết một lỗi (bước, traceback/stack, stderr engine, lệnh chạy) -->
+  <transition name="modal-fade">
+    <div v-if="errorModal.open" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs" @click.self="errorModal.open = false">
+      <div class="modal-box ui-card w-full max-w-4xl p-6 space-y-4 max-h-[88vh] overflow-y-auto" data-testid="error-modal">
+        <div class="flex justify-between items-center gap-3">
+          <h3 class="font-extrabold">{{ errorModal.item ? errorModal.item.id : 'Đang tải...' }}<span v-if="errorModal.item" class="font-mono text-sm ml-2 text-[var(--accent)]">{{ errorModal.item.stage }}</span></h3>
+          <div class="flex gap-2">
+            <button v-if="errorModal.item" @click="copyErrorReport" class="ui-btn !py-1 text-xs"><app-icon name="copy" :size="13"></app-icon> Sao chép toàn bộ</button>
+            <button @click="errorModal.open = false" class="ui-btn !p-1.5"><app-icon name="x" :size="15"></app-icon></button>
+          </div>
+        </div>
+        <template v-if="errorModal.item">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+            <div><div class="text-[var(--muted)]">Nguồn</div><div class="font-bold">{{ errorSourceLabel(errorModal.item.source) }}</div></div>
+            <div><div class="text-[var(--muted)]">Thời điểm</div><div class="font-mono">{{ errorModal.item.at }}</div></div>
+            <div><div class="text-[var(--muted)]">Đợt</div><div class="font-mono">{{ errorModal.item.batch_id || '—' }}</div></div>
+            <div><div class="text-[var(--muted)]">Host</div><div class="font-mono">{{ errorModal.item.host || '—' }}</div></div>
+            <div class="col-span-2"><div class="text-[var(--muted)]">File</div><div class="font-mono break-all">{{ errorModal.item.file_name || '—' }}</div></div>
+            <div><div class="text-[var(--muted)]">Snapshot · Việc</div><div class="font-mono">{{ errorModal.item.snapshot_id || '—' }} · {{ errorModal.item.job_id || '—' }}</div></div>
+            <div><div class="text-[var(--muted)]">Lần thử · Loại</div><div class="font-mono">{{ errorModal.item.attempt || '—' }} · {{ errorModal.item.error_kind || '—' }}</div></div>
+          </div>
+          <div class="p-3 rounded-lg border border-[var(--border)] text-sm break-words">
+            <span v-if="errorModal.item.error_type" class="font-mono font-bold">{{ errorModal.item.error_type }}: </span>{{ errorModal.item.message }}
+          </div>
+          <template v-for="b in ERROR_DETAIL_BLOCKS" :key="b.key">
+            <div v-if="errorModal.item.detail && errorModal.item.detail[b.key]" class="space-y-1">
+              <div class="text-xs font-bold text-[var(--muted)]">{{ b.label }}</div>
+              <pre class="text-[11px] font-mono whitespace-pre-wrap break-all p-3 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] max-h-80 overflow-auto">{{ errorBlockText(errorModal.item.detail[b.key]) }}</pre>
+            </div>
+          </template>
+          <div v-if="errorDetailRest" class="space-y-1">
+            <div class="text-xs font-bold text-[var(--muted)]">Ngữ cảnh khác</div>
+            <pre class="text-[11px] font-mono whitespace-pre-wrap break-all p-3 rounded-lg bg-[var(--surface-2)] border border-[var(--border)]">{{ JSON.stringify(errorDetailRest, null, 2) }}</pre>
+          </div>
+        </template>
       </div>
     </div>
   </transition>

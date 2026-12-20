@@ -51,7 +51,7 @@ func registerAdmin(s *server.Server, svc *Service) {
 func (h *adminH) list(w http.ResponseWriter, r *http.Request) {
 	us, err := h.Svc.Store.List(r.Context())
 	if err != nil {
-		server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+		server.InternalError(w, err)
 		return
 	}
 	now := h.Svc.Now()
@@ -109,7 +109,7 @@ func (h *adminH) create(w http.ResponseWriter, r *http.Request) {
 		server.WriteError(w, 409, "username_taken", "Tên đăng nhập đã tồn tại.", server.WithField("username"))
 		return
 	}
-	server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+	server.InternalError(w, err)
 }
 
 // actorName trả tên người thao tác.
@@ -124,7 +124,7 @@ func actorName(r *http.Request) string {
 func (h *adminH) writeUser(w http.ResponseWriter, r *http.Request, id int64, extra map[string]any) {
 	u, err := h.Svc.Store.ByID(r.Context(), id)
 	if err != nil {
-		server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+		server.InternalError(w, err)
 		return
 	}
 	out := map[string]any{"user": ToDTO(u, h.Svc.Now())}
@@ -144,7 +144,7 @@ func (h *adminH) target(w http.ResponseWriter, r *http.Request) (*UserRow, bool)
 			return u, true
 		}
 		if !errors.Is(err, ErrNotFound) {
-			server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+			server.InternalError(w, err)
 			return nil, false
 		}
 	}
@@ -171,7 +171,7 @@ func (h *adminH) patch(w http.ResponseWriter, r *http.Request) {
 		server.AuditFrom(r.Context()).Object = "user:" + u.Username + " (last_admin_guard)"
 		server.WriteError(w, 409, "last_admin", "Không thể hạ vai trò hoặc khoá admin hoạt động cuối cùng.")
 	case err != nil:
-		server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+		server.InternalError(w, err)
 	default:
 		h.writeUser(w, r, u.ID, nil)
 	}
@@ -245,7 +245,7 @@ func (h *adminH) reset(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+		server.InternalError(w, err)
 		return
 	}
 	server.WriteJSON(w, 200, map[string]string{"temp_password": plain})
@@ -258,7 +258,7 @@ func (h *adminH) unlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.Svc.Store.UnlockUser(r.Context(), u.ID); err != nil {
-		server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+		server.InternalError(w, err)
 		return
 	}
 	h.writeUser(w, r, u.ID, nil)
@@ -312,7 +312,7 @@ func (h *adminH) auditList(w http.ResponseWriter, r *http.Request) {
 		rows, err = audit.Query(r.Context(), h.Svc.Store.Pool, f, pg.Size, pg.Offset())
 	}
 	if err != nil {
-		server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+		server.InternalError(w, err)
 		return
 	}
 	items := make([]map[string]any, 0, len(rows))
@@ -338,7 +338,7 @@ func (h *adminH) auditExport(w http.ResponseWriter, r *http.Request) {
 	ai.Detail = map[string]any{"filter": b, "rows": n}
 	switch {
 	case err != nil:
-		server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
+		server.InternalError(w, err)
 	case n > maxExportRows:
 		server.WriteError(w, 400, "too_many_rows", fmt.Sprintf("Kết quả có %d dòng, vượt giới hạn %d; hãy thu hẹp bộ lọc.", n, maxExportRows))
 	default:
@@ -358,7 +358,7 @@ func (h *adminH) streamCSV(w http.ResponseWriter, r *http.Request, f audit.Filte
 	if err == nil {
 		err = cw.Flush()
 	}
-	if err != nil {
-		fmt.Println("lỗi xuất CSV:", err)
+	if err != nil { // header đã gửi: chỉ ghi nhật ký lỗi của request (D-281)
+		server.RecordError(w, fmt.Errorf("xuất CSV: %w", err))
 	}
 }

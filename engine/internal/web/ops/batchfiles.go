@@ -249,7 +249,7 @@ func (h *Handler) requeueTx(ctx context.Context, batch string, ids []int64) ([]i
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1,$2)`, submitLockA, submitLockB); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `UPDATE ingest_file SET status='queued', attempts=0, error=NULL, error_kind=NULL, fail_reason=NULL,
+	rows, err := tx.Query(ctx, `UPDATE ingest_file SET status='queued', attempts=0, error=NULL, error_stage=NULL, error_kind=NULL, fail_reason=NULL,
 		claimed_at=NULL, claimed_by=NULL, next_attempt_at='infinity' WHERE batch_id=$1 AND file_id = ANY($2) AND status='failed' RETURNING file_id`, batch, ids)
 	if err != nil {
 		return nil, err

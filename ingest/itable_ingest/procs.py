@@ -1,6 +1,7 @@
 """Worker dạng tiến trình con (multiprocessing) cho Supervisor: vòng lặp, handle, factory."""
 from __future__ import annotations
 
+import logging
 import multiprocessing as mp
 import time
 from dataclasses import dataclass
@@ -8,12 +9,14 @@ from urllib.parse import quote
 
 from itable_loader.db import Database
 from itable_loader.engine_runner import SubprocessEngine
+from itable_loader.errorlog import configure_logging
 from itable_loader.parser_bridge import load_registry
 
 from .policy import ErrorKind
 from .workers import LoadWorker, RetryingEvalWorker
 
 IDLE_SLEEP_S = 0.5
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -48,7 +51,13 @@ def build_worker(kind: str, worker_id: str, spec: WorkerSpec):
 # Thân tiến trình con: lấy việc liên tục, báo kết quả (ok, thời điểm) cho cầu chì, tôn trọng cờ dừng/tạm dừng.
 def worker_main(kind: str, worker_id: str, spec: WorkerSpec, events, stop, hold) -> None:
     from datetime import datetime, timezone
-    worker = build_worker(kind, worker_id, spec)
+    configure_logging("itable-ingest", worker_id)
+    try:
+        worker = build_worker(kind, worker_id, spec)
+    except Exception:
+        log.exception("không dựng được worker", extra={"ctx": {"kind": kind}})
+        raise
+    log.info("worker bắt đầu", extra={"ctx": {"kind": kind}})
     while not stop.is_set():
         if hold.is_set():
             time.sleep(IDLE_SLEEP_S)
@@ -57,6 +66,7 @@ def worker_main(kind: str, worker_id: str, spec: WorkerSpec, events, stop, hold)
             busy = worker.run_once()
             kind_err = getattr(worker, "last_error", None)
         except Exception:  # DB/mạng lỗi giữa chừng: coi là lỗi tạm thời, nghỉ rồi thử lại
+            log.exception("vòng worker lỗi, coi là lỗi DB tạm thời", extra={"ctx": {"kind": kind}})
             busy, kind_err = True, ErrorKind.TRANSIENT_DB
             time.sleep(IDLE_SLEEP_S)
         if busy:

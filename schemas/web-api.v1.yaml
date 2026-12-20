@@ -367,6 +367,33 @@ paths:
             application/json:
               schema:
                 type: object
+  "/api/errors":
+    get:
+      operationId: get_api_errors
+      description: Nhật ký lỗi (D-281), lọc batch/source/stage/server/q/job_id, kèm đếm theo bước.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+  "/api/errors/{id}":
+    get:
+      operationId: get_api_errors_id
+      description: Một lỗi đầy đủ (traceback/stack, đuôi log Engine, ngữ cảnh) — D-281.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
   "/api/ops/status":
     get:
       operationId: get_api_ops_status

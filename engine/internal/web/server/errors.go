@@ -3,6 +3,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 )
 
@@ -12,6 +13,8 @@ type errBody struct {
 	Message string `json:"message"`
 	Field   string `json:"field,omitempty"`
 	Pos     *int   `json:"pos,omitempty"`
+	// RequestID là mã tra cứu của lỗi 5xx (D-281): khớp dòng log và nhật ký lỗi của request.
+	RequestID string `json:"request_id,omitempty"`
 }
 
 // ErrOpt tuỳ chỉnh thân lỗi.
@@ -37,6 +40,10 @@ func WriteError(w http.ResponseWriter, status int, code, msg string, opts ...Err
 	for _, o := range opts {
 		o(&e)
 	}
+	if id := w.Header().Get(RequestIDHeader); status >= 500 && id != "" {
+		e.RequestID = id
+		e.Message += " Mã tra cứu: " + id + "."
+	}
 	WriteJSON(w, status, map[string]any{"error": e})
 }
 
@@ -48,4 +55,16 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 		return false
 	}
 	return true
+}
+
+// InternalError ghi lỗi 500 kèm mã tra cứu; lỗi gốc đi vào log JSON và nhật ký lỗi của request (D-281),
+// người dùng chỉ thấy thông điệp chung.
+func InternalError(w http.ResponseWriter, err error) {
+	if err == nil {
+		err = errors.New("lỗi không rõ")
+	}
+	if !RecordError(w, err) {
+		Log.Error("lỗi nội bộ", "error", err.Error())
+	}
+	WriteError(w, http.StatusInternalServerError, "internal", "Lỗi hệ thống.")
 }

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .db import Database
 from .engine_runner import SubprocessEngine
+from .errorlog import configure_logging
 from .importer import FolderImporter
 from .parser_bridge import DEFAULT_SECTIONS, load_registry
 from .queue_ops import reeval, requeue_failed
@@ -86,6 +87,8 @@ def _cmd_maintenance(args, db: Database) -> int:
 # Điểm vào CLI; `db` cho phép test truyền Database có sẵn.
 def main(argv: list[str] | None = None, db: Database | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if argv is None:  # chạy thật từ dòng lệnh: log JSON ra stderr (D-281); test giữ logging của pytest
+        configure_logging("itable-loader", args.cmd)
     db = db or Database(args.dsn or "")
     if args.cmd == "migrate":
         print("applied=" + ",".join(db.migrate(MIGRATIONS)))

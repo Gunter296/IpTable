@@ -71,6 +71,7 @@ def purge_rules() -> list[tuple[str, str, str]]:
     rules.append(("ingest_file", "ingest_file", "created_at < %(c_ops)s"))
     rules.append(("eval_queue", "eval_queue", "status IN ('done', 'failed') AND finished_at < %(c_ops)s"))
     rules.append(("ops_event", "ops_event", "created_at < %(c_ops)s"))
+    rules.append(("error_log", "error_log", "created_at < %(c_ops)s"))  # D-281
     rules.append(("ingest_batch", "ingest_batch",
                   "COALESCE(finished_at, completed_at, started_at) < %(c_ops)s "
                   "AND NOT EXISTS (SELECT 1 FROM snapshot x WHERE x.batch_id = ingest_batch.batch_id) "
