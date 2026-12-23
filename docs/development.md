@@ -29,6 +29,15 @@ Chạy trong thư mục của gói (mỗi gói có `pythonpath` riêng trong `py
 
 Marker: `db` (cần PostgreSQL qua `ITABLE_TEST_DSN`), `samples` (cần dữ liệu thật trong `data/`, bị bỏ qua nếu thiếu; thư mục `data/` không được commit).
 
+## Đánh giá Parser + Loader trên một thư mục snapshot (D-283)
+
+`tools/eval_pipeline` chạy Parser trên mọi `*.txt` của một thư mục, dựng khô các dòng Loader sẽ ghi, và (khi có `--dsn`) nạp thật vào một schema PostgreSQL tạm để đối chiếu số dòng. Kết quả: bảng trên console, `report.json`, `report.md`, điểm 0–100; mã thoát 1 khi có file FAIL. Tiêu chí chấm: [docs/diagrams/eval-pipeline-flow.html](diagrams/eval-pipeline-flow.html).
+
+```bash
+python tools/eval_pipeline "data/result 1111" -o out/eval                          # không DB
+python tools/eval_pipeline "data/result 1111" -o out/eval --dsn "$ITABLE_TEST_DSN"  # có DB, schema tạm tự xoá
+```
+
 ## PostgreSQL cho test
 
 Test DB tạo **schema tạm** trong database bạn cung cấp, chạy `db/migrations/*.sql` rồi xoá schema khi xong, nên chỉ cần một database trống:

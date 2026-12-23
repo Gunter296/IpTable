@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ItableV2 - Luồng công cụ đánh giá Parser + Loader (D-283)</title>
+<style>
+  :root { --bg:#0f1720; --card:#17222e; --line:#2c3e50; --text:#e6edf3; --muted:#9fb0c0; --ok:#3fb68b; --warn:#e0a83e; --fail:#e25c5c; --acc:#4aa3df; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f8fa; --card:#fff; --line:#d0d7de; --text:#1f2328; --muted:#57606a; } }
+  body { margin:0; font:15px/1.55 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:1000px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:17px; margin:32px 0 10px; }
+  .muted { color:var(--muted); }
+  .flow { display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; align-items:stretch; margin-top:18px; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; position:relative; }
+  .step b { display:block; color:var(--acc); margin-bottom:4px; }
+  .step code { font-size:12px; }
+  .step:not(:last-child)::after { content:"→"; position:absolute; right:-10px; top:40%; color:var(--muted); }
+  .opt { border-style:dashed; }
+  table { border-collapse:collapse; width:100%; background:var(--card); }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; font-size:14px; }
+  th { color:var(--muted); font-weight:600; }
+  .fail { color:var(--fail); font-weight:600; } .warn { color:var(--warn); font-weight:600; } .ok { color:var(--ok); font-weight:600; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:10px; overflow:auto; font-size:13px; }
+  @media (max-width:800px) { .flow { grid-template-columns:1fr; } .step::after { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Luồng công cụ đánh giá Parser + Loader</h1>
+  <div class="muted">Theo D-283 · <code>tools/eval_pipeline/</code> · chỉ đọc file snapshot, không gọi iptables/nft/ssh (D-001, D-002)</div>
+
+  <div class="flow">
+    <div class="step"><b>1. Thư mục input</b>Mọi <code>*.txt</code> trong thư mục, xếp theo tên.<br><code>pipeline.py</code></div>
+    <div class="step"><b>2. ParserChecker</b><code>SnapshotAssembler.build</code>, đo thời gian, kiểm JSON Schema doc + ruleset, đếm section/rule/deferred.<br><code>parser_check.py</code></div>
+    <div class="step"><b>3. LoaderDryRun</b>Dựng dòng tầng 2 (<code>tier2_rows</code>) và tầng 3 (<code>to_row</code> + gộp khoá) không DB, ra số dòng kỳ vọng.<br><code>loader_check.py</code></div>
+    <div class="step opt"><b>4. LoaderDbCheck (tuỳ chọn)</b>Có <code>--dsn</code>: schema tạm → migrate → <code>FolderImporter</code> (eval=queue) → so DB với kỳ vọng → xoá schema.</div>
+    <div class="step"><b>5. EvalReport</b>Điểm 0–100, bảng console, <code>report.json</code>, <code>report.md</code>. Mã thoát 1 nếu có FAIL.<br><code>report.py</code></div>
+  </div>
+
+  <h2>Tiêu chí chấm</h2>
+  <table>
+    <tr><th>Bước</th><th>Mã vấn đề</th><th>Mức</th><th>Ý nghĩa</th></tr>
+    <tr><td>parser</td><td>parser_crash, header_missing, doc_schema_invalid, ruleset_schema_invalid, section_parse_error, manifest_hash_missing</td><td class="fail">fail</td><td>Parser hỏng hoặc output sai contract</td></tr>
+    <tr><td>parser</td><td>file_incomplete, section_truncated, unknown_section, capture_mismatch, no_ruleset</td><td class="warn">warn</td><td>Dữ liệu thiếu/lạ; số rule parse được khác dòng COMPLETENESS CHECK</td></tr>
+    <tr><td>parser</td><td>collection_failed, warning:*</td><td>info</td><td>Snapshot thu thập lỗi (kết luận SKIP), cảnh báo parser</td></tr>
+    <tr><td>loader-dry</td><td>row_build_error</td><td class="fail">fail</td><td>Không dựng được dòng bảng (sai số cột, lỗi chuyển đổi)</td></tr>
+    <tr><td>loader-dry</td><td>tier3_rows_dropped</td><td class="warn">warn</td><td>Bản ghi bị bỏ vì thiếu cột bắt buộc (vd IP không hợp lệ)</td></tr>
+    <tr><td>loader-db</td><td>load_failed, fw_chain_count_mismatch, fw_rule_count_mismatch, tier3_count_mismatch</td><td class="fail">fail</td><td>Nạp lỗi hoặc số dòng trong DB khác kỳ vọng</td></tr>
+    <tr><td>loader-db</td><td>skipped_duplicate, rejected_stale</td><td class="warn">warn</td><td>File trùng sha256 hoặc đến trễ</td></tr>
+  </table>
+  <p class="muted">Kết luận file: <span class="fail">FAIL</span> nếu có fail · SKIP nếu COLLECTION_FAILED · <span class="warn">WARN</span> nếu có warn · <span class="ok">PASS</span>. Điểm = (PASS×1 + WARN×0,5) / số file không SKIP × 100.</p>
+
+  <h2>Cách chạy</h2>
+<pre>pip install -r requirements.txt
+# Không DB: Parser + Loader chạy khô
+python tools/eval_pipeline "data/result 1111" -o out/eval
+# Có DB: thêm nạp thật vào schema tạm và đối chiếu
+python tools/eval_pipeline "data/result 1111" -o out/eval --dsn 'postgres://USER:PASS@127.0.0.1:5432/itable_test'</pre>
+</main>
+</body>
+</html>
