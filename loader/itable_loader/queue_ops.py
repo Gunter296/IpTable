@@ -7,7 +7,7 @@ from .db import Database
 # Đưa mọi việc `failed` về `pending`; trả số dòng.
 def requeue_failed(db: Database) -> int:
     with db.tx() as conn:
-        return conn.execute("UPDATE eval_queue SET status = 'pending', error = NULL, error_kind = NULL, next_attempt_at = NULL "
+        return conn.execute("UPDATE eval_queue SET status = 'pending', error = NULL, error_stage = NULL, error_kind = NULL, next_attempt_at = NULL "
                             "WHERE status = 'failed'").rowcount
 
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -129,7 +128,28 @@ func (s *Store) ListFindings(ctx context.Context, b Batch, f FindingFilter) ([]F
 	if len(conds) > 0 {
 		where = " WHERE " + strings.Join(conds, " AND ")
 	}
-	rows, err := s.queryFindings(ctx, b, where, args)
+	// Không lọc vòng đời: đếm và phân trang ngay trong SQL (D-280) thay vì tải mọi finding của đợt về Go
+	// (đợt 500 server có hàng trăm nghìn finding, tải hết mất ~10 giây cho mỗi trang).
+	if f.Lifecycle == "" && f.Limit > 0 {
+		var total int
+		if err := s.Pool.QueryRow(ctx, findingKeysSQL+` SELECT count(*) FROM keys`+where, args...).Scan(&total); err != nil {
+			return nil, 0, err
+		}
+		pargs := append(append([]any{}, args...), f.Limit, f.Offset)
+		// Chọn khoá của trang trước (chỉ cột sắp xếp, rẻ), rồi mới tính evidence/lịch sử cho đúng các dòng của trang.
+		q := findingSQL + `,` + strings.TrimPrefix(findingKeysSQL, "WITH") + fmt.Sprintf(`, pg AS MATERIALIZED (SELECT server_id, finding_key FROM keys%s%s LIMIT $%d OFFSET $%d), paged AS (`,
+			where, findingOrder, len(pargs)-1, len(pargs)) + pagedBody + `) SELECT * FROM paged` + findingOrder
+		rows, err := s.scanFindings(ctx, b, q, pargs)
+		if err != nil {
+			return nil, 0, err
+		}
+		if err := s.fillSecondary(ctx, rows); err != nil {
+			return nil, 0, err
+		}
+		s.fillServices(ctx, rows)
+		return rows, total, nil
+	}
+	rows, err := s.queryFindings(ctx, b, where+findingOrder, args)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -165,9 +185,40 @@ func pageSlice(rows []FindingObj, off, lim int) []FindingObj {
 	return rows[off:end]
 }
 
-// queryFindings chạy findingSQL và dựng FindingObj (chưa có secondary).
-func (s *Store) queryFindings(ctx context.Context, b Batch, where string, args []any) ([]FindingObj, error) {
-	rows, err := s.Pool.Query(ctx, findingSQL+` SELECT * FROM base`+where+` ORDER BY severity, host, finding_key`, args...)
+// findingOrder xếp finding nặng → nhẹ rồi theo host, khoá (trước đây sắp trong Go sau khi tải hết).
+const findingOrder = ` ORDER BY CASE lower(severity) WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 WHEN 'info' THEN 4 ELSE 5 END, host, finding_key`
+
+// findingKeysSQL là bản rút gọn của base (cùng tên cột dùng để lọc/sắp) để đếm và chọn trang (D-280): không tính lịch sử,
+// ngoại lệ dạng anti-join thay vì EXISTS theo từng dòng (EXISTS làm planner ước lượng sai và chọn nested loop ~8 giây ở 275k finding).
+const findingKeysSQL = `WITH keys AS (
+  SELECT bof.server_id, bof.finding_key, f.policy_code, coalesce(f.severity,'') AS severity, coalesce(f.message,'') AS message,
+         coalesce(f.subject,'{}'::jsonb) AS subject, coalesce(d."group",'') AS grp,
+         coalesce(nullif(s.dcim_name,''), host(s.ip)) AS host, host(s.ip) AS ip, (ex.server_id IS NOT NULL) AS wl
+  FROM batch_open_finding bof
+  JOIN finding f ON f.run_id=bof.last_run_id AND f.finding_key=bof.finding_key
+  JOIN server s ON s.server_id=bof.server_id
+  LEFT JOIN policy_def d ON d.policy_code=f.policy_code
+  LEFT JOIN (SELECT DISTINCT server_id, finding_key FROM finding_exception
+             WHERE revoked_at IS NULL AND expires_at >= ($2::timestamptz)::date) ex
+         ON ex.server_id=bof.server_id AND ex.finding_key=bof.finding_key
+  WHERE bof.batch_id=$1::text AND (f."primary" IS NOT FALSE)
+)`
+
+// pagedBody là thân CTE base giới hạn vào các khoá của trang (CTE pg) để chỉ tính lịch sử/ngoại lệ cho các dòng đó.
+var pagedBody = func() string {
+	body := findingSQL[strings.Index(findingSQL, "base AS (")+len("base AS ("):]
+	body = strings.TrimSuffix(strings.TrimSpace(body), ")")
+	return strings.Replace(body, `WHERE bof.batch_id=$1::text`, `WHERE bof.batch_id=$1::text AND (bof.server_id, bof.finding_key) IN (SELECT server_id, finding_key FROM pg)`, 1)
+}()
+
+// queryFindings chạy findingSQL với điều kiện/thứ tự `tail` và dựng FindingObj (chưa có secondary).
+func (s *Store) queryFindings(ctx context.Context, b Batch, tail string, args []any) ([]FindingObj, error) {
+	return s.scanFindings(ctx, b, findingSQL+` SELECT * FROM base`+tail, args)
+}
+
+// scanFindings chạy câu SQL trả đúng cột của base và dựng FindingObj.
+func (s *Store) scanFindings(ctx context.Context, b Batch, sql string, args []any) ([]FindingObj, error) {
+	rows, err := s.Pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -191,9 +242,6 @@ func (s *Store) queryFindings(ctx context.Context, b Batch, where string, args [
 		fo.runID = runID
 		out = append(out, fo)
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		return SeverityRank[strings.ToLower(out[i].Severity)] > SeverityRank[strings.ToLower(out[j].Severity)]
-	})
 	return out, rows.Err()
 }
 
@@ -217,6 +265,9 @@ func buildFinding(b Batch, sid int64, key, pol, sev, msg, grp, host, ip string, 
 	}
 	return o
 }
+
+// SubjectText là subjectText dùng từ gói khác (nhóm rule che).
+func SubjectText(s map[string]any) string { return subjectText(s) }
 
 // subjectText viết gọn subject: table:chain#pos, table:chain, listen proto/port...
 func subjectText(s map[string]any) string {

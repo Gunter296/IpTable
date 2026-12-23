@@ -96,11 +96,11 @@ func (s *Store) BatchFromRequest(w http.ResponseWriter, r *http.Request) (Batch,
 // Internal ghi lỗi 500 chuẩn (không lộ chi tiết nội bộ).
 func Internal(w http.ResponseWriter, err error) {
 	if IsTimeout(err) {
+		server.RecordError(w, err) // truy vấn chậm cũng vào nhật ký lỗi để biết endpoint nào cần tối ưu (D-281)
 		server.WriteError(w, http.StatusGatewayTimeout, "query_timeout", "Truy vấn quá thời gian cho phép (10 giây).")
 		return
 	}
-	fmt.Println("lỗi nội bộ:", err)
-	server.WriteError(w, http.StatusInternalServerError, "internal", "Lỗi hệ thống.")
+	server.InternalError(w, err)
 }
 
 // Bands là mốc hạng điểm của cấu hình đang dùng.

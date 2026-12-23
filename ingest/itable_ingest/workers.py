@@ -1,12 +1,14 @@
 """LoadWorker (nạp một file/transaction) và RetryingEvalWorker (Engine + retry), kèm heartbeat nền."""
 from __future__ import annotations
 
+import logging
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from itable_loader.db import Database
 from itable_loader.engine_runner import EngineOutcome, EngineRunner
+from itable_loader.errorlog import ErrorReport, stage
 from itable_loader.ingest import SnapshotIngestor
 from itable_loader.parser_bridge import load_registry
 from itable_loader.repo import Repo
@@ -14,6 +16,8 @@ from itable_loader.worker import EvalWorker
 
 from .policy import ErrorKind, classify, next_attempt
 from .queue import Job, JobQueue
+
+log = logging.getLogger(__name__)
 
 
 class Heartbeat:
@@ -30,6 +34,7 @@ class Heartbeat:
             try:
                 self._queue.heartbeat(self._job_id)
             except Exception:  # DB tạm lỗi: lần sau thử lại; việc bị reset_stale nếu quá hạn
+                log.warning("heartbeat lỗi", exc_info=True, extra={"ctx": {"job_id": self._job_id}})
                 continue
 
     def __enter__(self) -> "Heartbeat":
@@ -66,15 +71,20 @@ class LoadWorker:
             self._process(job)
         return True
 
-    # Parse (ngoài transaction) rồi nạp trong transaction; lỗi -> phân loại và ghi retry/failed.
+    # Parse (ngoài transaction) rồi nạp trong transaction; lỗi -> phân loại, ghi retry/failed kèm bước và traceback (D-281).
     def _process(self, job: Job) -> None:
         try:
-            doc = self.parser.build(Path(job.source_path or ""))
-            with self.db.tx() as conn:
-                self.ingestor.ingest_in(conn, doc, job.batch_id or "", job.file_name or "", job.job_id)
+            with stage("parse"):
+                doc = self.parser.build(Path(job.source_path or ""))
+            with stage("load.commit"):
+                with self.db.tx() as conn:
+                    with stage("load"):
+                        self.ingestor.ingest_in(conn, doc, job.batch_id or "", job.file_name or "", job.job_id)
         except Exception as exc:
             self.last_error = classify(exc, None)
-            self.queue.fail(job, self.last_error, f"{type(exc).__name__}: {exc}")
+            report = ErrorReport.from_exception(exc, "load", worker=self.worker_id, source_path=job.source_path,
+                                                retry_class=self.last_error.value)
+            self.queue.fail(job, self.last_error, report.summary(), report=report)
 
     # Đồng bộ bảng section_def một lần mỗi tiến trình (FK của manifest_section).
     def _sync_sections(self) -> None:
@@ -98,37 +108,47 @@ class RetryingEvalWorker(EvalWorker):
         self.last_error = None
         return super().run_once()
 
-    # Engine lỗi: ghi retry (pending + next_attempt_at) hoặc failed; attempts đã tăng khi bắt đầu xử lý.
+    # Engine lỗi: ghi error_log (bước, stack, đuôi stderr) rồi retry (pending + next_attempt_at) hoặc failed (D-281).
     def _engine_failed(self, conn, item: dict, outcome: EngineOutcome) -> None:
         kind = self.last_error = classify(None, outcome.exit_code)
         failures = conn.execute("SELECT attempts FROM eval_queue WHERE queue_id = %s", (item["queue_id"],)).fetchone()[0] - 1
+        report = outcome.report(item["snapshot_id"])
+        error_id = self._log_error(conn, item, report, kind.value)
         Repo.ops_event(conn, "engine_failed", "error", item["server_id"], item["snapshot_id"], item["batch_id"],
-                       {"exit_code": outcome.exit_code, "error": outcome.error})
-        self._settle(conn, item, kind, failures, outcome.error or "engine failed")
+                       {"exit_code": outcome.exit_code, "error": outcome.error, "error_id": error_id, "stage": report.stage})
+        self._settle(conn, item, kind, failures, report.summary(), {"error_id": error_id, "stage": report.stage})
 
-    # Lỗi ngoài Engine (bug, DB): phân loại theo exception, ghi ở transaction riêng.
-    def _mark_failed(self, queue_id: int, error: str, kind: str, exc: BaseException | None = None) -> None:
+    # Lỗi ngoài Engine (bug, DB): phân loại theo exception, ghi error_log có traceback ở transaction riêng;
+    # lỗi cố định (không thử lại) sinh ops_event(eval_failed) để người vận hành thấy ngay.
+    def _mark_failed(self, queue_id: int, error: str, kind: str, exc: BaseException | None = None,
+                     report: ErrorReport | None = None) -> None:
+        report = report or ErrorReport(stage="eval", error_type="Error", message=error)
         with self.db.tx() as conn:
-            item = dict(zip(("queue_id", "batch_id", "attempts"), conn.execute(
-                "SELECT queue_id, batch_id, attempts FROM eval_queue WHERE queue_id = %s", (queue_id,)).fetchone()))
-            item.update(server_id=None, snapshot_id=None)
+            item = self._queue_item(conn, queue_id)
             self.last_error = classify(exc, None)
-            self._settle(conn, item, self.last_error, item["attempts"], error)
+            error_id = self._log_error(conn, item, report, self.last_error.value)
+            ref = {"error_id": error_id, "stage": report.stage}
+            status = self._settle(conn, item, self.last_error, item["attempts"], error, ref)
+            if status == "failed" and self.last_error == ErrorKind.PERMANENT:
+                Repo.ops_event(conn, "eval_failed", "error", item["server_id"], item["snapshot_id"], item["batch_id"],
+                               {"error": error[:500], **ref})
 
-    # Đặt trạng thái việc theo lượt retry còn lại.
-    def _settle(self, conn, item: dict, kind: ErrorKind, failures: int, error: str) -> None:
+    # Đặt trạng thái việc theo lượt retry còn lại; trả 'pending' hoặc 'failed'. `ref` (error_id, stage) đi kèm ops_event.
+    def _settle(self, conn, item: dict, kind: ErrorKind, failures: int, error: str, ref: dict | None = None) -> str:
+        ref = ref or {}
         when = next_attempt(kind, failures, datetime.now(timezone.utc), **self._args)
         transient = kind in (ErrorKind.TRANSIENT_DB, ErrorKind.TRANSIENT_EVAL)
         if when is not None:
             conn.execute("UPDATE eval_queue SET status = 'pending', next_attempt_at = %s, error = %s, error_kind = 'transient', "
                          "claimed_at = NULL WHERE queue_id = %s", (when, error[:2000], item["queue_id"]))
-            return
+            return "pending"
         conn.execute("UPDATE eval_queue SET status = 'failed', error = %s, error_kind = %s, finished_at = now(), "
                      "claimed_at = NULL, attempts = GREATEST(attempts, %s) WHERE queue_id = %s",
                      (error[:2000], "transient" if transient else "permanent", failures + 1, item["queue_id"]))
         if transient:
             Repo.ops_event(conn, "eval_retry_exhausted", "warning", item["server_id"], item["snapshot_id"],
-                           item["batch_id"], {"attempts": failures + 1, "error": error[:500]})
+                           item["batch_id"], {"attempts": failures + 1, "error": error[:500], **ref})
         elif kind == ErrorKind.DISK_FULL:
             Repo.ops_event(conn, "disk_full", "error", item["server_id"], item["snapshot_id"], item["batch_id"],
-                           {"error": error[:500]})
+                           {"error": error[:500], **ref})
+        return "failed"

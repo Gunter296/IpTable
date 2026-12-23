@@ -123,8 +123,14 @@ def test_engine_error_failed_then_requeue(db):
     w = worker(db, eng)
     load(db, 1)
     assert w.drain() == 1
-    assert q(db, "SELECT status, attempts, error, error_kind FROM eval_queue") == [("failed", 1, "boom: db down", "transient")]
+    assert q(db, "SELECT status, attempts, error, error_kind, error_stage FROM eval_queue") == [
+        ("failed", 1, "[engine] EngineExit2: boom: db down", "transient", "engine")]
     assert q(db, "SELECT kind, severity FROM ops_event WHERE kind = 'engine_failed'") == [("engine_failed", "error")]
+    # D-281: mỗi lần lỗi một dòng error_log, ops_event trỏ tới nó
+    assert q(db, "SELECT source, stage, error_type, message, attempt, detail->>'exit_code' FROM error_log") == [
+        ("eval_queue", "engine", "EngineExit2", "boom: db down", 1, "2")]
+    assert q(db, "SELECT (payload->>'error_id')::bigint = (SELECT error_id FROM error_log) FROM ops_event "
+                 "WHERE kind = 'engine_failed'") == [(True,)]
     assert q(db, "SELECT count(*) FROM snapshot") == [(1,)] and state(db) == {}
     assert w.drain() == 0                                          # failed không tự chạy lại
     from itable_loader.queue_ops import requeue_failed

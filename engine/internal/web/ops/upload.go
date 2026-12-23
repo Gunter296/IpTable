@@ -141,8 +141,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 	res, err := h.submit(r.Context(), st)
 	if err != nil {
 		_ = os.RemoveAll(st.Dir)
-		server.WriteError(w, 500, "internal", "Lỗi hệ thống.")
-		fmt.Println("lỗi nộp đợt:", err)
+		server.InternalError(w, fmt.Errorf("nộp đợt: %w", err))
 		return
 	}
 	server.AuditFrom(r.Context()).Object = fmt.Sprintf("batch:%s (%d files)", res.BatchID, len(st.Files))
@@ -160,7 +159,7 @@ func (h *Handler) uploadError(w http.ResponseWriter, err error) bool {
 	case errors.Is(err, errNoFiles), errors.Is(err, errDupName):
 		server.WriteError(w, 400, "validation_error", "Không có file .txt hợp lệ hoặc trùng tên file trong thư mục tải lên.")
 	default:
-		fmt.Println("lỗi nhận upload:", err)
+		server.Log.Warn("không đọc được upload", "request_id", w.Header().Get(server.RequestIDHeader), "error", err.Error())
 		server.WriteError(w, 400, "validation_error", "Không đọc được dữ liệu tải lên; hãy chọn lại thư mục và gửi lại.")
 	}
 	return true

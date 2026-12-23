@@ -3,6 +3,7 @@ package rule
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -49,19 +50,53 @@ FROM (SELECT DISTINCT ON (sn.server_id) sn.server_id, sn.snapshot_id, sn.manifes
 JOIN server s ON s.server_id=cur.server_id AND s.status='active'
 JOIN manifest_section ms ON ms.manifest_id=cur.manifest_id
 JOIN fw_chain c ON c.version_id=ms.version_id
-JOIN fw_rule r ON r.chain_id=c.chain_id
+JOIN fw_rule r ON r.chain_id=c.chain_id` + fxJoin
+
+// baseCore là baseFrom không có finding (fx): dùng khi điều kiện không lọc theo severity/policy (D-280),
+// vì tra finding cho từng rule khớp tốn ~0,07 ms/rule (73k rule khớp ≈ 5 giây).
+const baseCore = `
+FROM (SELECT DISTINCT ON (sn.server_id) sn.server_id, sn.snapshot_id, sn.manifest_id, sn.collected_at
+      FROM snapshot sn WHERE sn.batch_id=$1::text ORDER BY sn.server_id, sn.collected_at DESC) cur
+JOIN server s ON s.server_id=cur.server_id AND s.status='active'
+JOIN manifest_section ms ON ms.manifest_id=cur.manifest_id
+JOIN fw_chain c ON c.version_id=ms.version_id
+JOIN fw_rule r ON r.chain_id=c.chain_id`
+
+// fxJoin gắn finding nặng nhất của rule.
+const fxJoin = `
 LEFT JOIN LATERAL (
   SELECT f.severity, f.policy_code FROM finding f
   WHERE f.run_id=(SELECT coalesce(reused_from_run_id, run_id) FROM engine_run WHERE snapshot_id=cur.snapshot_id ORDER BY ran_at DESC, run_id DESC LIMIT 1)
     AND f.subject->'rule'->>'fingerprint'=r.fingerprint AND (f.subject->'rule'->>'occurrence')::int=r.occurrence
   ORDER BY CASE lower(f.severity) WHEN 'critical' THEN 5 WHEN 'high' THEN 4 WHEN 'medium' THEN 3 WHEN 'low' THEN 2 ELSE 1 END DESC LIMIT 1) fx ON true`
 
+// fxAgg gắn finding nặng nhất của rule bằng một bảng gộp sẵn theo (snapshot, fingerprint, occurrence) và hash join,
+// dùng khi lọc theo severity/policy trên toàn đợt (lateral từng rule quá chậm ở hàng trăm nghìn rule).
+const fxAgg = `
+LEFT JOIN (
+  SELECT run.snapshot_id, f.subject->'rule'->>'fingerprint' AS fp, (f.subject->'rule'->>'occurrence')::int AS occ,
+         (array_agg(f.severity ORDER BY CASE lower(f.severity) WHEN 'critical' THEN 5 WHEN 'high' THEN 4 WHEN 'medium' THEN 3 WHEN 'low' THEN 2 ELSE 1 END DESC))[1] AS severity,
+         (array_agg(f.policy_code ORDER BY CASE lower(f.severity) WHEN 'critical' THEN 5 WHEN 'high' THEN 4 WHEN 'medium' THEN 3 WHEN 'low' THEN 2 ELSE 1 END DESC))[1] AS policy_code
+  FROM (SELECT DISTINCT ON (er.snapshot_id) er.snapshot_id, coalesce(er.reused_from_run_id, er.run_id) AS rid
+        FROM engine_run er JOIN snapshot sn ON sn.snapshot_id=er.snapshot_id WHERE sn.batch_id=$1::text
+        ORDER BY er.snapshot_id, er.ran_at DESC, er.run_id DESC) run
+  JOIN finding f ON f.run_id=run.rid WHERE f.subject->'rule' IS NOT NULL GROUP BY 1, 2, 3
+) fx ON fx.snapshot_id=cur.snapshot_id AND fx.fp=r.fingerprint::text AND fx.occ=r.occurrence`
+
+// fromFor chọn phần FROM cho đếm/chọn trang: chỉ gắn finding (bản gộp) khi điều kiện cần cột fx.
+func fromFor(where string) string {
+	if strings.Contains(where, "fx.") {
+		return baseCore + fxAgg
+	}
+	return baseCore
+}
+
 // searchRules chạy truy vấn đã parse cho đợt b: trang kết quả + biểu đồ ≤8 đợt gần nhất.
 func searchRules(ctx context.Context, core *webcore.Store, b webcore.Batch, e query.Expr, pg server.Page) (*SearchResult, error) {
 	where, args := query.ToSQL(e, query.RuleColumns, 1)
 	res := &SearchResult{Items: []SearchItem{}, Page: pg.Page, PageSize: pg.Size}
 	err := core.ReadTx(ctx, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, "SELECT count(*) "+baseFrom+" WHERE "+where, append([]any{b.ID}, args...)...).Scan(&res.Total); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT count(*) "+fromFor(where)+" WHERE "+where, append([]any{b.ID}, args...)...).Scan(&res.Total); err != nil {
 			return err
 		}
 		if err := pageQuery(ctx, tx, b, where, args, pg, res); err != nil {
@@ -82,7 +117,11 @@ func pageQuery(ctx context.Context, tx pgx.Tx, b webcore.Batch, where string, ar
 		upper(coalesce(r.verdict_kind,'')), initcap(fx.severity), fx.policy_code, coalesce((SELECT a.last_pkts FROM fw_rule_activity a
 		WHERE a.server_id=cur.server_id AND a.rule_key=c.family||'|'||c.table_name||'|'||c.chain_name||'|'||r.fingerprint||'|'||r.occurrence
 		AND a.valid_from <= cur.collected_at AND (a.valid_to IS NULL OR a.valid_to > cur.collected_at) LIMIT 1),0), coalesce(r.fingerprint,''), host(s.ip)
-		%s WHERE %s ORDER BY 1, c.table_name, c.chain_name, r.position LIMIT $%d OFFSET $%d`, baseFrom, where, n+1, n+2)
+		%s WHERE (cur.snapshot_id, r.rule_id) IN (SELECT snapshot_id, rule_id FROM pg) ORDER BY 1, c.table_name, c.chain_name, r.position`, baseFrom)
+	// Chọn trang trước (không tra finding), rồi mới gắn finding/packets cho đúng các rule của trang.
+	sql = fmt.Sprintf(`WITH pg AS MATERIALIZED (SELECT cur.snapshot_id, r.rule_id %s WHERE %s
+		ORDER BY coalesce(nullif(s.dcim_name,''), host(s.ip)), c.table_name, c.chain_name, r.position LIMIT $%d OFFSET $%d) `,
+		fromFor(where), where, n+1, n+2) + sql
 	rows, err := tx.Query(ctx, sql, append(append([]any{b.ID}, args...), pg.Size, pg.Offset())...)
 	if err != nil {
 		return err
@@ -121,7 +160,7 @@ func chartQuery(ctx context.Context, tx pgx.Tx, b webcore.Batch, where string, a
 	rows.Close()
 	for i := len(bs) - 1; i >= 0; i-- {
 		var n int
-		if err := tx.QueryRow(ctx, "SELECT count(*) "+baseFrom+" WHERE "+where, append([]any{bs[i].id}, args...)...).Scan(&n); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT count(*) "+fromFor(where)+" WHERE "+where, append([]any{bs[i].id}, args...)...).Scan(&n); err != nil {
 			return err
 		}
 		res.Chart = append(res.Chart, ChartPoint{Batch: bs[i].at.In(server.Saigon()).Format("02/01"), Count: n})

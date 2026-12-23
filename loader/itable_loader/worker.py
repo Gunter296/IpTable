@@ -9,6 +9,7 @@ from psycopg.types.json import Jsonb
 
 from .db import Database
 from .engine_runner import EngineOutcome, EngineRunner
+from .errorlog import ErrorLog, ErrorReport, stage
 from .lifecycle import plan_transitions
 from .repo import Repo
 from .retired import reactivate_if_retired
@@ -47,7 +48,8 @@ class EvalWorker:
             return True
         except Exception as exc:  # lỗi ngoài Engine (bug, DB): ghi failed để không lặp vô hạn
             if item is not None:
-                self._mark_failed(item["queue_id"], f"{type(exc).__name__}: {exc}", "permanent", exc)
+                report = ErrorReport.from_exception(exc, "eval", snapshot_id=item["snapshot_id"], server_id=item["server_id"])
+                self._mark_failed(item["queue_id"], report.summary(), "permanent", exc, report)
             return item is not None
 
     # Xử lý tới khi hết việc; trả số việc đã xử lý.
@@ -79,16 +81,21 @@ class EvalWorker:
         conn.execute("UPDATE eval_queue SET status = 'running', started_at = now(), claimed_at = now(), attempts = attempts + 1 "
                      "WHERE queue_id = %s", (item["queue_id"],))
         t = conn.execute("SELECT clock_timestamp()").fetchone()[0]
-        reactivate_if_retired(conn, item["server_id"], item["snapshot_id"], item["batch_id"])
+        with stage("eval.reactivate"):
+            reactivate_if_retired(conn, item["server_id"], item["snapshot_id"], item["batch_id"])
         if item["snap_status"] == "collection_failed":
-            self._collection_failed(conn, item, t)
+            with stage("eval.collection_failed"):
+                self._collection_failed(conn, item, t)
         else:
-            outcome = self.engine.run(item["snapshot_id"], self._config_version(conn, item["config_version_id"]))
+            with stage("eval.config_version"):
+                version = self._config_version(conn, item["config_version_id"])
+            outcome = self.engine.run(item["snapshot_id"], version)
             if not outcome.ok:
                 self._engine_failed(conn, item, outcome)
                 return
             self._apply_outcome(conn, item, outcome, t)
-        conn.execute("UPDATE eval_queue SET status = 'done', finished_at = now() WHERE queue_id = %s", (item["queue_id"],))
+        with stage("eval.done"):
+            conn.execute("UPDATE eval_queue SET status = 'done', finished_at = now() WHERE queue_id = %s", (item["queue_id"],))
 
     # Số phiên bản (`version`) của config đã ghim, hoặc None (Engine dùng bản active).
     @staticmethod
@@ -98,20 +105,44 @@ class EvalWorker:
         row = conn.execute("SELECT version FROM risk_config_version WHERE config_version_id = %s", (config_version_id,)).fetchone()
         return row[0] if row else None
 
-    # Engine lỗi: việc `failed`, attempts đã tăng, ops_event(engine_failed); dữ liệu đã nạp giữ nguyên (7.3).
-    @staticmethod
-    def _engine_failed(conn, item: dict, outcome: EngineOutcome) -> None:
+    # Engine lỗi: việc `failed`, attempts đã tăng, error_log + ops_event(engine_failed); dữ liệu đã nạp giữ nguyên (7.3).
+    @classmethod
+    def _engine_failed(cls, conn, item: dict, outcome: EngineOutcome) -> None:
         kind = "transient" if outcome.exit_code == 2 else "permanent"
+        report = outcome.report(item["snapshot_id"])
+        error_id = cls._log_error(conn, item, report, kind)
         conn.execute("UPDATE eval_queue SET status = 'failed', error = %s, error_kind = %s, finished_at = now() WHERE queue_id = %s",
-                     (outcome.error, kind, item["queue_id"]))
+                     (report.summary(), kind, item["queue_id"]))
         Repo.ops_event(conn, "engine_failed", "error", item["server_id"], item["snapshot_id"], item["batch_id"],
-                       {"exit_code": outcome.exit_code, "error": outcome.error})
+                       {"exit_code": outcome.exit_code, "error": outcome.error, "error_id": error_id, "stage": report.stage})
 
-    # Ghi failed ở transaction riêng sau lỗi bất ngờ trong worker.
-    def _mark_failed(self, queue_id: int, error: str, kind: str, exc: BaseException | None = None) -> None:
+    # Ghi một dòng error_log cho việc đánh giá và đặt `eval_queue.error_stage`; trả error_id (D-281).
+    @staticmethod
+    def _log_error(conn, item: dict, report: ErrorReport, kind: str) -> int:
+        attempt = conn.execute("SELECT attempts FROM eval_queue WHERE queue_id = %s", (item["queue_id"],)).fetchone()
+        conn.execute("UPDATE eval_queue SET error_stage = %s WHERE queue_id = %s", (report.stage, item["queue_id"]))
+        return ErrorLog.record(conn, "eval_queue", report, job_id=item["queue_id"], batch_id=item.get("batch_id"),
+                               server_id=item.get("server_id"), snapshot_id=item.get("snapshot_id"),
+                               attempt=attempt[0] if attempt else None, error_kind=kind)
+
+    # Đọc lại server/snapshot/đợt của việc (transaction chính đã rollback nên phải đọc ở transaction mới).
+    @staticmethod
+    def _queue_item(conn, queue_id: int) -> dict:
+        row = conn.execute("SELECT queue_id, batch_id, attempts, server_id, snapshot_id FROM eval_queue WHERE queue_id = %s",
+                           (queue_id,)).fetchone()
+        return dict(zip(("queue_id", "batch_id", "attempts", "server_id", "snapshot_id"), row))
+
+    # Ghi failed ở transaction riêng sau lỗi bất ngờ trong worker: error_log (traceback) + ops_event(eval_failed).
+    def _mark_failed(self, queue_id: int, error: str, kind: str, exc: BaseException | None = None,
+                     report: ErrorReport | None = None) -> None:
+        report = report or ErrorReport(stage="eval", error_type="Error", message=error)
         with self.db.tx() as conn:
             conn.execute("UPDATE eval_queue SET status = 'failed', error = %s, error_kind = %s, finished_at = now(), "
                          "attempts = attempts + 1 WHERE queue_id = %s", (error[:2000], kind, queue_id))
+            item = self._queue_item(conn, queue_id)
+            error_id = self._log_error(conn, item, report, kind)
+            Repo.ops_event(conn, "eval_failed", "error", item["server_id"], item["snapshot_id"], item["batch_id"],
+                           {"error": error[:500], "error_id": error_id, "stage": report.stage})
 
     # Snapshot COLLECTION_FAILED: engine_run(loader) + finding COLLECTION-FAILED; chỉ đổi state của nó (7.2).
     def _collection_failed(self, conn, item: dict, t: datetime) -> None:
@@ -132,15 +163,19 @@ class EvalWorker:
     def _apply_outcome(self, conn, item: dict, o: EngineOutcome, t: datetime) -> None:
         sid = item["server_id"]
         src = o.reused_from_run_id if o.reused and o.reused_from_run_id else o.run_id
-        findings = conn.execute("SELECT finding_key, policy_code, severity, message FROM finding WHERE run_id = %s", (src,)).fetchall()
-        seen = {k: p for k, p, _, _ in findings}
-        evaluated = set(o.evaluated_policies) | {COLLECTION_FAILED}
-        self._lifecycle(conn, "finding", sid, seen, evaluated, src, t, {k: (s, m) for k, _, s, m in findings})
-        edges = conn.execute("SELECT edge_key, family FROM edge WHERE run_id = %s", (src,)).fetchall()
-        edge_eval = self._evaluated_edge_policies(conn, item["snapshot_id"])
-        self._lifecycle(conn, "edge", sid, {k: f"EDGE:{f}" for k, f in edges}, edge_eval, src, t)
+        with stage("eval.lifecycle.finding"):
+            findings = conn.execute("SELECT finding_key, policy_code, severity, message FROM finding WHERE run_id = %s",
+                                    (src,)).fetchall()
+            seen = {k: p for k, p, _, _ in findings}
+            evaluated = set(o.evaluated_policies) | {COLLECTION_FAILED}
+            self._lifecycle(conn, "finding", sid, seen, evaluated, src, t, {k: (s, m) for k, _, s, m in findings})
+        with stage("eval.lifecycle.edge"):
+            edges = conn.execute("SELECT edge_key, family FROM edge WHERE run_id = %s", (src,)).fetchall()
+            edge_eval = self._evaluated_edge_policies(conn, item["snapshot_id"])
+            self._lifecycle(conn, "edge", sid, {k: f"EDGE:{f}" for k, f in edges}, edge_eval, src, t)
         if o.skipped or "CAPTURE-INCOMPLETE" in seen.values():
-            self._log_incomplete(conn, item, o, evaluated, o.run_id)
+            with stage("eval.incomplete"):
+                self._log_incomplete(conn, item, o, evaluated, o.run_id)
 
     # Tính chuyển trạng thái rồi ghi (dùng chung cho finding và edge).
     def _lifecycle(self, conn, kind, sid, seen, evaluated, run_id, t, info=None) -> None:

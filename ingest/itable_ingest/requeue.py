@@ -27,12 +27,12 @@ class FailedRequeuer:
     def run(self, batch_id: str | None = None) -> RequeueResult:
         with self.db.tx() as conn:
             files = conn.execute(
-                f"UPDATE ingest_file SET status = 'queued', attempts = 0, error = NULL, error_kind = NULL, fail_reason = NULL, "
+                f"UPDATE ingest_file SET status = 'queued', attempts = 0, error = NULL, error_stage = NULL, error_kind = NULL, fail_reason = NULL, "
                 f"claimed_at = NULL, claimed_by = NULL, next_attempt_at = {NOT_SCANNED} "
                 f"WHERE status = 'failed' AND batch_id IS NOT NULL AND (%(b)s::text IS NULL OR batch_id = %(b)s) "
                 f"RETURNING batch_id", {"b": batch_id}).fetchall()
             evals = conn.execute(
-                "UPDATE eval_queue SET status = 'pending', attempts = 0, error = NULL, error_kind = NULL, next_attempt_at = NULL, "
+                "UPDATE eval_queue SET status = 'pending', attempts = 0, error = NULL, error_stage = NULL, error_kind = NULL, next_attempt_at = NULL, "
                 "claimed_at = NULL, finished_at = NULL WHERE status = 'failed' AND (%(b)s::text IS NULL OR batch_id = %(b)s) "
                 "RETURNING batch_id", {"b": batch_id}).fetchall()
             touched = sorted({r[0] for r in files + evals if r[0]})

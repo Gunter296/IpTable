@@ -1,4 +1,4 @@
-// Package contract giữ fixture hợp đồng API (44 endpoint) và so khớp hình dạng JSON (D-237).
+// Package contract giữ fixture hợp đồng API (46 endpoint) và so khớp hình dạng JSON (D-237).
 package contract
 
 import (

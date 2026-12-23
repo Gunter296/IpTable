@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from itable_loader.db import Database
+from itable_loader.errorlog import ErrorLog, ErrorReport, clip
 from itable_loader.repo import Repo
 
 HEADER_LINES = 80
@@ -28,16 +29,25 @@ class HeaderReader:
 
     # Đọc header; None khi không đọc được hoặc thiếu IP (hoặc thiếu collected_at của file COLLECTED).
     def read(self, path: Path) -> Header | None:
+        return self.diagnose(path)[0]
+
+    # Như read nhưng kèm lý do khi hỏng (D-281): (Header, None) hoặc (None, ErrorReport) có bước `scan.header`.
+    def diagnose(self, path: Path) -> tuple[Header | None, ErrorReport | None]:
         try:
             lines = self._head(path)
-        except OSError:
-            return None
+        except OSError as exc:
+            return None, ErrorReport.from_exception(exc, "scan.header", source_path=str(path))
         kv = self._pairs(lines)
         ip, status = kv.get("ip", ""), kv.get("status", "COLLECTED") or "COLLECTED"
         collected = self._collected_at(lines)
-        if not ip or (collected is None and status != "COLLECTION_FAILED"):
-            return None
-        return Header(ip, collected, kv.get("dcim name") or None, status)
+        missing = [name for name, bad in (("IP", not ip),
+                                          ("COLLECTED_AT", collected is None and status != "COLLECTION_FAILED")) if bad]
+        if missing:
+            head = clip("\n".join(lines[:15]), 1500)
+            return None, ErrorReport("scan.header", "HeaderMissing",
+                                     f"header thiếu {', '.join(missing)} trong {HEADER_LINES} dòng đầu",
+                                     extra={"source_path": str(path), "status": status, "head": head})
+        return Header(ip, collected, kv.get("dcim name") or None, status), None
 
     # HEADER_LINES dòng đầu.
     @staticmethod
@@ -109,15 +119,21 @@ class BatchScanner:
             conn.execute("UPDATE ingest_file SET server_ip = %s, collected_at = %s, header_hostname = %s WHERE file_id = %s",
                          (h.ip, h.collected_at, h.hostname, file_id))
 
-    # Đọc header từng file; file không đọc được -> failed(header_missing). Trả {file_id: Header} của file hợp lệ.
+    # Đọc header từng file; file không đọc được -> failed(header_missing) kèm lý do trong error_log (D-281).
+    # Trả {file_id: Header} của file hợp lệ.
     def _read_headers(self, conn, batch_id: str, rows, result: ScanResult) -> dict[int, Header]:
         good: dict[int, Header] = {}
         for file_id, path, name in rows:
-            header = self.reader.read(Path(path)) if path else None
+            if path:
+                header, report = self.reader.diagnose(Path(path))
+            else:
+                header, report = None, ErrorReport("scan.header", "HeaderMissing", "file không có đường dẫn nguồn")
             if header is None:
-                self._fail(conn, file_id, "header_missing")
+                self._fail(conn, file_id, "header_missing", report)
+                error_id = ErrorLog.record(conn, "ingest_file", report, job_id=file_id, batch_id=batch_id,
+                                           file_name=name, attempt=1, error_kind="permanent")
                 Repo.ops_event(conn, "file_failed", "error", None, None, batch_id,
-                               {"file_name": name, "error": "header thiếu IP hoặc collected_at"})
+                               {"file_name": name, "error": report.message, "error_id": error_id, "stage": report.stage})
                 result.failed += 1
             else:
                 good[file_id] = header
@@ -137,13 +153,20 @@ class BatchScanner:
                         "hostname": h.hostname} for fid, h in mine]
             entries += [{"file": n, "collected_at": c.isoformat() if c else None, "hostname": hn}
                         for _, n, _, c, hn in files]
+            report = ErrorReport("scan.duplicate", "DuplicateServer",
+                                 f"{len(entries)} file cùng IP {ip} trong đợt: " + ", ".join(e["file"] for e in entries),
+                                 extra={"ip": ip, "files": entries})
             for fid, _ in mine:
-                self._fail(conn, fid, "duplicate_server_in_batch")
+                self._fail(conn, fid, "duplicate_server_in_batch", report)
+                ErrorLog.record(conn, "ingest_file", report, job_id=fid, batch_id=batch_id, file_name=names[fid],
+                                attempt=1, error_kind="permanent")
                 good.pop(fid)
                 result.failed += 1
-            for fid, _, status, _, _ in files:
+            for fid, name, status, _, _ in files:
                 if status == "queued":
-                    self._fail(conn, fid, "duplicate_server_in_batch")
+                    self._fail(conn, fid, "duplicate_server_in_batch", report)
+                    ErrorLog.record(conn, "ingest_file", report, job_id=fid, batch_id=batch_id, file_name=name,
+                                    attempt=1, error_kind="permanent")
                     result.failed += 1
             Repo.ops_event(conn, "duplicate_server_in_batch", "warning", None, None, batch_id, {"ip": ip, "files": entries})
             result.duplicates.append(ip)
@@ -153,8 +176,10 @@ class BatchScanner:
     def _name(conn, file_id: int) -> str:
         return conn.execute("SELECT file_name FROM ingest_file WHERE file_id = %s", (file_id,)).fetchone()[0]
 
-    # Đặt file `failed` lỗi cố định với lý do.
+    # Đặt file `failed` lỗi cố định với lý do; có report thì ghi cả thông điệp và bước lỗi (D-281).
     @staticmethod
-    def _fail(conn, file_id: int, reason: str) -> None:
+    def _fail(conn, file_id: int, reason: str, report: ErrorReport | None = None) -> None:
         conn.execute("UPDATE ingest_file SET status = 'failed', error_kind = 'permanent', fail_reason = %s, "
-                     "next_attempt_at = NULL WHERE file_id = %s", (reason, file_id))
+                     "error = coalesce(%s, error), error_stage = coalesce(%s, error_stage), next_attempt_at = NULL "
+                     "WHERE file_id = %s",
+                     (reason, report.summary() if report else None, report.stage if report else None, file_id))

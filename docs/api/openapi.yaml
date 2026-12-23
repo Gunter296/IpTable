@@ -904,8 +904,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [groups, unreachable_chains]
+                required: [groups, total_groups, unreachable_chains]
                 properties:
+                  total_groups:
+                    type: integer
+                    description: Tổng số nhóm (host, rule che); groups chỉ chứa tối đa 300 nhóm lớn nhất, mỗi nhóm tối đa 20 finding nặng nhất (D-280).
                   groups:
                     type: array
                     items:
@@ -1282,6 +1285,76 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /api/errors:
+    get:
+      tags: [Ops]
+      summary: Nhật ký lỗi (D-281)
+      description: >-
+        Mỗi lần nạp file, đánh giá (Engine/Loader), chốt đợt, worker hoặc request web lỗi là một dòng: bước (`stage`),
+        loại lỗi, thông điệp, đợt/host/file. Mới nhất trước; `stages` đếm số lỗi theo bước trong cùng bộ lọc (tối đa 20).
+      operationId: listErrors
+      x-min-role: operator
+      parameters:
+        - {name: batch, in: query, schema: {type: string}, description: Lọc theo đợt.}
+        - {name: source, in: query, schema: {type: string, enum: [ingest_file, eval_queue, worker, web]}}
+        - {name: stage, in: query, schema: {type: string, example: engine.}, description: Lọc theo tiền tố bước.}
+        - {name: server, in: query, schema: {type: string}, description: Tên/IP host hoặc tên file chứa chuỗi này.}
+        - {name: q, in: query, schema: {type: string}, description: Thông điệp chứa chuỗi này.}
+        - {name: job_id, in: query, schema: {type: integer}, description: Mã việc (file_id hoặc queue_id).}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK (mặc định 20 dòng/trang).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    required: [stages]
+                    properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/ErrorLogItem'}
+                      stages:
+                        type: array
+                        items:
+                          type: object
+                          required: [stage, count]
+                          properties:
+                            stage: {type: string}
+                            count: {type: integer}
+        '400': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/errors/{id}:
+    get:
+      tags: [Ops]
+      summary: Chi tiết một lỗi (D-281)
+      description: >-
+        Thêm `snapshot_id` và `detail`: `traceback` (Python) hoặc stack Go, `stderr_tail` (40 dòng log cuối của Engine),
+        `command`, `exit_code`, `duration_ms`, `request_id` (lỗi web)… tuỳ nguồn.
+      operationId: getError
+      x-min-role: operator
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, example: ERR-1}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ErrorLogItem'
+                  - type: object
+                    required: [snapshot_id, detail]
+                    properties:
+                      snapshot_id: {type: integer, nullable: true}
+                      detail: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/ops/status:
     get:
       tags: [Ops]
@@ -1566,6 +1639,7 @@ components:
             message: {type: string}
             field: {type: string}
             pos: {type: integer, description: 'Vị trí ký tự lỗi (với `query_syntax`).'}
+            request_id: {type: string, description: 'Mã tra cứu của lỗi 5xx (D-281), khớp header X-Request-ID, log và nhật ký lỗi.'}
     Role:
       type: string
       enum: [viewer, operator, admin]
@@ -1896,6 +1970,22 @@ components:
         at: {type: string}
         ack_by: {type: string, nullable: true}
         ack_at: {type: string, nullable: true}
+    ErrorLogItem:
+      type: object
+      required: [id, at, source, stage, error_type, error_kind, message, batch_id, host, file_name, attempt, job_id]
+      properties:
+        id: {type: string, example: ERR-1}
+        at: {type: string}
+        source: {type: string, enum: [ingest_file, eval_queue, worker, web]}
+        stage: {type: string, example: engine.policy:SHADOWED}
+        error_type: {type: string, nullable: true, example: EngineExit3}
+        error_kind: {type: string, nullable: true, example: permanent}
+        message: {type: string}
+        batch_id: {type: string, nullable: true}
+        host: {type: string, nullable: true}
+        file_name: {type: string, nullable: true}
+        attempt: {type: integer, nullable: true}
+        job_id: {type: integer, nullable: true}
     RiskConfigContent:
       type: object
       required: [policy_severities, sensitive_ports, tunnel_controlled, thresholds, weights, bands]

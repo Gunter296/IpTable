@@ -1,6 +1,7 @@
 """Supervisor: số worker, giới hạn RAM, cầu chì, worker crash (spec mục 7.4, 8; D-069, D-071, D-098, D-100)."""
 from __future__ import annotations
 
+import logging
 import os
 import queue as stdqueue
 import time
@@ -10,6 +11,7 @@ from typing import Callable, Protocol
 import psutil
 
 from itable_loader.db import Database
+from itable_loader.errorlog import ErrorLog, ErrorReport
 from itable_loader.repo import Repo
 
 from .config import IngestConfig
@@ -17,6 +19,7 @@ from .policy import CircuitBreaker, ErrorKind, scale_decision
 from .queue import JobQueue
 
 KINDS = ("load", "eval")
+log = logging.getLogger(__name__)
 
 
 class WorkerHandle(Protocol):
@@ -94,8 +97,12 @@ class Supervisor:
     def _reap_crashed(self) -> None:
         for h in [w for w in self.workers if not w.is_alive()]:
             held = [j.job_id for j in self.queues["load"].held_by(h.worker_id)] if h.kind == "load" else []
-            self._event("worker_crashed", "error", {"worker_id": h.worker_id, "kind": h.kind, "exitcode": h.exitcode,
-                                                    "held_jobs": held})
+            info = {"worker_id": h.worker_id, "kind": h.kind, "exitcode": h.exitcode, "pid": h.pid, "held_jobs": held}
+            error_id = self._error(ErrorReport(
+                stage="worker.crash", error_type="WorkerCrashed", extra=info,
+                message=f"worker {h.worker_id} ({h.kind}, pid {h.pid}) thoát bất thường, mã {h.exitcode}; "
+                        f"traceback nằm trong log stderr của itable-ingest (tìm theo worker/pid)"))
+            self._event("worker_crashed", "error", {**info, "error_id": error_id})
             self.workers.remove(h)
 
     # Đo RSS từng worker; vượt giới hạn -> dừng, xử lý việc đang giữ, giảm mức (D-071).
@@ -134,11 +141,15 @@ class Supervisor:
             if at_min:
                 size = os.path.getsize(job.source_path) if job.source_path and os.path.exists(job.source_path) else None
                 msg = f"vượt RAM ở mức worker tối thiểu: file {size} bytes, RSS {rss} MB (giới hạn {self.cfg.workers.memory_limit_mb} MB)"
-                self.queues["load"].fail(job, ErrorKind.PERMANENT, msg)
+                self.queues["load"].fail(job, ErrorKind.PERMANENT, msg, report=ErrorReport(
+                    stage="worker.memory", error_type="WorkerMemoryExceeded", message=msg,
+                    extra={"worker_id": h.worker_id, "rss_mb": rss, "size_bytes": size, "at_min": True}))
                 self._event("worker_memory_exceeded", "error", {"file": job.file_name, "size_bytes": size, "rss_mb": rss},
                             batch_id=job.batch_id)
             else:
-                self.queues["load"].fail(job, ErrorKind.TRANSIENT_DB, "worker_memory_exceeded")
+                self.queues["load"].fail(job, ErrorKind.TRANSIENT_DB, "worker_memory_exceeded", report=ErrorReport(
+                    stage="worker.memory", error_type="WorkerMemoryExceeded", message=f"RSS {rss} MB vượt giới hạn",
+                    extra={"worker_id": h.worker_id, "rss_mb": rss, "at_min": False}))
                 self._event("worker_memory_exceeded", "warning", {"file": job.file_name, "rss_mb": rss}, batch_id=job.batch_id)
         if not jobs:
             self._event("worker_memory_exceeded", "error" if at_min else "warning",
@@ -161,6 +172,7 @@ class Supervisor:
             try:
                 q.reset_stale(older)
             except Exception:  # DB đang lỗi: cầu chì xử lý, lần tick sau thử lại
+                log.warning("không trả lại được việc mất heartbeat", exc_info=True, extra={"ctx": {"table": q.table}})
                 continue
 
     # Nạp kết quả việc vào cầu chì; mở khi vượt ngưỡng, thăm dò DB để đóng lại (D-069).
@@ -194,7 +206,8 @@ class Supervisor:
             with self.db.tx() as conn:
                 conn.execute("SELECT 1")
             return True
-        except Exception:
+        except Exception as exc:
+            log.warning("thăm dò DB lỗi: %s", exc)
             return False
 
     # Sinh/dừng worker cho khớp mức mục tiêu mỗi loại.
@@ -211,10 +224,19 @@ class Supervisor:
                     h.pause()
                 self.workers.append(h)
 
-    # Ghi ops_event; DB lỗi thì bỏ qua (không làm supervisor chết).
+    # Ghi ops_event; DB lỗi thì chỉ ghi log stderr (không làm supervisor chết).
     def _event(self, kind: str, severity: str, payload: dict, batch_id: str | None = None) -> None:
         try:
             with self.db.tx() as conn:
                 Repo.ops_event(conn, kind, severity, None, None, batch_id, payload)
         except Exception:
-            pass
+            log.warning("không ghi được ops_event %s", kind, exc_info=True, extra={"ctx": {"payload": payload}})
+
+    # Ghi error_log nguồn `worker`; trả error_id, hoặc None khi DB lỗi (đã ghi log stderr).
+    def _error(self, report: ErrorReport, batch_id: str | None = None) -> int | None:
+        try:
+            with self.db.tx() as conn:
+                return ErrorLog.record(conn, "worker", report, batch_id=batch_id)
+        except Exception:
+            log.error("không ghi được error_log: %s", report.summary(), exc_info=True)
+            return None

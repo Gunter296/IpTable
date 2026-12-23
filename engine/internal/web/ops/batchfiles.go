@@ -116,7 +116,7 @@ func (h *Handler) files(w http.ResponseWriter, r *http.Request) {
 // fileItems đọc một trang file.
 func (h *Handler) fileItems(ctx context.Context, cond string, args []any, pg server.Page) ([]fileItem, error) {
 	args = append(args, pg.Size, pg.Offset())
-	rows, err := h.Core.Pool.Query(ctx, `SELECT f.file_id, coalesce(nullif(s.dcim_name,''), nullif(f.header_hostname,''), ''), coalesce(host(f.server_ip),''),
+	rows, err := h.Core.Pool.Query(ctx, `SELECT f.file_id, coalesce(nullif(s.dcim_name,''), nullif(f.header_hostname,''), f.file_name, ''), coalesce(host(f.server_ip),''),
 		f.status, f.attempts, `+errExpr+`, coalesce(f.error, f.fail_reason)`+fileFrom+`WHERE `+cond+
 		fmt.Sprintf(` ORDER BY f.file_id LIMIT $%d OFFSET $%d`, len(args)-1, len(args)), args...)
 	if err != nil {
@@ -249,7 +249,7 @@ func (h *Handler) requeueTx(ctx context.Context, batch string, ids []int64) ([]i
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1,$2)`, submitLockA, submitLockB); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `UPDATE ingest_file SET status='queued', attempts=0, error=NULL, error_kind=NULL, fail_reason=NULL,
+	rows, err := tx.Query(ctx, `UPDATE ingest_file SET status='queued', attempts=0, error=NULL, error_stage=NULL, error_kind=NULL, fail_reason=NULL,
 		claimed_at=NULL, claimed_by=NULL, next_attempt_at='infinity' WHERE batch_id=$1 AND file_id = ANY($2) AND status='failed' RETURNING file_id`, batch, ids)
 	if err != nil {
 		return nil, err

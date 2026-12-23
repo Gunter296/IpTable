@@ -1,6 +1,7 @@
 package finding
 
 import (
+	"encoding/json"
 	"net/http"
 	"sort"
 
@@ -33,12 +34,7 @@ func (h *Handler) byShadower(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	fs, _, err := h.Core.ListFindings(r.Context(), b, webcore.FindingFilter{Group: "anomaly"})
-	if err != nil {
-		webcore.Internal(w, err)
-		return
-	}
-	groups, err := h.groupByShadower(r, b, fs)
+	groups, total, err := h.groupByShadower(r, b)
 	if err != nil {
 		webcore.Internal(w, err)
 		return
@@ -48,51 +44,66 @@ func (h *Handler) byShadower(w http.ResponseWriter, r *http.Request) {
 		webcore.Internal(w, err)
 		return
 	}
-	server.WriteJSON(w, 200, map[string]any{"groups": groups, "unreachable_chains": un})
+	server.WriteJSON(w, 200, map[string]any{"groups": groups, "total_groups": total, "unreachable_chains": un})
 }
 
-// groupByShadower gom finding anomaly có rule che theo (host, shadower_fp), lấy chain/raw của rule che từ snapshot.
-func (h *Handler) groupByShadower(r *http.Request, b webcore.Batch, fs []webcore.FindingObj) ([]shadowGroup, error) {
-	idx := map[string]*shadowGroup{}
-	var order []string
-	for _, f := range fs {
-		if f.ShadowerFP == "" {
-			continue
-		}
-		k := f.Host + "|" + f.ShadowerFP
-		g := idx[k]
-		if g == nil {
-			g = &shadowGroup{ShadowerFP: f.ShadowerFP, Host: f.Host, Findings: []briefFinding{}}
-			idx[k] = g
-			order = append(order, k)
-			chain, raw, err := h.coverRule(r, b, f.ServerID, f.ShadowerFP)
-			if err != nil {
-				return nil, err
-			}
-			g.Chain, g.Raw = chain, raw
-		}
-		g.Count++
-		g.Findings = append(g.Findings, briefFinding{Key: f.Key, Policy: f.Policy, Severity: f.Severity, Subject: f.Subject, Title: f.Title})
-	}
-	out := make([]shadowGroup, 0, len(order))
-	for _, k := range order {
-		out = append(out, *idx[k])
-	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Count > out[j].Count })
-	return out, nil
-}
+// Giới hạn trả về của nhóm rule che: đợt lớn có hàng chục nghìn nhóm, giao diện chỉ cần các nhóm lớn nhất.
+const (
+	maxShadowGroups  = 300 // số nhóm (xếp theo số finding giảm dần)
+	maxGroupFindings = 20  // số finding mỗi nhóm (nặng nhất trước); Count vẫn là tổng thật
+)
 
-// coverRule tra chain và raw của rule che theo fingerprint trong snapshot của host ở đợt b.
-func (h *Handler) coverRule(r *http.Request, b webcore.Batch, serverID int64, fp string) (string, string, error) {
-	var chain, raw string
-	err := h.Core.Pool.QueryRow(r.Context(), `SELECT c.table_name||':'||c.chain_name, coalesce(ru.raw,'')
-		FROM snapshot sn JOIN manifest_section ms ON ms.manifest_id=sn.manifest_id JOIN fw_chain c ON c.version_id=ms.version_id
-		JOIN fw_rule ru ON ru.chain_id=c.chain_id WHERE sn.server_id=$1 AND sn.batch_id=$2 AND ru.fingerprint=$3 LIMIT 1`,
-		serverID, b.ID, fp).Scan(&chain, &raw)
+// shadowSQL gom finding anomaly chính, chưa có ngoại lệ, theo (host, rule che) ngay trong SQL (D-280).
+// Rule che (chain, raw) lấy từ evidence role primary_cover nên không phải tra lại fw_rule cho từng nhóm.
+const shadowSQL = `WITH a AS (
+  SELECT bof.server_id, coalesce(nullif(s.dcim_name,''), host(s.ip)) AS host, f.finding_key, f.policy_code,
+         coalesce(f.severity,'') AS severity, coalesce(f.message,'') AS message, f.subject,
+         jsonb_path_query_first(f.evidence, '$[*] ? (@.role == "primary_cover")') AS cov
+  FROM batch_open_finding bof
+  JOIN finding f ON f.run_id=bof.last_run_id AND f.finding_key=bof.finding_key
+  JOIN server s ON s.server_id=bof.server_id
+  JOIN policy_def d ON d.policy_code=f.policy_code AND d."group"='anomaly'
+  LEFT JOIN (SELECT DISTINCT server_id, finding_key FROM finding_exception
+             WHERE revoked_at IS NULL AND expires_at >= ($2::timestamptz)::date) ex
+         ON ex.server_id=bof.server_id AND ex.finding_key=bof.finding_key
+  WHERE bof.batch_id=$1::text AND f."primary" IS NOT FALSE AND ex.server_id IS NULL
+), g AS (
+  SELECT host, cov->'rule'->>'fingerprint' AS fp, min(cov->'rule'->>'table')||':'||min(cov->'rule'->>'chain') AS chain,
+         min(cov->'rule'->>'raw') AS raw, count(*) AS n,
+         (array_agg(jsonb_build_object('key',finding_key,'policy',policy_code,'severity',severity,'subject',subject,'title',message)
+            ORDER BY CASE lower(severity) WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, finding_key))[1:$3] AS fs
+  FROM a WHERE cov->'rule'->>'fingerprint' IS NOT NULL GROUP BY host, cov->'rule'->>'fingerprint'
+)
+SELECT host, fp, coalesce(chain,''), coalesce(raw,''), n, to_jsonb(fs), count(*) OVER () FROM g ORDER BY n DESC, host, fp LIMIT $4`
+
+// groupByShadower trả tối đa maxShadowGroups nhóm finding anomaly theo (host, rule che) và tổng số nhóm.
+func (h *Handler) groupByShadower(r *http.Request, b webcore.Batch) ([]shadowGroup, int, error) {
+	rows, err := h.Core.Pool.Query(r.Context(), shadowSQL, b.ID, b.Completed, maxGroupFindings, maxShadowGroups)
 	if err != nil {
-		return "", "", nil
+		return nil, 0, err
 	}
-	return chain, raw, nil
+	defer rows.Close()
+	out, total := []shadowGroup{}, 0
+	for rows.Next() {
+		var g shadowGroup
+		var raw []byte
+		if err := rows.Scan(&g.Host, &g.ShadowerFP, &g.Chain, &g.Raw, &g.Count, &raw, &total); err != nil {
+			return nil, 0, err
+		}
+		var fs []struct {
+			Key, Policy, Severity, Title string
+			Subject                      map[string]any
+		}
+		if err := json.Unmarshal(raw, &fs); err != nil {
+			return nil, 0, err
+		}
+		g.Findings = make([]briefFinding, 0, len(fs))
+		for _, f := range fs {
+			g.Findings = append(g.Findings, briefFinding{Key: f.Key, Policy: f.Policy, Severity: webcore.Title(f.Severity), Subject: webcore.SubjectText(f.Subject), Title: f.Title})
+		}
+		out = append(out, g)
+	}
+	return out, total, rows.Err()
 }
 
 // unreachableChain là chain không hook nào nhảy tới.

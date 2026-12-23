@@ -30,18 +30,22 @@ func EvaluateWith(in model.EngineInput, cfg *policyconfig.Config, engineVersion 
 	walkers := map[string]*walk.Walker{
 		"ip": walk.NewWalker(in.Rulesets, "ip"), "ip6": walk.NewWalker(in.Rulesets, "ip6")}
 	ctx := &policy.Context{In: &in, Cfg: cfg, Walkers: walkers}
-	ctx.Reach = policy.BuildReach(ctx)
+	guard("reach", func() { ctx.Reach = policy.BuildReach(ctx) })
 	findings, skipped := runPolicies(ctx, cfg, pols)
-	findings = append(findings, aggregateFindings(ctx, cfg, findings)...)
-	markPartial(ctx, policyIndex(pols), findings)
-	findings = dropDuplicatesOfOthers(findings)
-	assignPrimary(findings, cfg)
-	attachDuplicateEvidence(in, findings)
-	es, err := edges.Compute(in, edgeWalkers(in, walkers))
+	guard("policy:AGGREGATE", func() { findings = append(findings, aggregateFindings(ctx, cfg, findings)...) })
+	guard("postprocess", func() {
+		markPartial(ctx, policyIndex(pols), findings)
+		findings = dropDuplicatesOfOthers(findings)
+		assignPrimary(findings, cfg)
+		attachDuplicateEvidence(in, findings)
+	})
+	var es []model.Edge
+	var err error
+	guard("edges", func() { es, err = edges.Compute(in, edgeWalkers(in, walkers)) })
 	if err != nil {
-		return model.EngineResult{}, err
+		return model.EngineResult{}, &StageError{Stage: "edges", Err: err}
 	}
-	markEdgesPartial(ctx, es)
+	guard("edges", func() { markEdgesPartial(ctx, es) })
 	sort.Slice(findings, func(i, j int) bool { return findings[i].FindingKey < findings[j].FindingKey })
 	sort.Slice(skipped, func(i, j int) bool { return skipped[i].PolicyCode < skipped[j].PolicyCode })
 	return model.EngineResult{
@@ -84,7 +88,7 @@ func runPolicies(ctx *policy.Context, cfg *policyconfig.Config, pols []policy.Po
 			skipped = append(skipped, model.Skipped{PolicyCode: p.Code(), MissingSections: miss, Reason: "required_section_unavailable"})
 			continue
 		}
-		findings = append(findings, p.Evaluate(ctx)...)
+		guard("policy:"+p.Code(), func() { findings = append(findings, p.Evaluate(ctx)...) })
 	}
 	return findings, skipped
 }

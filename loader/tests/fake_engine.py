@@ -21,6 +21,8 @@ class Scenario:
     fail: str | None = None
     exit_code: int = 3
     delay: float = 0.0
+    stage: str | None = None     # bước Engine báo lỗi (D-281)
+    stack: str | None = None
 
 
 class FakeEngine:
@@ -50,7 +52,7 @@ class FakeEngine:
             if sc.delay:
                 time.sleep(sc.delay)
             if sc.fail:
-                return EngineOutcome(ok=False, exit_code=sc.exit_code, error=sc.fail)
+                return EngineOutcome(ok=False, exit_code=sc.exit_code, error=sc.fail, stage=sc.stage, stack=sc.stack)
             return self._write(snapshot_id, sc)
         finally:
             with self._lock:

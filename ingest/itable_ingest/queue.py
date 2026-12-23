@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from itable_loader.db import Database
+from itable_loader.errorlog import ErrorLog, ErrorReport
 from itable_loader.repo import Repo
 
 from .policy import ErrorKind, next_attempt
@@ -66,20 +67,25 @@ class JobQueue:
                          (job_id, self.running))
 
     # Ghi lỗi của một việc: còn lượt -> về hàng đợi kèm `next_attempt_at`; hết lượt -> `failed` (+ ops_event).
-    def fail(self, job: Job, kind: ErrorKind, error: str, now: datetime | None = None) -> str:
+    # Mỗi lần lỗi ghi thêm một dòng `error_log` (bước, traceback) để không mất lịch sử khi thử lại (D-281).
+    def fail(self, job: Job, kind: ErrorKind, error: str, now: datetime | None = None,
+             report: ErrorReport | None = None) -> str:
         now = now or datetime.now(timezone.utc)
+        report = report or ErrorReport(stage="unknown", error_type="Error", message=error)
         when = next_attempt(kind, job.attempts, now, **self._backoff_args())
         transient = kind in (ErrorKind.TRANSIENT_DB, ErrorKind.TRANSIENT_EVAL)
         with self.db.tx() as conn:
+            error_id = ErrorLog.record(conn, self.table, report, job_id=job.job_id, batch_id=job.batch_id,
+                                       file_name=job.file_name, attempt=job.attempts + 1, error_kind=kind.value)
             if when is not None:
                 conn.execute(f"UPDATE {self.table} SET status = %s, attempts = attempts + 1, next_attempt_at = %s, "
-                             f"error = %s, error_kind = 'transient', claimed_at = NULL, claimed_by = NULL "
-                             f"WHERE {self.pk} = %s", (self.waiting, when, error[:2000], job.job_id))
+                             f"error = %s, error_stage = %s, error_kind = 'transient', claimed_at = NULL, claimed_by = NULL "
+                             f"WHERE {self.pk} = %s", (self.waiting, when, error[:2000], report.stage, job.job_id))
                 return self.waiting
-            conn.execute(f"UPDATE {self.table} SET status = 'failed', attempts = attempts + 1, error = %s, error_kind = %s, "
-                         f"claimed_at = NULL WHERE {self.pk} = %s",
-                         (error[:2000], "transient" if transient else "permanent", job.job_id))
-            self._log_final(conn, job, kind, error)
+            conn.execute(f"UPDATE {self.table} SET status = 'failed', attempts = attempts + 1, error = %s, error_stage = %s, "
+                         f"error_kind = %s, claimed_at = NULL WHERE {self.pk} = %s",
+                         (error[:2000], report.stage, "transient" if transient else "permanent", job.job_id))
+            self._log_final(conn, job, kind, error, {"error_id": error_id, "stage": report.stage})
         return "failed"
 
     # Tham số lịch giãn của `next_attempt` (rỗng -> dùng mặc định của policy).
@@ -87,15 +93,18 @@ class JobQueue:
         return {k: v for k, v in self._backoff.items()}
 
     # ops_event khi hết lượt/không retry: `*_retry_exhausted` (tạm thời), `disk_full` (error), còn lại `file_failed`.
-    def _log_final(self, conn, job: Job, kind: ErrorKind, error: str) -> None:
+    # `ref` (error_id, stage) trỏ tới dòng `error_log` để màn Giám sát mở chi tiết lỗi.
+    def _log_final(self, conn, job: Job, kind: ErrorKind, error: str, ref: dict | None = None) -> None:
+        ref = ref or {}
         if kind == ErrorKind.DISK_FULL:
-            Repo.ops_event(conn, "disk_full", "error", None, None, job.batch_id, {"job_id": job.job_id, "error": error[:500]})
+            Repo.ops_event(conn, "disk_full", "error", None, None, job.batch_id,
+                           {"job_id": job.job_id, "error": error[:500], **ref})
         elif kind in (ErrorKind.TRANSIENT_DB, ErrorKind.TRANSIENT_EVAL):
             Repo.ops_event(conn, self.exhausted_kind, "error" if kind == ErrorKind.TRANSIENT_DB else "warning", None, None,
-                           job.batch_id, {"job_id": job.job_id, "attempts": job.attempts + 1, "error": error[:500]})
+                           job.batch_id, {"job_id": job.job_id, "attempts": job.attempts + 1, "error": error[:500], **ref})
         elif self.table == "ingest_file":
             Repo.ops_event(conn, "file_failed", "error", None, None, job.batch_id,
-                           {"file_name": job.file_name, "error": error[:500]})
+                           {"file_name": job.file_name, "error": error[:500], **ref})
 
     # Trả về hàng đợi các việc `processing/running` không có heartbeat quá `older_than`; không trừ lượt (D-070).
     def reset_stale(self, older_than: timedelta) -> int:

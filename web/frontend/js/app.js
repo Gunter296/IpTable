@@ -18,6 +18,7 @@
       HistoryStrip: C.HistoryStrip,
       EvidenceView: C.EvidenceView,
       ExceptionModal: C.ExceptionModal,
+      FindingInspector: C.FindingInspector,
       EChartBox: C.EChartBox,
       NeighborhoodGraph: C.NeighborhoodGraph,
       OverviewGraph20k: C.OverviewGraph20k
@@ -68,12 +69,24 @@
       // hostOptions là danh sách host (tối đa 200) của đợt đang xem cho ô chọn host ở So sánh và Graph.
       const hostOptions = ref([]);
       let hostOptionsBatch = null;
-      const loadHostOptions = async () => {
-        if (hostOptionsBatch === currentBatchId.value) return;
-        hostOptionsBatch = currentBatchId.value;
-        if (!currentBatchId.value) { hostOptions.value = []; return; }
-        try { hostOptions.value = (await API.request('GET', '/api/hosts', { query: { batch: currentBatchId.value, page: 1, page_size: 200 } })).items; }
-        catch (_) { hostOptions.value = []; }
+      // loadHostOptions nạp toàn bộ host của đợt (API trả tối đa 200 mỗi trang); gọi trùng thì dùng chung một lượt nạp.
+      let hostOptionsLoad = null;
+      const loadHostOptions = () => {
+        const batch = currentBatchId.value;
+        if (hostOptionsBatch === batch) return hostOptionsLoad;
+        hostOptionsBatch = batch;
+        hostOptionsLoad = (async () => {
+          const all = [];
+          try {
+            for (let page = 1; batch; page++) {
+              const r = await API.request('GET', '/api/hosts', { query: { batch, page, page_size: 200 } });
+              all.push(...r.items);
+              if (!r.items.length || all.length >= r.total) break;
+            }
+            hostOptions.value = all;
+          } catch (_) { hostOptions.value = []; hostOptionsBatch = null; }
+        })();
+        return hostOptionsLoad;
       };
       const isLatestBatch = computed(() => !!currentBatch.value?.is_latest);
 
@@ -94,7 +107,7 @@
         overview: 'viewer', hosts: 'viewer', host: 'viewer', diff: 'viewer', rule: 'viewer',
         findings: 'viewer', anomaly: 'viewer', exceptions: 'viewer', search: 'viewer',
         forensic: 'viewer', graph: 'viewer', 'risk-config': 'viewer', account: 'viewer', 'change-password': 'viewer',
-        ingest: 'operator', ops: 'operator',
+        ingest: 'operator', ops: 'operator', errors: 'operator',
         users: 'admin', audit: 'admin'
       };
 
@@ -130,19 +143,20 @@
         if (isOperator.value) {
           adminGroup.push({ id: 'ingest', label: 'Nạp dữ liệu', icon: 'upload-cloud' });
           adminGroup.push({ id: 'ops', label: 'Vận hành', icon: 'activity', badge: unackedEventsCount.value });
+          adminGroup.push({ id: 'errors', label: 'Nhật ký lỗi', icon: 'file-warning' });
         }
         adminGroup.push({ id: 'risk-config', label: 'Cấu hình rủi ro', icon: 'sliders-horizontal' });
         if (isAdmin.value) {
-          adminGroup.push({ id: 'users', label: 'Tài khoản', icon: 'users' });
-          adminGroup.push({ id: 'audit', label: 'Audit', icon: 'file-clock' });
+          adminGroup.push({ id: 'users', label: 'Người dùng', icon: 'users' });
+          adminGroup.push({ id: 'audit', label: 'Nhật ký thao tác', icon: 'file-clock' });
         }
         return [
           {
             title: 'Chung',
             items: [
               { id: 'overview', label: 'Tổng quan', icon: 'layout-dashboard' },
-              { id: 'hosts', label: 'Danh sách host', icon: 'server' },
-              { id: 'findings', label: 'Findings', icon: 'shield-alert', badge: openFindingsCount.value },
+              { id: 'hosts', label: 'Host', icon: 'server' },
+              { id: 'findings', label: 'Findings', icon: 'shield-alert' },
               { id: 'anomaly', label: 'Anomaly', icon: 'git-branch' },
               { id: 'search', label: 'Tìm rule', icon: 'terminal' }
             ]
@@ -208,9 +222,10 @@
       const pageError = ref('');
 
       /* ==================== 1. LOGIN & ACCOUNT ==================== */
-      const loginForm = reactive({ username: '', password: '', error: '' });
+      const loginForm = reactive({ username: '', password: '', error: '', busy: false });
       const doLogin = async () => {
-        loginForm.error = '';
+        if (loginForm.busy) return;
+        loginForm.error = ''; loginForm.busy = true;
         try {
           const res = await API.request('POST', '/api/login', { body: { username: loginForm.username.trim(), password: loginForm.password } });
           session.user = res.user;
@@ -225,7 +240,19 @@
           }
         } catch (err) {
           loginForm.error = err.message;
-        }
+        } finally { loginForm.busy = false; loginForm.password = ''; }
+      };
+      // loadAccount nạp lại user + 10 lần đăng nhập gần nhất từ GET /api/me (POST /api/login không trả danh sách này).
+      const accountState = reactive({ loading: false, err: '' });
+      const ROLE_LABELS = { admin: 'Quản trị (admin)', operator: 'Vận hành (operator)', viewer: 'Chỉ xem (viewer)' };
+      const loadAccount = async () => {
+        accountState.loading = true; accountState.err = '';
+        try {
+          const me = await API.request('GET', '/api/me');
+          session.user = me.user;
+          session.recentLogins = me.recent_logins || [];
+        } catch (err) { accountState.err = err.message; }
+        finally { accountState.loading = false; }
       };
       const doLogout = async () => {
         await API.request('POST', '/api/logout');
@@ -258,22 +285,25 @@
       const loadOverview = async () => {
         overview.value = await API.request('GET', `/api/batches/${currentBatchId.value}/summary`);
       };
+      // CHART_FONT là font chữ của biểu đồ, cùng font giao diện.
+      const CHART_FONT = "'Source Sans 3', system-ui, sans-serif";
       const overviewBandsChart = computed(() => {
         const sb = overview.value?.score_bands || { low: 0, medium: 0, high: 0, critical: 0 };
         const txt = dark.value ? '#CBD5E1' : '#334155';
         return {
           backgroundColor: 'transparent',
           tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-          grid: { left: 95, right: 28, top: 12, bottom: 24 },
+          textStyle: { fontFamily: CHART_FONT },
+          grid: { left: 70, right: 48, top: 12, bottom: 24 },
           xAxis: { type: 'value', axisLabel: { color: txt, fontSize: 11 }, splitLine: { lineStyle: { color: dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9' } } },
-          yAxis: { type: 'category', inverse: true, data: ['Critical (≥70)', 'High (40–69)', 'Medium (20–39)', 'Low (<20)'], axisLabel: { color: txt, fontSize: 11, fontWeight: 600 }, axisLine: { show: false }, axisTick: { show: false } },
+          yAxis: { type: 'category', inverse: true, data: ['Critical', 'High', 'Medium', 'Low'], axisLabel: { color: txt, fontSize: 12 }, axisLine: { show: false }, axisTick: { show: false } },
           series: [{
-            type: 'bar', barWidth: 20,
+            type: 'bar', barWidth: 18, label: { show: true, position: 'right', color: txt, fontSize: 12 },
             data: [
-              { value: sb.critical, itemStyle: { color: '#E11D48', borderRadius: [0, 7, 7, 0] } },
-              { value: sb.high, itemStyle: { color: '#F43F5E', borderRadius: [0, 7, 7, 0] } },
-              { value: sb.medium, itemStyle: { color: '#D97706', borderRadius: [0, 7, 7, 0] } },
-              { value: sb.low, itemStyle: { color: '#10B981', borderRadius: [0, 7, 7, 0] } }
+              { value: sb.critical, itemStyle: { color: '#C62828', borderRadius: [0, 4, 4, 0] } },
+              { value: sb.high, itemStyle: { color: '#E0571B', borderRadius: [0, 4, 4, 0] } },
+              { value: sb.medium, itemStyle: { color: '#C98A12', borderRadius: [0, 4, 4, 0] } },
+              { value: sb.low, itemStyle: { color: '#7A8593', borderRadius: [0, 4, 4, 0] } }
             ]
           }]
         };
@@ -284,13 +314,14 @@
         return {
           backgroundColor: 'transparent',
           tooltip: { trigger: 'axis' },
-          legend: { top: 0, right: 0, textStyle: { color: txt, fontSize: 11 } },
+          textStyle: { fontFamily: CHART_FONT },
+          legend: { top: 0, right: 0, textStyle: { color: txt, fontSize: 12 } },
           grid: { left: 42, right: 14, top: 32, bottom: 24 },
           xAxis: { type: 'category', data: tr.map(x => x.batch), axisLabel: { color: txt, fontSize: 11 }, axisLine: { show: false }, axisTick: { show: false } },
           yAxis: { type: 'value', axisLabel: { color: txt, fontSize: 11 }, splitLine: { lineStyle: { color: dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9' } } },
           series: [
-            { name: 'Host Critical', type: 'line', smooth: true, data: tr.map(x => x.critical_hosts), itemStyle: { color: '#E11D48' }, areaStyle: { color: 'rgba(225,29,72,0.12)' } },
-            { name: 'Host High', type: 'line', smooth: true, data: tr.map(x => x.high_hosts), itemStyle: { color: '#D97706' }, areaStyle: { color: 'rgba(217,119,6,0.08)' } }
+            { name: 'Host Critical', type: 'line', data: tr.map(x => x.critical_hosts), itemStyle: { color: '#C62828' }, lineStyle: { width: 2 } },
+            { name: 'Host High', type: 'line', data: tr.map(x => x.high_hosts), itemStyle: { color: '#E0571B' }, lineStyle: { width: 2 } }
           ]
         };
       });
@@ -303,10 +334,20 @@
 
       /* ==================== 3. HOSTS LIST (Task 4) ==================== */
       const hostsState = reactive({ items: [], total: 0, page: 1, q: '', band: '', group: '', data: '', selected: [] });
+      // hostLabelOptions: các nhãn đang có ở host của đợt (lấy từ hostOptions), dùng cho ô lọc Nhãn thay danh sách cố định.
+      const hostLabelOptions = computed(() => [...new Set(hostOptions.value.flatMap(h => h.labels || []))].sort());
+      // hostsFiltered cho biết có bộ lọc nào đang bật (để hiện nút "Xoá lọc").
+      const hostsFiltered = computed(() => !!(hostsState.q || hostsState.band || hostsState.group || hostsState.data));
+      // loadHosts nạp một trang host theo bộ lọc; fromRoute=true nhận band/group/data/q từ URL (vd. từ Tổng quan) và về trang 1.
       const loadHosts = async (fromRoute = false) => {
         if (fromRoute) {
           hostsState.data = route.query.data || '';
+          hostsState.band = route.query.band || '';
+          hostsState.group = route.query.group || '';
+          hostsState.q = route.query.q || '';
           hostsState.page = 1;
+          hostsState.selected = [];
+          loadHostOptions();
         }
         const res = await API.request('GET', '/api/hosts', {
           query: { batch: currentBatchId.value, page: hostsState.page, page_size: PAGE_SIZE, q: hostsState.q, band: hostsState.band, group: hostsState.group, data: hostsState.data }
@@ -314,37 +355,51 @@
         hostsState.items = res.items;
         hostsState.total = res.total;
       };
+      // applyHostFilter về trang 1 và nạp lại khi đổi bộ lọc.
+      const applyHostFilter = () => { hostsState.page = 1; hostsState.selected = []; loadHosts().catch(err => notify(err.message, 'err')); };
+      // clearHostFilter xoá mọi bộ lọc.
+      const clearHostFilter = () => { Object.assign(hostsState, { q: '', band: '', group: '', data: '' }); applyHostFilter(); };
+      // toggleSelectAllHosts chọn/bỏ chọn các host trên trang, trừ host đang được phân tích lại.
       const toggleSelectAllHosts = (ev) => {
-        hostsState.selected = ev.target.checked ? hostsState.items.map(h => h.host) : [];
+        hostsState.selected = ev.target.checked ? hostsState.items.filter(h => !h.reanalyzing).map(h => h.host) : [];
       };
+      // reanalyzeSelectedHosts đưa host đã chọn vào hàng đợi phân tích lại và báo cả host bị bỏ qua (D-210).
       const reanalyzeSelectedHosts = async () => {
         if (!hostsState.selected.length) return;
         try {
           const res = await API.request('POST', '/api/hosts/reanalyze', { body: { hosts: hostsState.selected, batch: currentBatchId.value } });
-          notify(`Đã đưa ${res.queued.length} host vào hàng đợi eval_queue (scope='reanalyze')`);
+          const skipped = (res.skipped || []).length;
+          notify(`Đã đưa ${res.queued.length} host vào hàng đợi phân tích lại` + (skipped ? `, bỏ qua ${skipped} host (${res.skipped.map(x => x.host + ': ' + x.reason).join('; ')})` : ''));
           hostsState.selected = [];
           loadHosts();
         } catch (err) { notify(err.message, 'err'); }
       };
 
       /* ==================== 4. HOST DETAIL 9 TABS, DIFF, RULE DETAIL (Task 5) ==================== */
-      // Mỗi bảng inventory là một mục riêng trên thanh tab (khớp bảng EER).
-      const HOST_TABS = [
-        ['overview', 'Tổng quan'], ['rules', 'Rules'],
-        ['sysctl', 'Sysctl'], ['sshd', 'SSHD & login.defs'],
-        ['interfaces', 'Interface'], ['routes', 'Route'], ['iprules', 'Policy routing'], ['listen', 'Cổng lắng nghe'], ['flows', 'Luồng kết nối'],
-        ['units', 'Systemd'], ['packages', 'Gói cài đặt'], ['docker', 'Container'], ['exposure', 'Port publish'],
-        ['persistence', 'Duy trì'], ['cron', 'Cron'], ['processes', 'Tiến trình'], ['logins', 'Đăng nhập'], ['recentfiles', 'File thay đổi'],
-        ['users', 'Tài khoản'], ['groups', 'Nhóm'], ['sudo', 'Sudo'], ['pam', 'PAM'], ['ssh_keys', 'Khoá SSH'], ['vrrp', 'VRRP'], ['hostitems', 'Mục host khác'],
-        ['snapshots', 'Snapshots'], ['parselog', 'Parse log']
+      // HOST_TAB_GROUPS: 5 nhóm, mỗi tab con là một tab nguồn của API (giữ deep-link #/host/<h>/<tab>).
+      const HOST_TAB_GROUPS = [
+        ['Overview & Firewall', [['overview', 'Overview'], ['rules', 'Rules'], ['exposure', 'Published ports'], ['snapshots', 'Snapshots'], ['parselog', 'Parse log']]],
+        ['Network & Connections', [['interfaces', 'Interfaces'], ['routes', 'Routes'], ['iprules', 'Policy routing'], ['listen', 'Listening ports'], ['flows', 'Connections'], ['vrrp', 'VRRP']]],
+        ['System & Services', [['sysctl', 'Sysctl'], ['units', 'Systemd'], ['docker', 'Containers'], ['processes', 'Processes'], ['packages', 'Packages']]],
+        ['Access & Security', [['users', 'Accounts'], ['groups', 'Groups'], ['sudo', 'Sudo'], ['pam', 'PAM'], ['sshd', 'SSHD & login.defs'], ['ssh_keys', 'SSH keys'], ['logins', 'Logins']]],
+        ['Persistence & Changes', [['persistence', 'Persistence'], ['cron', 'Cron'], ['recentfiles', 'Changed files'], ['hostitems', 'Other host items']]]
       ];
+      const HOST_TABS = HOST_TAB_GROUPS.flatMap(([, tabs]) => tabs.map(([key, label]) => [key, label, [key]]));
+      // HOST_TAB_ALIAS đổi đường dẫn tab gộp cũ sang tab con đầu tiên tương ứng.
+      const HOST_TAB_ALIAS = Object.fromEntries([...HOST_TABS.map(([k]) => [k, k]),
+        ['network', 'interfaces'], ['services', 'listen'], ['containers', 'docker'], ['access', 'users'], ['activity', 'persistence']]);
       // rowModal: hộp thoại xem đủ các trường của một dòng bảng inventory (giá trị dài như cmdline, args).
       const rowModal = reactive({ open: false, title: '', columns: [], row: [] });
+      // BLOCK_TEXT_COLS là cột của bảng inventory hiển thị chữ thường (còn lại là giá trị kỹ thuật, dùng font mono).
+      const BLOCK_TEXT_COLS = new Set(['Thuộc tính', 'Giá trị', 'Severity', 'Nhóm', 'Trạng thái', 'Mô tả', 'Ghi chú', 'Tên']);
+      const blockCellIsCode = (col) => !BLOCK_TEXT_COLS.has(col);
       const openRowModal = (blk, row) => Object.assign(rowModal, { open: true, title: blk.title, columns: blk.columns, row: row.slice(0, blk.columns.length) });
       const hostDetail = reactive({
         info: null, tab: 'overview', blocks: [], rules: [], ruleGroupFilter: '', revealed: {},
         ruleQ: '', ruleSeverity: '', ruleAction: '', rulePage: 1, blockQ: {}, blockPage: {}
       });
+      // activeHostGroup là nhóm chứa tab đang mở.
+      const activeHostGroup = computed(() => HOST_TAB_GROUPS.find(([, tabs]) => tabs.some(([k]) => k === hostDetail.tab)) || HOST_TAB_GROUPS[0]);
       // hostRulesFiltered lọc bảng rule theo nhóm, severity, action và từ khoá (chain/raw/policy).
       const hostRulesFiltered = computed(() => {
         const q = hostDetail.ruleQ.trim().toLowerCase();
@@ -364,12 +419,17 @@
       const loadHostDetail = async () => {
         const hName = route.param || await firstHostName();
         if (!hName) { hostDetail.info = null; return; }
-        const tab = route.sub || 'overview';
+        const tab = HOST_TAB_ALIAS[route.sub || 'overview'] || 'overview';
         hostDetail.tab = tab;
-        hostDetail.info = await API.request('GET', `/api/hosts/${hName}`, { query: { batch: currentBatchId.value } });
-        const tabRes = await API.request('GET', `/api/hosts/${hName}/tab/${tab}`, { query: { batch: currentBatchId.value } });
-        hostDetail.blocks = tabRes.blocks || [];
-        hostDetail.rules = tabRes.rules || [];
+        const sources = HOST_TABS.find(t => t[0] === tab)[2];
+        const q = { query: { batch: currentBatchId.value } };
+        const [info, ...parts] = await Promise.all([
+          API.request('GET', `/api/hosts/${hName}`, q),
+          ...sources.map(src => API.request('GET', `/api/hosts/${hName}/tab/${src}`, q))
+        ]);
+        hostDetail.info = info;
+        hostDetail.blocks = parts.flatMap(r => r.blocks || []);
+        hostDetail.rules = parts.flatMap(r => r.rules || []);
         hostDetail.rulePage = 1; hostDetail.blockQ = {}; hostDetail.blockPage = {};
       };
       const reanalyzeSingleHost = async () => {
@@ -389,14 +449,50 @@
         } catch (err) { notify(err.message, 'err'); }
       };
 
-      const diffState = reactive({ host: '', from: '', to: '', data: null });
-      const loadDiff = async () => {
-        if (route.param) diffState.host = route.param;
-        if (!diffState.host) diffState.host = await firstHostName();
-        if (!diffState.host) { diffState.data = null; return; }
-        diffState.data = await API.request('GET', `/api/hosts/${diffState.host}/diff`, { query: { from: diffState.from, to: diffState.to } });
+      // diffState giữ lựa chọn host/from/to, danh sách snapshot của host (snaps), kết quả diff và trạng thái tải/lỗi.
+      const diffState = reactive({ host: '', from: '', to: '', snaps: [], data: null, loading: false, error: '', batch: null });
+      // loadDiffSnaps nạp mã snapshot của host từ tab Snapshots (cột "Mã", mới nhất trước) cho hai ô chọn From/To.
+      const loadDiffSnaps = async () => {
+        const r = await API.request('GET', `/api/hosts/${diffState.host}/tab/snapshots`, { query: { batch: currentBatchId.value } });
+        const rows = ((r.blocks || [])[0] || {}).rows || [];
+        diffState.snaps = rows.map(row => row[0]);
       };
+      // loadDiff nạp snapshot + diff; bỏ from/to thì backend tự chọn hai snapshot gần nhất rồi trả về `from`/`to` đã chọn.
+      // resetPair=true khi đổi host: xoá cặp cũ vì mã snapshot chỉ thuộc về host cũ.
+      const loadDiff = async (resetPair = false) => {
+        if (route.param && route.param !== diffState.host) { diffState.host = route.param; resetPair = true; }
+        if (!diffState.host) diffState.host = await firstHostName();
+        diffState.error = '';
+        await loadHostOptions(); // ô chọn host cần danh sách host của đợt, kể cả khi vào thẳng #/diff
+        if (diffState.batch !== currentBatchId.value) { diffState.batch = currentBatchId.value; resetPair = true; } // đổi đợt: cặp cũ có thể không còn
+        if (!diffState.host) { diffState.data = null; return; }
+        if (resetPair === true) { diffState.from = ''; diffState.to = ''; diffState.snaps = []; }
+        diffState.loading = true;
+        try {
+          if (!diffState.snaps.length) await loadDiffSnaps();
+          const q = { batch: currentBatchId.value };
+          if (diffState.from) q.from = diffState.from;
+          if (diffState.to) q.to = diffState.to;
+          const d = await API.request('GET', `/api/hosts/${diffState.host}/diff`, { query: q });
+          diffState.from = d.from; diffState.to = d.to; diffState.data = d;
+        } catch (err) {
+          diffState.data = null;
+          diffState.error = err.status === 404 ? 'Host này chưa có đủ hai snapshot để so sánh.' : err.message;
+        } finally { diffState.loading = false; }
+      };
+      // diffTotals tổng +/−/~ của mọi nhóm để hiện ở đầu trang.
+      const diffTotals = computed(() => {
+        const t = { added: 0, removed: 0, changed: 0 };
+        Object.values((diffState.data || {}).summary || {}).forEach(c => { t.added += c.added; t.removed += c.removed; t.changed += c.changed; });
+        return t;
+      });
 
+      // fmtBytes đổi số byte sang đơn vị dễ đọc (B/KB/MB/GB).
+      const fmtBytes = (n) => {
+        const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0, v = Number(n) || 0;
+        while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+        return (i ? v.toFixed(1) : v) + ' ' + u[i];
+      };
       const ruleDetail = ref(null);
       const loadRuleDetail = async () => {
         if (!route.param || !route.sub) { ruleDetail.value = null; return; }
@@ -406,7 +502,8 @@
       /* ==================== 5. FINDINGS, ANOMALY, EXCEPTIONS (Task 6) ==================== */
       const findState = reactive({
         items: [], total: 0, page: 1, severity: '', policy: '', group: '', host: '', lifecycle: '', showWhitelisted: false,
-        selectedKey: 'F-9101', highlightedKey: null, highlightedEntered: false, fullModal: false, secondaryModal: null
+        sevCounts: {}, catalog: [], catalogLoaded: false,
+        selectedKey: '', highlightedKey: null, highlightedEntered: false, fullModal: false, secondaryModal: null
       });
       const openFindingWithHighlight = (findingKey) => {
         findState.severity = '';
@@ -429,56 +526,124 @@
           findState.highlightedEntered = false;
         }
       };
+      // Danh mục policy (mã + nhóm) lấy từ cấu hình rủi ro đang dùng; nạp một lần cho ô lọc "Mã policy".
+      const loadPolicyCatalog = async () => {
+        if (findState.catalogLoaded) return;
+        try {
+          const cfg = await API.request('GET', '/api/risk-config');
+          findState.catalog = (cfg.active.content.policy_severities || []).map(p => ({ code: p.code, group: p.group }));
+          findState.catalogLoaded = true;
+        } catch (e) { findState.catalog = []; }
+      };
+      // Danh mục theo nhóm; khi đã chọn nhóm thì chỉ hiện mã thuộc nhóm đó.
+      const catalogByGroup = computed(() => {
+        const out = {};
+        findState.catalog.filter(p => !findState.group || p.group === findState.group)
+          .forEach(p => { (out[p.group] = out[p.group] || []).push(p.code); });
+        return out;
+      });
+      // Bộ lọc dùng chung cho danh sách và các số đếm (không gồm severity).
+      const findingQuery = (forcedGroup) => ({
+        batch: currentBatchId.value,
+        policy: findState.policy,
+        group: forcedGroup || findState.group,
+        host: findState.host,
+        lifecycle: findState.lifecycle,
+        show_whitelisted: findState.showWhitelisted
+      });
+      // Đếm theo severity bằng total của từng truy vấn page_size=1 (đếm đủ mọi trang, không chỉ trang hiện tại).
+      const loadSeverityCounts = async (forcedGroup) => {
+        const sevs = ['Critical', 'High', 'Medium', 'Low', 'Info'];
+        const totals = await Promise.all(sevs.map(sv =>
+          API.request('GET', '/api/findings', { query: { ...findingQuery(forcedGroup), severity: sv, page_size: 1 } }).then(r => r.total)));
+        sevs.forEach((sv, i) => { findState.sevCounts[sv] = totals[i]; });
+      };
       // keepPage=true chỉ khi bấm chuyển trang; đổi bộ lọc thì về trang 1.
       const loadFindings = async (forcedGroup = null, keepPage = false) => {
         if (!keepPage) findState.page = 1;
+        loadPolicyCatalog();
         const res = await API.request('GET', '/api/findings', {
-          query: {
-            batch: currentBatchId.value,
-            severity: findState.severity,
-            policy: findState.policy,
-            group: forcedGroup || findState.group,
-            host: findState.host,
-            lifecycle: findState.lifecycle,
-            show_whitelisted: findState.showWhitelisted,
-            page: findState.page,
-            page_size: PAGE_SIZE
-          }
+          query: { ...findingQuery(forcedGroup), severity: findState.severity, page: findState.page, page_size: PAGE_SIZE }
         });
         findState.items = res.items;
         findState.total = res.total;
+        if (!keepPage) loadSeverityCounts(forcedGroup);
         if (res.items.length && !res.items.some(x => x.key === findState.selectedKey)) {
           findState.selectedKey = res.items[0].key;
         }
       };
       const activeFinding = computed(() => findState.items.find(f => f.key === findState.selectedKey) || findState.items[0] || null);
+      // Tổng = cộng 5 severity (không đổi khi đang lọc một severity); số theo severity lấy từ sevCounts (đếm toàn bộ, không theo trang).
       const findingCounts = computed(() => {
-        const base = findState.items;
-        return {
-          total: findState.total,
-          Critical: base.filter(f => f.severity === 'Critical').length,
-          High: base.filter(f => f.severity === 'High').length,
-          Medium: base.filter(f => f.severity === 'Medium').length,
-          Low: base.filter(f => f.severity === 'Low').length,
-          Info: base.filter(f => f.severity === 'Info').length
-        };
+        const c = { Critical: 0, High: 0, Medium: 0, Low: 0, Info: 0, ...findState.sevCounts };
+        return { ...c, total: c.Critical + c.High + c.Medium + c.Low + c.Info };
       });
       let hoverTimer = null;
       const hoverFinding = (k) => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => { findState.selectedKey = k; }, 45); };
 
-      const anomViewMode = ref('by-shadower'); // 'by-shadower' | 'list'
-      const anomShadowerData = reactive({ groups: [], unreachable_chains: [] });
-      const loadAnomaly = async () => {
-        await loadFindings('anomaly');
-        const sh = await API.request('GET', '/api/anomalies/by-shadower', { query: { batch: currentBatchId.value } });
-        anomShadowerData.groups = sh.groups;
-        anomShadowerData.unreachable_chains = sh.unreachable_chains;
+      // Anomaly (D-105, D-112): mặc định "Theo finding"; "Theo rule che" gom theo rule che chính.
+      const ANOM_POLICIES = ['SHADOWED', 'DEAD-AFTER-DROP', 'REDUNDANT', 'DUPLICATE'];
+      const SEV_RANK = { Critical: 5, High: 4, Medium: 3, Low: 2, Info: 1 };
+      const anomViewMode = ref('by-finding'); // 'by-finding' | 'by-shadower'
+      const anomShadowerData = reactive({ groups: [], total_groups: 0, unreachable_chains: [] });
+      const anomOpen = ref([]);    // khoá nhóm rule che đang mở: "host|shadower_fp"
+      const anomChecked = ref([]); // finding đang chọn để chấp nhận rủi ro hàng loạt (D-114)
+      const anomGroupKey = (g) => g.host + '|' + g.shadower_fp;
+      // Nhóm rule che kèm severity cao nhất trong nhóm (D-112).
+      const anomGroups = computed(() => anomShadowerData.groups.map(g => ({
+        ...g,
+        topSeverity: g.findings.reduce((m, f) => (SEV_RANK[f.severity] || 0) > (SEV_RANK[m] || 0) ? f.severity : m, 'Info')
+      })));
+      const toggleAnomGroup = (g) => {
+        const k = anomGroupKey(g);
+        anomOpen.value = anomOpen.value.includes(k) ? anomOpen.value.filter(x => x !== k) : [...anomOpen.value, k];
       };
+      const loadAnomaly = async (keepPage = false) => {
+        // Bộ lọc dùng chung với Findings; mã policy ngoài 4 mã Anomaly sẽ làm trang trống nên bỏ.
+        if (findState.policy && !ANOM_POLICIES.includes(findState.policy)) findState.policy = '';
+        anomChecked.value = [];
+        const [, sh] = await Promise.all([
+          loadFindings('anomaly', keepPage),
+          API.request('GET', '/api/anomalies/by-shadower', { query: { batch: currentBatchId.value } })
+        ]);
+        anomShadowerData.groups = sh.groups || [];
+        anomShadowerData.total_groups = sh.total_groups || 0;
+        anomShadowerData.unreachable_chains = sh.unreachable_chains || [];
+      };
+      // Phím ↑↓ đổi finding đang chọn ở chế độ Theo finding (D-113).
+      const anomKeyNav = (e) => {
+        if (route.page !== 'anomaly' || anomViewMode.value !== 'by-finding' || !findState.items.length) return;
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        const i = findState.items.findIndex(f => f.key === findState.selectedKey);
+        const n = Math.min(findState.items.length - 1, Math.max(0, i + d));
+        findState.selectedKey = findState.items[n].key;
+      };
+      onMounted(() => window.addEventListener('keydown', anomKeyNav));
+      onUnmounted(() => window.removeEventListener('keydown', anomKeyNav));
 
       const exceptionsList = ref([]);
       const excPage = reactive({ page: 1, total: 0 });
       const excModal = reactive({ open: false, keys: [] });
+      // Bộ lọc trạng thái trang Ngoại lệ (D-114): hiệu lực / sắp hết hạn 14 ngày / hết hạn / đã thu hồi.
+      const EXC_FILTERS = [['all', 'Tất cả'], ['active', 'Đang hiệu lực'], ['expiring', 'Sắp hết hạn (14 ngày)'], ['expired', 'Hết hạn'], ['revoked', 'Đã thu hồi']];
+      const excFilter = ref('all');
       const openExceptionModal = (keys) => { excModal.keys = Array.isArray(keys) ? keys : [keys]; excModal.open = true; };
+      // Suy ra trạng thái của một ngoại lệ từ revoked_at và expires_at (so với hôm nay).
+      const excStatus = (ex) => {
+        if (ex.revoked_at) return 'revoked';
+        const days = Math.ceil((new Date(ex.expires_at + 'T23:59:59') - new Date()) / 86400000);
+        if (days < 0) return 'expired';
+        return days <= 14 ? 'expiring' : 'active';
+      };
+      const EXC_STATUS_UI = {
+        active: ['OK', 'Hiệu lực'], expiring: ['MEDIUM', 'Sắp hết hạn'],
+        expired: ['DISABLED', 'Hết hạn'], revoked: ['ERROR', 'Đã thu hồi']
+      };
+      // Danh sách đang hiển thị sau khi lọc theo trạng thái.
+      const exceptionsShown = computed(() => exceptionsList.value.filter(ex => excFilter.value === 'all' || excStatus(ex) === excFilter.value));
       const loadExceptions = async () => {
         const res = await API.request('GET', '/api/exceptions', { query: { page: excPage.page, page_size: PAGE_SIZE } });
         exceptionsList.value = res.items;
@@ -498,8 +663,7 @@
           "port = 22 AND policy = 'PUB-SVC'",
           "severity = 'High' OR severity = 'Critical'",
           "(src = '10.20.0.0/16' OR src = '0.0.0.0/0') AND action != 'DROP'",
-          "host LIKE 'dock-%'",
-          "port = 22; DROP TABLE x" // Demo chip to test SQLi Syntax Rejection!
+          "host LIKE 'dock-%'"
         ],
         items: [], total: 0, page: 1, chart: [], error: null
       });
@@ -512,8 +676,11 @@
           searchState.total = res.total;
           searchState.chart = res.chart;
         } catch (err) {
-          if (err.code === 'query_syntax') searchState.error = { message: err.message, pos: err.pos };
-          else pageError.value = err.message;
+          if (err.code === 'query_syntax') {
+            // Lỗi cú pháp: xoá kết quả cũ để không hiển thị dữ liệu của truy vấn trước dưới thông báo lỗi.
+            searchState.error = { message: err.message, pos: err.pos };
+            searchState.items = []; searchState.total = 0; searchState.chart = [];
+          } else pageError.value = err.message;
         }
       };
       const searchChartOpt = computed(() => {
@@ -534,8 +701,7 @@
         presets: [
           "src = '203.0.113.7' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 8022 AND host = 'dock-hn-07'",
           "src = '172.16.8.21' AND dst = '10.20.5.3' AND proto = 'tcp' AND dport = 6443 AND host = 'cmp-hn-12'",
-          "src = '10.250.1.5' AND dst = '10.20.0.0' AND proto = 'tcp' AND dport = 22 AND host LIKE '%'",
-          "src = '10.0.0.1' AND proto = 'tcp'" // Missing dst & dport test!
+            "src = '203.0.113.7' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 8022 AND host LIKE 'dock-%'"
         ],
         error: null,
         result: null,
@@ -551,10 +717,43 @@
           else notify(err.message, 'err');
         }
       };
+      // Khối on_host của kết quả single (null khi thiếu dữ liệu).
+      const ohost = computed(() => (forensicState.result && forensicState.result.on_host) || null);
+
+      // Dựng lại truy vấn cho một host từ query_params của kết quả multi (host = tên host được bấm).
       const drillForensicHost = (hName) => {
-        forensicState.q = `src = '10.250.1.5' AND dst = '10.20.4.27' AND proto = 'tcp' AND dport = 22 AND host = '${hName}'`;
+        const qp = (forensicState.result && forensicState.result.query_params) || {};
+        const str = (k) => `${k} = '${String(qp[k]).replace(/'/g, "''")}'`;
+        const conds = ['src', 'dst', 'proto'].filter(k => qp[k] != null && qp[k] !== '').map(str);
+        if (qp.dport != null && qp.dport !== '') conds.push(`dport = ${Number(qp.dport)}`);
+        conds.push(`host = '${String(hName).replace(/'/g, "''")}'`);
+        if (qp.time) conds.push(str('time'));
+        forensicState.q = conds.join(' AND ');
         runForensic();
       };
+
+      // Hiển thị NAT: backend trả {dnat_to, snat}; bản mock trả chuỗi.
+      const fmtNat = (nat) => {
+        if (!nat) return '';
+        if (typeof nat === 'string') return nat;
+        return [nat.dnat_to && `DNAT → ${nat.dnat_to}`, nat.snat && `SNAT ${nat.snat}`].filter(Boolean).join(' · ');
+      };
+      // Hiển thị một mục on_host (container/socket/process) dạng chuỗi; null → ''.
+      const fmtOnHost = (kind, v) => {
+        if (v == null || v === '') return '';
+        if (typeof v === 'string') return v;
+        if (kind === 'container') return `${v.name || v.id} (${String(v.id || '').slice(0, 12)} · ${v.network_mode || '—'})`;
+        if (kind === 'socket') return `${v.bind_addr}:${v.port}/${v.proto}${v.user ? ' · ' + v.user : ''}`;
+        if (kind === 'process') return `${v.name || '—'} · ${v.exe || '—'}${v.user ? ' (user: ' + v.user + ')' : ''}${v.unit ? ' · ' + v.unit : ''}`;
+        return JSON.stringify(v);
+      };
+      // File cấu hình sửa gần đây: {path, mtime} hoặc chuỗi.
+      const fmtRecentFile = (f) => (typeof f === 'string' ? f : `${f.path}${f.mtime ? ' (sửa ' + f.mtime + ')' : ''}`);
+      // Luồng đã thấy: {proto,src,dst,dport,state,process,direction,times_seen} hoặc chuỗi.
+      const fmtFlow = (f) => (typeof f === 'string' ? f
+        : `${f.src} → ${f.dst}:${f.dport ?? '*'} (${f.proto}${f.state ? ' ' + f.state : ''}${f.direction ? ' · ' + f.direction : ''}${f.process ? ' · ' + f.process : ''}) ×${f.times_seen}`);
+      // Verdict null = engine không kết luận được.
+      const fmtVerdict = (v) => v || 'UNKNOWN';
 
       /* ==================== 8. GRAPH (Task 9: Neighborhood + 20k Overview) ==================== */
       const graphState = reactive({
@@ -564,17 +763,23 @@
         onlyHigh: false,
         onlyNat: false,
         neighborhood: { nodes: [], edges: [], truncated: false },
+        centerInfo: null,
         overview: { total_nodes: 0, nodes: [], edges: [] }
       });
       const loadGraph = async () => {
         if (route.query.host) graphState.host = route.query.host;
         if (route.query.tab) graphState.tab = route.query.tab;
+        await loadHostOptions();
         if (graphState.tab === 'neighborhood') {
-          if (!graphState.host) graphState.host = await firstHostName();
+          loadAssets().catch(() => {});
+          if (!graphState.host) graphState.host = hostOptions.value[0]?.host || await firstHostName();
           if (!graphState.host) return;
           graphState.neighborhood = await API.request('GET', '/api/graph/neighborhood', {
             query: { host: graphState.host, depth: graphState.depth, only_high: graphState.onlyHigh, only_nat: graphState.onlyNat, batch: currentBatchId.value }
           });
+          // Số Critical/High của host trung tâm lấy từ danh sách host (nút graph không tách Critical).
+          const found = await API.request('GET', '/api/hosts', { query: { batch: currentBatchId.value, q: graphState.host, page: 1, page_size: 20 } });
+          graphState.centerInfo = found.items.find(h => h.host === graphState.host || h.ip === graphState.host) || null;
         } else {
           graphState.overview = await API.request('GET', '/api/graph/overview', { query: { batch: currentBatchId.value } });
         }
@@ -592,28 +797,79 @@
       };
       const relayoutOverview = async () => {
         graphState.overview = await API.request('POST', '/api/graph/overview/relayout');
-        notify('Đã tính lại bố cục ForceAtlas2 cho 19.840 server');
+        notify(`Đã tính lại bố cục ForceAtlas2 cho ${(graphState.overview.total_nodes || 0).toLocaleString('vi')} server`);
       };
 
       /* ==================== 9. INGEST & OPS (Task 10) ==================== */
+      // INGEST_STATUS ánh xạ trạng thái file của Ingestion (D-069) sang nhãn tiếng Việt (D-196).
+      const INGEST_STATUS = {
+        queued: 'Chờ', processing: 'Đang nạp', loaded: 'Đã nạp', failed: 'Lỗi',
+        collection_failed: 'Thu thập lỗi', rejected_stale: 'Snapshot cũ', skipped_duplicate: 'Trùng server'
+      };
+      const ingestStatusLabel = (s) => INGEST_STATUS[s] || s;
       const ingestState = reactive({
         statusFilter: 'error', errorType: '', serverQ: '', page: 1, total: 0, files: [], errorTypes: [], selectedIds: [],
-        uploadedCount: 0, uploading: false, ipInput: '10.20.4.27\n10.254.171.20\n10.30.1.9', generatedScript: ''
+        batchFiles: 0, batchErrors: 0, loadingFiles: false,
+        uploadedCount: 0, uploading: false, ipInput: '', generatedScript: '',
+        pendingBatch: ''   // đợt vừa tải lên, chưa đóng (API /api/batches chỉ trả đợt đã hoàn tất)
       });
+      // ingestStatusOptions là các trạng thái cho bộ lọc: "Chỉ lỗi" (mặc định), "Tất cả" và từng trạng thái đơn lẻ.
+      const ingestStatusOptions = [{ value: 'error', label: 'Chỉ lỗi (mặc định)' }, { value: 'all', label: 'Tất cả file' }]
+        .concat(Object.keys(INGEST_STATUS).map(k => ({ value: k, label: INGEST_STATUS[k] })));
+      // loadIngestProgress đếm tổng file và số file lỗi của đợt để vẽ thanh tiến độ thật (D-196).
+      const loadIngestProgress = async () => {
+        const base = `/api/batches/${currentBatchId.value}/files`;
+        try {
+          const [all, err] = await Promise.all([
+            API.request('GET', base, { query: { status: 'all', page: 1, page_size: 1 } }),
+            API.request('GET', base, { query: { status: 'error', page: 1, page_size: 1 } })
+          ]);
+          ingestState.batchFiles = all.total; ingestState.batchErrors = err.total;
+        } catch (_) { ingestState.batchFiles = 0; ingestState.batchErrors = 0; }
+      };
       // loadIngest nạp danh sách file của đợt đang xem; chưa có đợt thì để trống (vẫn tải thư mục lên được).
       const loadIngest = async (keepPage = false) => {
         if (keepPage !== true) ingestState.page = 1;
-        if (!currentBatchId.value) { ingestState.files = []; ingestState.errorTypes = []; ingestState.selectedIds = []; ingestState.total = 0; return; }
-        let res;
+        if (!currentBatchId.value) {
+          Object.assign(ingestState, { files: [], errorTypes: [], selectedIds: [], total: 0, batchFiles: 0, batchErrors: 0 });
+          return;
+        }
+        ingestState.loadingFiles = true;
         try {
-          res = await API.request('GET', `/api/batches/${currentBatchId.value}/files`, {
+          const res = await API.request('GET', `/api/batches/${currentBatchId.value}/files`, {
             query: { status: ingestState.statusFilter, error_type: ingestState.errorType, server: ingestState.serverQ, page: ingestState.page, page_size: PAGE_SIZE }
           });
-        } catch (err) { notify(err.message, 'err'); return; }
-        ingestState.files = res.items;
-        ingestState.total = res.total;
-        ingestState.errorTypes = res.error_types;
-        ingestState.selectedIds = [];
+          ingestState.files = res.items;
+          ingestState.total = res.total;
+          ingestState.errorTypes = res.error_types;
+          ingestState.selectedIds = [];
+          if (keepPage !== true) loadIngestProgress();
+        } catch (err) { notify(err.message, 'err'); }
+        finally { ingestState.loadingFiles = false; }
+      };
+      // loadIngestDebounced chờ người dùng ngừng gõ ô lọc server rồi mới gọi API.
+      let ingestTimer = null;
+      const loadIngestDebounced = () => { clearTimeout(ingestTimer); ingestTimer = setTimeout(() => loadIngest(), 300); };
+      // selectBatch chuyển sang xem đợt khác trong trang Nạp dữ liệu.
+      const selectIngestBatch = async (id) => { currentBatchId.value = id; ingestState.errorType = ''; await loadIngest(); };
+      // watchPendingBatch hỏi lại mỗi 3 giây (khi đang ở trang Nạp dữ liệu) cho tới khi đợt vừa tải lên đóng xong,
+      // để danh sách đợt và tiến độ tự cập nhật mà không cần tải lại trang. Dừng sau 2 giờ hoặc khi rời trang.
+      let pendingTimer = null;
+      const watchPendingBatch = (id) => {
+        clearTimeout(pendingTimer);
+        ingestState.pendingBatch = id;
+        const started = Date.now();
+        const tick = async () => {
+          if (ingestState.pendingBatch !== id) return;
+          if (route.page !== 'ingest' || Date.now() - started > 2 * 3600 * 1000) { ingestState.pendingBatch = ''; return; }
+          try {
+            await loadBatches();
+            if (batches.value.some(b => b.id === id)) { ingestState.pendingBatch = ''; currentBatchId.value = id; notify(`Đợt ${id} đã đóng xong`); await loadIngest(); return; }
+            await loadIngestProgress();
+          } catch (_) { /* lỗi mạng tạm thời: thử lại ở lần sau */ }
+          pendingTimer = setTimeout(tick, 3000);
+        };
+        pendingTimer = setTimeout(tick, 3000);
       };
       // onFolderSelect gửi mọi file của thư mục chọn trong một request multipart (D-216) rồi chuyển sang đợt mới.
       const onFolderSelect = async (ev) => {
@@ -629,6 +885,7 @@
           await loadBatches();
           currentBatchId.value = res.batch_id;
           await loadIngest();
+          watchPendingBatch(res.batch_id);
         } catch (err) { notify(err.message, 'err'); }
         finally { ingestState.uploading = false; ev.target.value = ''; }
       };
@@ -680,8 +937,11 @@
       };
       const genCollectScript = async () => {
         const ips = ingestState.ipInput.split(/[\n,\s]+/).map(s => s.trim()).filter(Boolean);
-        const res = await API.request('POST', '/api/collect-script', { body: { ips } });
-        ingestState.generatedScript = res.script;
+        if (!ips.length) { notify('Nhập ít nhất một IP', 'err'); return; }
+        try {
+          const res = await API.request('POST', '/api/collect-script', { body: { ips } });
+          ingestState.generatedScript = res.script;
+        } catch (err) { notify(err.message, 'err'); }
       };
 
       const opsState = reactive({ events: [], total: 0, page: 1, status: null, openIds: [] });
@@ -701,67 +961,226 @@
         refreshUnacked();
         loadHostOptions();
       };
+      // isAckable cho biết sự kiện có cần xác nhận không: chỉ mức High/Medium (error/warning, D-197).
+      const isAckable = (ev) => ev.level === 'High' || ev.level === 'Medium';
+      // ackEvent xác nhận một sự kiện; lỗi (vd đã có người xác nhận, 409) hiện toast rồi nạp lại danh sách.
       const ackEvent = async (id) => {
-        await API.request('POST', `/api/ops/events/${id}/ack`);
-        notify('Đã xác nhận sự kiện ' + id);
+        try {
+          await API.request('POST', `/api/ops/events/${id}/ack`);
+          notify('Đã xác nhận sự kiện ' + id);
+        } catch (err) { notify(err.message, 'err'); }
         loadOps();
       };
+      // toggleCleanup bật/tắt lịch dọn dẹp rồi nạp lại trạng thái để lấy next_run mới từ server.
       const toggleCleanup = async () => {
         const next = !opsState.status.cleanup.enabled;
-        await API.request('POST', '/api/ops/cleanup-toggle', { body: { enabled: next } });
-        opsState.status.cleanup.enabled = next;
-        notify(next ? 'Đã bật lịch dọn dẹp tự động' : 'Đã tạm tắt lịch dọn dẹp');
-      };
-
-      /* ==================== 10. RISK CONFIG (Task 11) ==================== */
-      const riskCfg = reactive({ activeVersion: 2, draft: null, form: null, showDiff: false, confirmApply: false });
-      const loadRiskConfig = async () => {
-        let res;
-        try { res = await API.request('GET', '/api/risk-config'); }
-        catch (err) { notify(err.message, 'err'); return; }
-        riskCfg.activeVersion = res.active.version;
-        riskCfg.activeContent = res.active.content;
-        riskCfg.draft = res.draft;
-        riskCfg.form = JSON.parse(JSON.stringify(res.draft ? res.draft.content : res.active.content));
-      };
-      const saveRiskDraft = async () => {
         try {
-          await API.request('PUT', '/api/risk-config/draft', { body: { content: riskCfg.form } });
-          notify('Đã lưu bản nháp cấu hình rủi ro');
-          loadRiskConfig();
+          await API.request('POST', '/api/ops/cleanup-toggle', { body: { enabled: next } });
+          notify(next ? 'Đã bật lịch dọn dẹp tự động' : 'Đã tạm tắt lịch dọn dẹp');
         } catch (err) { notify(err.message, 'err'); }
+        loadOps();
       };
+      // diskPct trả % dung lượng inbox đã dùng (0 nếu server chưa đọc được tổng dung lượng).
+      const diskPct = computed(() => {
+        const d = opsState.status && opsState.status.inbox_disk;
+        return d && d.total_gb > 0 ? Math.min(100, Math.round(d.used_gb / d.total_gb * 100)) : 0;
+      });
+
+      /* ---------- Nhật ký lỗi (D-281): nạp / engine / worker / web sai ở bước nào, vì sao ---------- */
+      // ERROR_SOURCE ánh xạ nguồn lỗi (error_log.source) sang nhãn tiếng Việt.
+      const ERROR_SOURCE = { ingest_file: 'Nạp file', eval_queue: 'Đánh giá (engine)', worker: 'Worker / chốt đợt', web: 'Web' };
+      const errorSourceLabel = (s) => ERROR_SOURCE[s] || s;
+      // STAGE_LABEL đổi mã bước lỗi (error_log.stage) sang lời dễ hiểu; mã nhóm dùng khi không có mã chi tiết.
+      const STAGE_LABEL = {
+        'scan': 'Quét đợt', 'scan.header': 'Đọc đầu file', 'scan.duplicate': 'Trùng server trong đợt',
+        'parse': 'Đọc file', 'parse.read': 'Mở file', 'parse.meta': 'Đọc thông tin máy', 'parse.classify': 'Chia mục trong file',
+        'parse.rulesets': 'Đọc bộ rule', 'parse.assemble': 'Ghép dữ liệu',
+        'load': 'Ghi vào DB', 'load.commit': 'Lưu vào DB', 'load.batch': 'Ghi đợt', 'load.collected_at': 'Kiểm tra giờ thu thập',
+        'load.server': 'Ghi server', 'load.warnings': 'Ghi cảnh báo', 'load.ingest_file': 'Cập nhật trạng thái file',
+        'load.enqueue_eval': 'Xếp lịch đánh giá', 'load.snapshot': 'Ghi snapshot', 'load.tier2': 'Ghi rule',
+        'load.manifest': 'Ghi danh sách mục', 'load.ruleset_meta': 'Ghi thông tin bộ rule', 'load.tier3': 'Ghi thông tin hệ thống',
+        'load.aux': 'Ghi dữ liệu phụ',
+        'engine': 'Engine', 'engine.args': 'Engine: tham số', 'engine.start': 'Engine: không chạy được', 'engine.timeout': 'Engine: quá thời gian',
+        'engine.output': 'Engine: kết quả hỏng', 'engine.db.open': 'Engine: kết nối DB', 'engine.config': 'Engine: đọc cấu hình rủi ro',
+        'engine.input': 'Engine: đọc dữ liệu host', 'engine.db.snapshot': 'Engine: đọc snapshot', 'engine.db.last_run': 'Engine: đọc lần chạy trước',
+        'engine.reuse.write': 'Engine: dùng lại kết quả cũ', 'engine.reuse.counts': 'Engine: dùng lại kết quả cũ',
+        'engine.evaluate': 'Engine: đánh giá', 'engine.reach': 'Engine: tính đường đi gói tin', 'engine.postprocess': 'Engine: tổng hợp',
+        'engine.edges': 'Engine: tính cạnh graph', 'engine.write': 'Engine: ghi kết quả',
+        'eval': 'Sau đánh giá', 'eval.reactivate': 'Mở lại host', 'eval.collection_failed': 'Ghi host thu thập lỗi',
+        'eval.config_version': 'Đọc phiên bản cấu hình', 'eval.done': 'Đánh dấu xong', 'eval.lifecycle.finding': 'Cập nhật vòng đời finding',
+        'eval.lifecycle.edge': 'Cập nhật cạnh graph', 'eval.incomplete': 'Ghi cảnh báo thiếu dữ liệu',
+        'batch.close': 'Chốt đợt', 'batch.close.image': 'Chốt đợt: lưu ảnh đợt', 'batch.close.absent': 'Chốt đợt: đánh dấu host vắng',
+        'batch.close.summary': 'Chốt đợt: tổng hợp', 'batch.close.score': 'Chốt đợt: chấm điểm host', 'batch.close.complete': 'Chốt đợt: hoàn tất',
+        'batch.maintenance': 'Dọn dẹp sau đợt',
+        'worker.crash': 'Worker dừng đột ngột', 'worker.memory': 'Worker vượt bộ nhớ', 'supervisor': 'Điều phối worker'
+      };
+      // stageLabel trả tên bước dễ hiểu; mã có tham số (vd parse.section:IPTABLES, engine.policy:SHADOWED, web:GET /api/x) ghép tên kèm tham số.
+      const stageLabel = (code) => {
+        if (!code) return '—';
+        if (STAGE_LABEL[code]) return STAGE_LABEL[code];
+        const [base, arg] = [code.split(':')[0], code.slice(code.indexOf(':') + 1)];
+        if (base === 'parse.section') return 'Đọc mục ' + arg;
+        if (base === 'parse.rulesets') return 'Đọc bộ rule ' + arg;
+        if (base === 'engine.policy') return 'Engine: chạy policy ' + arg;
+        if (base === 'web') return 'Trang web (' + arg + ')';
+        const prefix = Object.keys(STAGE_LABEL).filter(k => code.startsWith(k + '.')).sort((a, b) => b.length - a.length)[0];
+        return prefix ? STAGE_LABEL[prefix] : code;
+      };
+      // plainError bỏ tiền tố "[bước] Kiểu: " của chuỗi lỗi, thay bằng tên bước dễ hiểu; limit>0 thì cắt bớt.
+      const plainError = (text, limit = 0) => {
+        const m = /^\[([^\]]+)\]\s+[^:\s]+:\s*([\s\S]*)$/.exec(String(text || ''));
+        const out = m ? `${stageLabel(m[1])}: ${m[2]}` : String(text || '');
+        return limit && out.length > limit ? out.slice(0, limit) + '…' : out;
+      };
+      // INGEST_ERROR_LABEL đổi mã lý do lỗi của file nạp sang lời dễ hiểu.
+      const INGEST_ERROR_LABEL = {
+        header_missing: 'Thiếu thông tin đầu file', duplicate_server_in_batch: 'Trùng server trong đợt', batch_force_closed: 'Đợt bị đóng ngay',
+        permanent: 'Lỗi không thử lại', transient: 'Lỗi tạm, sẽ thử lại', failed: 'Lỗi', rejected_stale: 'Snapshot cũ hơn bản đã có',
+        collection_failed: 'Thu thập trên máy lỗi'
+      };
+      const ingestErrorLabel = (t) => INGEST_ERROR_LABEL[t] || t;
+      // ERROR_FILTER_KEYS là các bộ lọc đọc được từ query của hash, để trang khác mở thẳng đúng lỗi (#/errors?batch=..).
+      const ERROR_FILTER_KEYS = ['batch', 'source', 'stage', 'server', 'q', 'job_id'];
+      const errorsState = reactive({ batch: '', source: '', stage: '', server: '', q: '', job_id: '', page: 1,
+        items: [], total: 0, stages: [], loading: false });
+      // loadErrors nạp một trang nhật ký lỗi; fromRoute=true thì lấy bộ lọc từ hash (khi vào trang).
+      const loadErrors = async (fromRoute = false) => {
+        if (fromRoute === true) {
+          ERROR_FILTER_KEYS.forEach(k => { errorsState[k] = route.query[k] || ''; });
+          errorsState.page = 1;
+        }
+        errorsState.loading = true;
+        try {
+          const query = { page: errorsState.page, page_size: PAGE_SIZE };
+          ERROR_FILTER_KEYS.forEach(k => { query[k] = errorsState[k]; });
+          const res = await API.request('GET', '/api/errors', { query });
+          Object.assign(errorsState, { items: res.items, total: res.total, stages: res.stages });
+        } finally { errorsState.loading = false; }
+      };
+      // applyErrorFilter về trang 1 rồi nạp lại; delay>0 thì chờ người dùng ngừng gõ.
+      let errorsTimer = null;
+      const applyErrorFilter = (delay = 0) => {
+        clearTimeout(errorsTimer);
+        errorsTimer = setTimeout(() => { errorsState.page = 1; loadErrors().catch(err => notify(err.message, 'err')); }, delay);
+      };
+      // filterErrorStage bật/tắt lọc theo một bước (bấm lại chip đang chọn thì bỏ lọc).
+      const filterErrorStage = (stage) => { errorsState.stage = errorsState.stage === stage ? '' : stage; applyErrorFilter(); };
+      // clearErrorFilter xoá mọi bộ lọc của trang nhật ký lỗi.
+      const clearErrorFilter = () => { ERROR_FILTER_KEYS.forEach(k => { errorsState[k] = ''; }); applyErrorFilter(); };
+      // fileErrorsLink trả link nhật ký lỗi của một file nạp (id dạng BF-<n> là ingest_file.file_id).
+      const fileErrorsLink = (f) => '#/errors?source=ingest_file&job_id=' + String(f.id).replace(/^BF-/, '');
+
+      // errorModal: hộp xem đủ một lỗi (bước, traceback/stack, stderr của engine, lệnh chạy) để sửa lỗi.
+      const peek = ref(null);
+      const expanded = ref(null);
+      const errorModal = reactive({ open: false, loading: false, item: null });
+      // openErrorModal tải GET /api/errors/{id} (id dạng ERR-<n> hoặc số) rồi mở hộp.
+      const openErrorModal = async (id) => {
+        const key = String(id).startsWith('ERR-') ? String(id) : 'ERR-' + id;
+        Object.assign(errorModal, { open: true, loading: true, item: null });
+        try { errorModal.item = await API.request('GET', `/api/errors/${encodeURIComponent(key)}`); }
+        catch (err) { errorModal.open = false; notify(err.message, 'err'); }
+        finally { errorModal.loading = false; }
+      };
+      // ERROR_DETAIL_BLOCKS là các khoá detail hiện thành khối riêng; phần còn lại hiện dạng JSON.
+      const ERROR_DETAIL_BLOCKS = [
+        { key: 'traceback', label: 'Traceback / stack' },
+        { key: 'stderr_tail', label: 'Log cuối của engine (stderr)' },
+        { key: 'error_chain', label: 'Chuỗi lỗi (web)' },
+        { key: 'command', label: 'Lệnh đã chạy' }
+      ];
+      // errorDetailRest trả phần detail chưa hiện riêng (exit_code, request_id, worker…), null nếu không còn gì.
+      const errorDetailRest = computed(() => {
+        const d = errorModal.item && errorModal.item.detail;
+        if (!d) return null;
+        const rest = Object.fromEntries(Object.entries(d).filter(([k]) => !ERROR_DETAIL_BLOCKS.some(b => b.key === k)));
+        return Object.keys(rest).length ? rest : null;
+      });
+      // errorBlockText đổi một giá trị detail thành chữ (mảng lệnh nối bằng dấu cách).
+      const errorBlockText = (v) => Array.isArray(v) ? v.join(' ') : String(v);
+      // copyErrorReport sao chép toàn bộ lỗi dạng JSON để dán vào ticket sửa lỗi.
+      const copyErrorReport = () => copyText(JSON.stringify(errorModal.item, null, 2));
+
+      /* ==================== 10. RISK CONFIG (Task 11, D-204, D-273) ==================== */
+      // Tên hiển thị của nhóm policy (D-119).
+      const RISK_GROUP_LABEL = { exposure: 'Exposure', chain_host: 'Chain/host', anomaly: 'Anomaly', ops: 'Vận hành' };
+      const RISK_SEVERITIES = ['Critical', 'High', 'Medium', 'Low', 'Info'];
+      // RISK_THRESHOLD_LABEL là tên dễ hiểu của các ngưỡng trong cấu hình rủi ro (mã gốc hiện khi rê chuột).
+      const RISK_THRESHOLD_LABEL = { pub_wide_prefix: 'Prefix public coi là rộng', broad_prefix: 'Prefix coi là dải rộng',
+        broad_iprange: 'Số IP coi là dải rộng', max_ports_per_source: 'Số port tối đa mỗi nguồn', stale_snapshot_hours: 'Snapshot cũ sau (giờ)' };
+      const riskCfg = reactive({ activeVersion: 0, activeMeta: null, activeContent: null, draft: null, form: null,
+        showDiff: false, confirmApply: false, loadError: '', fieldError: null, busy: false });
+      const cloneJSON = (o) => JSON.parse(JSON.stringify(o));
+      // riskGroupLabel trả tên hiển thị của nhóm, nhóm lạ giữ nguyên mã.
+      const riskGroupLabel = (g) => RISK_GROUP_LABEL[g] || g;
+      // applyRiskState nạp phản hồi {active, draft} của API vào state; form lấy từ bản nháp nếu có.
+      const applyRiskState = (res) => {
+        riskCfg.activeVersion = res.active.version;
+        riskCfg.activeMeta = { by: res.active.updated_by, at: res.active.updated_at };
+        riskCfg.activeContent = res.active.content;
+        riskCfg.draft = res.draft || null;
+        riskCfg.form = cloneJSON(res.draft ? res.draft.content : res.active.content);
+        riskCfg.loadError = '';
+        riskCfg.fieldError = null;
+      };
+      // loadRiskConfig gọi GET /api/risk-config; lỗi hiện thành khối báo lỗi thay vì trang trắng.
+      const loadRiskConfig = async () => {
+        try { applyRiskState(await API.request('GET', '/api/risk-config')); }
+        catch (err) { riskCfg.loadError = err.message; riskCfg.form = null; notify(err.message, 'err'); }
+      };
+      // riskFail ghi lỗi trường (nếu có) để tô viền và báo lỗi.
+      const riskFail = (err) => { riskCfg.fieldError = err.field ? { field: err.field, msg: err.message } : null; notify(err.message, 'err'); };
+      // saveRiskDraft lưu form thành bản nháp (PUT /api/risk-config/draft); trả true nếu thành công.
+      const saveRiskDraft = async (quiet) => {
+        riskCfg.busy = true;
+        try {
+          applyRiskState(await API.request('PUT', '/api/risk-config/draft', { body: { content: riskCfg.form } }));
+          if (quiet !== true) notify('Đã lưu bản nháp cấu hình rủi ro');
+          return true;
+        } catch (err) { riskFail(err); return false; }
+        finally { riskCfg.busy = false; }
+      };
+      // applyRiskConfig lưu form làm nháp rồi áp dụng (POST /api/risk-config/apply), hiệu lực từ đợt kế tiếp.
       const applyRiskConfig = async () => {
         riskCfg.confirmApply = false;
+        if (!(await saveRiskDraft(true))) return;
+        riskCfg.busy = true;
         try {
-          await API.request('POST', '/api/risk-config/apply');
-          notify('Đã áp dụng phiên bản cấu hình mới (hiệu lực từ đợt kế tiếp)');
-          loadRiskConfig();
-        } catch (err) { notify(err.message, 'err'); }
+          applyRiskState(await API.request('POST', '/api/risk-config/apply'));
+          notify('Đã áp dụng phiên bản v' + riskCfg.activeVersion + ' (hiệu lực từ đợt kế tiếp)');
+        } catch (err) { riskFail(err); }
+        finally { riskCfg.busy = false; }
       };
-      const riskDiffLines = computed(() => {
-        if (!riskCfg.activeContent || !riskCfg.form) return [];
-        const diffs = [];
-        const a = riskCfg.activeContent;
-        const b = riskCfg.form;
-        if (a.sensitive_ports !== b.sensitive_ports) diffs.push({ key: 'sensitive_ports', old: a.sensitive_ports, new: b.sensitive_ports });
-        if (a.tunnel_controlled !== b.tunnel_controlled) diffs.push({ key: 'tunnel.controlled', old: a.tunnel_controlled, new: b.tunnel_controlled });
-        Object.keys(a.thresholds).forEach(k => {
-          if (String(a.thresholds[k]) !== String(b.thresholds[k])) diffs.push({ key: `thresholds.${k}`, old: a.thresholds[k], new: b.thresholds[k] });
-        });
-        Object.keys(a.weights).forEach(k => {
-          if (String(a.weights[k]) !== String(b.weights[k])) diffs.push({ key: `weights.${k}`, old: a.weights[k], new: b.weights[k] });
-        });
-        Object.keys(a.bands || {}).forEach(k => {
-          if (String((a.bands || {})[k]) !== String((b.bands || {})[k])) diffs.push({ key: `bands.${k}`, old: a.bands[k], new: (b.bands || {})[k] });
-        });
-        a.policy_severities.forEach((p, idx) => {
-          if (b.policy_severities[idx] && p.severity !== b.policy_severities[idx].severity) {
-            diffs.push({ key: `policy.${p.code}`, old: p.severity, new: b.policy_severities[idx].severity });
-          }
-        });
-        return diffs;
+      // resetRiskForm bỏ thay đổi chưa lưu, quay về bản nháp (hoặc bản đang dùng).
+      const resetRiskForm = () => {
+        riskCfg.form = cloneJSON(riskCfg.draft ? riskCfg.draft.content : riskCfg.activeContent);
+        riskCfg.fieldError = null;
+      };
+      // riskDiff so hai nội dung cấu hình, trả danh sách {key, old, new} cho mọi trường khác nhau.
+      const riskDiff = (a, b) => {
+        const out = [];
+        const add = (key, x, y) => { if (String(x) !== String(y)) out.push({ key, old: x, new: y }); };
+        add('sensitive_ports', a.sensitive_ports, b.sensitive_ports);
+        add('tunnel.controlled', a.tunnel_controlled, b.tunnel_controlled);
+        ['thresholds', 'weights', 'bands'].forEach(g => Object.keys(a[g] || {}).forEach(k => add(g + '.' + k, a[g][k], (b[g] || {})[k])));
+        const bySev = Object.fromEntries((b.policy_severities || []).map(p => [p.code, p.severity]));
+        (a.policy_severities || []).forEach(p => add('policy.' + p.code, p.severity, bySev[p.code]));
+        return out;
+      };
+      const riskDiffLines = computed(() => (riskCfg.activeContent && riskCfg.form) ? riskDiff(riskCfg.activeContent, riskCfg.form) : []);
+      // riskDirty: form khác bản đã lưu (nháp hoặc bản đang dùng) tức có thay đổi chưa lưu.
+      const riskDirty = computed(() => {
+        if (!riskCfg.form) return false;
+        const saved = riskCfg.draft ? riskCfg.draft.content : riskCfg.activeContent;
+        return riskDiff(saved, riskCfg.form).length > 0;
       });
+      // riskChanged: policy có severity khác bản đang dùng (để tô dòng trong bảng).
+      const riskChanged = (code, sev) => {
+        const p = (riskCfg.activeContent.policy_severities || []).find(x => x.code === code);
+        return !!p && p.severity !== sev;
+      };
+      // riskFieldErr trả thông báo lỗi nếu lỗi máy chủ thuộc trường (hoặc nhóm trường) có tiền tố field.
+      const riskFieldErr = (field) => (riskCfg.fieldError && riskCfg.fieldError.field.startsWith(field)) ? riskCfg.fieldError.msg : '';
 
       /* ==================== 11. USERS & AUDIT (Task 12) ==================== */
       const usersState = reactive({ page: 1, list: [], addOpen: false, newU: '', newName: '', newRole: 'viewer', oneTimePw: null, oneTimeUser: '' });
@@ -769,15 +1188,25 @@
         usersState.list = await API.request('GET', '/api/users');
         usersState.page = Math.min(usersState.page, Math.max(1, Math.ceil(usersState.list.length / PAGE_SIZE)));
       };
+      // isLastAdmin cho biết u là admin hoạt động duy nhất (D-192: không cho khoá/hạ vai trò; server cũng chặn bằng last_admin).
+      const isLastAdmin = (u) => u.role === 'admin' && !u.disabled && usersState.list.filter(x => x.role === 'admin' && !x.disabled).length <= 1;
+      // userErrorMessage đổi mã lỗi API tài khoản sang thông điệp tiếng Việt dễ hiểu.
+      const userErrorMessage = (err) => ({
+        last_admin: 'Không thể khoá hoặc hạ vai trò admin hoạt động cuối cùng.',
+        username_taken: 'Tên đăng nhập đã tồn tại.',
+        invalid_user: 'Tên đăng nhập sai dạng (chữ, số, . _ @ - ; tối đa 64 ký tự).'
+      }[err.code] || err.message);
       const createUser = async () => {
         try {
-          const res = await API.request('POST', '/api/users', { body: { username: usersState.newU, full_name: usersState.newName, role: usersState.newRole } });
+          const body = { username: usersState.newU.trim(), role: usersState.newRole };
+          if (usersState.newName.trim()) body.full_name = usersState.newName.trim();
+          const res = await API.request('POST', '/api/users', { body });
           usersState.addOpen = false;
-          usersState.newU = ''; usersState.newName = '';
+          usersState.newU = ''; usersState.newName = ''; usersState.newRole = 'viewer';
           usersState.oneTimeUser = res.user.username;
           usersState.oneTimePw = res.temp_password; // Shown ONCE!
           loadUsers();
-        } catch (err) { notify(err.message, 'err'); }
+        } catch (err) { notify(userErrorMessage(err), 'err'); }
       };
       const updateUserRole = async (u, newRole) => {
         try {
@@ -785,7 +1214,7 @@
           notify(`Đã đổi vai trò ${u.username} → ${newRole}`);
           loadUsers();
         } catch (err) {
-          notify(err.message, 'err');
+          notify(userErrorMessage(err), 'err');
           loadUsers();
         }
       };
@@ -796,34 +1225,91 @@
           else await API.request('PATCH', `/api/users/${u.id}`, { body: { disabled: !u.disabled } });
           notify('Đã cập nhật trạng thái tài khoản ' + u.username);
           loadUsers();
-        } catch (err) { notify(err.message, 'err'); }
+        } catch (err) { notify(userErrorMessage(err), 'err'); }
       };
       const resetUserPw = async (u) => {
         if (!await askConfirm({ title: 'Đặt lại mật khẩu ' + u.username, message: 'Mật khẩu cũ mất hiệu lực; mật khẩu tạm chỉ hiện một lần.', okText: 'Đặt lại', danger: true })) return;
-        const res = await API.request('POST', `/api/users/${u.id}/reset-password`);
-        usersState.oneTimeUser = u.username;
-        usersState.oneTimePw = res.temp_password;
-        loadUsers();
+        try {
+          const res = await API.request('POST', `/api/users/${u.id}/reset-password`);
+          usersState.oneTimeUser = u.username;
+          usersState.oneTimePw = res.temp_password;
+          loadUsers();
+        } catch (err) { notify(userErrorMessage(err), 'err'); }
       };
       const closeOneTimePw = () => {
         usersState.oneTimePw = null; // Wiped permanently upon closing!
         usersState.oneTimeUser = '';
       };
 
-      const auditState = reactive({ items: [], total: 0, page: 1, actor: '', action: '', result: '', object: '' });
-      const loadAudit = async () => {
-        const res = await API.request('GET', '/api/audit', {
-          query: { page: auditState.page, actor: auditState.actor, action: auditState.action, result: auditState.result, object: auditState.object }
-        });
-        auditState.items = res.items;
-        auditState.total = res.total;
+      // AUDIT_ACTIONS: các action server ghi vào audit_log (khớp đúng, D-194) để lọc bằng danh sách chọn.
+      const AUDIT_ACTIONS = ['login', 'logout', 'change_password', 'create_user', 'update_user', 'reset_password', 'unlock_user',
+        'export_audit_csv', 'create_exception', 'revoke_exception', 'reveal_secret', 'forensic_trace', 'reanalyze_hosts',
+        'graph_relayout', 'save_risk_draft', 'apply_risk_config', 'load_assets', 'upload_snapshots', 'force_close_batch',
+        'requeue_files', 'ack_event', 'generate_collect_script', 'toggle_cleanup'];
+      // AUDIT_ACTION_LABEL là tên tiếng Việt của từng hành động audit; mã gốc vẫn hiện ở tooltip và trong CSV.
+      const AUDIT_ACTION_LABEL = {
+        login: 'Đăng nhập', logout: 'Đăng xuất', change_password: 'Đổi mật khẩu', create_user: 'Tạo tài khoản',
+        update_user: 'Sửa tài khoản', reset_password: 'Đặt lại mật khẩu', unlock_user: 'Mở khoá tài khoản',
+        export_audit_csv: 'Xuất CSV nhật ký', create_exception: 'Tạo ngoại lệ', revoke_exception: 'Thu hồi ngoại lệ',
+        reveal_secret: 'Xem giá trị bị che', forensic_trace: 'Chạy forensic', reanalyze_hosts: 'Phân tích lại host',
+        graph_relayout: 'Dựng lại graph', save_risk_draft: 'Lưu nháp cấu hình rủi ro', apply_risk_config: 'Áp dụng cấu hình rủi ro',
+        load_assets: 'Nạp danh bạ IP', upload_snapshots: 'Tải lên snapshot', force_close_batch: 'Đóng đợt',
+        requeue_files: 'Nạp lại file', ack_event: 'Xác nhận sự kiện', generate_collect_script: 'Tạo lệnh thu thập',
+        toggle_cleanup: 'Bật/tắt dọn dữ liệu'
       };
+      // auditActionLabel đổi mã hành động sang tên dễ đọc, mã lạ thì giữ nguyên.
+      const auditActionLabel = (code) => AUDIT_ACTION_LABEL[code] || code;
+      // shortUserAgent rút chuỗi User-Agent dài thành "Trình duyệt bản, hệ điều hành".
+      const shortUserAgent = (ua) => {
+        if (!ua) return '—';
+        const m = ua.match(/(Edg|OPR|Firefox|HeadlessChrome|Chrome|Safari)\/(\d+)/);
+        const names = { Edg: 'Edge', OPR: 'Opera', HeadlessChrome: 'Chrome (headless)' };
+        const os = /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : '';
+        if (!m) return ua.split(' ')[0];
+        return (names[m[1]] || m[1]) + ' ' + m[2] + (os ? ', ' + os : '');
+      };
+      const AUDIT_FILTERS = ['actor', 'action', 'result', 'object', 'from', 'to'];
+      const auditState = reactive({ items: [], total: 0, page: 1, actor: '', action: '', result: '', object: '', from: '', to: '', loading: false, error: '' });
+      // auditFilter gom các bộ lọc đang có giá trị (dùng chung cho danh sách và xuất CSV).
+      const auditFilter = () => {
+        const f = {};
+        AUDIT_FILTERS.forEach(k => { if (auditState[k]) f[k] = auditState[k]; });
+        return f;
+      };
+      // auditRangeInvalid báo khoảng ngày sai (từ > đến) để chặn gọi API.
+      const auditRangeInvalid = () => !!(auditState.from && auditState.to && auditState.from > auditState.to);
+      // loadAudit nạp trang audit theo bộ lọc; lỗi hiện ngay trên trang thay vì giữ dữ liệu cũ.
+      const loadAudit = async (fromRoute = false) => {
+        if (fromRoute) {
+          AUDIT_FILTERS.forEach(k => { auditState[k] = route.query[k] || ''; });
+          auditState.page = 1;
+        }
+        auditState.error = '';
+        if (auditRangeInvalid()) { auditState.items = []; auditState.total = 0; auditState.error = 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.'; return; }
+        auditState.loading = true;
+        try {
+          const res = await API.request('GET', '/api/audit', { query: { page: auditState.page, page_size: PAGE_SIZE, ...auditFilter() } });
+          auditState.items = res.items;
+          auditState.total = res.total;
+        } catch (err) {
+          if (err.status === 401) throw err;
+          auditState.items = []; auditState.total = 0; auditState.error = err.message;
+        } finally { auditState.loading = false; }
+      };
+      let auditTimer = null;
+      // applyAuditFilter về trang 1 và nạp lại; ô gõ chờ 300ms để không gọi API mỗi phím.
+      const applyAuditFilter = (delay = 0) => {
+        auditState.page = 1;
+        clearTimeout(auditTimer);
+        auditTimer = setTimeout(loadAudit, delay);
+      };
+      // clearAuditFilter xoá toàn bộ bộ lọc.
+      const clearAuditFilter = () => { AUDIT_FILTERS.forEach(k => { auditState[k] = ''; }); applyAuditFilter(); };
       // exportAuditCSV tải phản hồi CSV do server dựng (POST /api/audit/export, D-214) theo bộ lọc hiện tại.
       const exportAuditCSV = async () => {
-        const filter = {};
-        ['actor', 'action', 'result', 'object'].forEach(k => { if (auditState[k]) filter[k] = auditState[k]; });
+        if (auditRangeInvalid()) { notify('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.', 'err'); return; }
         try {
-          const csv = await API.request('POST', '/api/audit/export', { body: filter });
+          const csv = await API.request('POST', '/api/audit/export', { body: auditFilter() });
           const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
           const a = document.createElement('a'); a.href = url; a.download = 'audit_log.csv'; a.click();
           URL.revokeObjectURL(url);
@@ -865,9 +1351,11 @@
           else if (p === 'graph') await loadGraph();
           else if (p === 'ingest') { await loadIngest(); loadAssets(); }
           else if (p === 'ops') await loadOps();
+          else if (p === 'errors') await loadErrors(true);
           else if (p === 'risk-config') await loadRiskConfig();
           else if (p === 'users') await loadUsers();
-          else if (p === 'audit') await loadAudit();
+          else if (p === 'audit') await loadAudit(true);
+          else if (p === 'account') await loadAccount();
         } catch (err) {
           if (err.status === 401) go('login');
           else pageError.value = err.message;
@@ -877,6 +1365,9 @@
       const onHashChange = () => {
         const n = parseHash();
         route.page = n.page; route.param = n.param; route.sub = n.sub; route.query = n.query;
+        // Đổi trang (vd. nút Back) thì đóng hộp thoại của trang cũ để lớp phủ không chặn trang mới; giữ hộp mật khẩu tạm (chỉ hiện một lần).
+        usersState.addOpen = false; rowModal.open = false; excModal.open = false; errorModal.open = false;
+        if (confirmDlg.open) answerConfirm(false);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         loadCurrentPage();
       };
@@ -904,24 +1395,26 @@
         batches, batchPopoverOpen, batchSearch, filteredBatches, currentBatchId, currentBatch, isLatestBatch, selectBatch,
         route, go, routeForbidden, navGroups, activeNavId,
         toasts, notify, copyText, unackedEventsCount, pageError, loadCurrentPage,
-        loginForm, doLogin, doLogout, pwForm, changeMyPassword,
+        loginForm, doLogin, doLogout, pwForm, changeMyPassword, accountState, loadAccount, ROLE_LABELS,
         overview, overviewBandsChart, overviewTrendChart,
-        hostsState, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
-        HOST_TABS, rowModal, openRowModal, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
-        diffState, loadDiff, ruleDetail,
+        hostsState, hostLabelOptions, hostsFiltered, applyHostFilter, clearHostFilter, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
+        HOST_TAB_GROUPS, activeHostGroup, HOST_TABS, rowModal, openRowModal, blockCellIsCode, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
+        diffState, loadDiff, diffTotals, ruleDetail, fmtBytes,
         PAGE_SIZE, pageOf, excPage, confirmDlg, answerConfirm,
-        findState, loadFindings, activeFinding, findingCounts, hoverFinding,
+        findState, catalogByGroup, loadFindings, activeFinding, findingCounts, hoverFinding,
         openFindingWithHighlight, onFindingRowEnter, onFindingRowLeave,
-        anomViewMode, anomShadowerData,
-        exceptionsList, excModal, openExceptionModal, loadExceptions, revokeException,
+        anomViewMode, anomShadowerData, anomGroups, anomOpen, anomChecked, anomGroupKey, toggleAnomGroup, loadAnomaly, ANOM_POLICIES,
+        exceptionsList, exceptionsShown, excFilter, EXC_FILTERS, excStatus, EXC_STATUS_UI, excModal, openExceptionModal, loadExceptions, revokeException,
         searchState, runRuleSearch, searchChartOpt,
-        forensicState, runForensic, drillForensicHost,
+        forensicState, ohost, runForensic, drillForensicHost, fmtNat, fmtOnHost, fmtRecentFile, fmtFlow, fmtVerdict,
         graphState, expandGraphNode, relayoutOverview,
-        ingestState, loadIngest, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
-        opsState, ackEvent, toggleEventDetail, toggleCleanup,
-        riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines,
-        usersState, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
-        auditState, loadAudit, exportAuditCSV
+        ingestState, loadIngest, loadIngestDebounced, selectIngestBatch, ingestStatusOptions, ingestStatusLabel, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
+        opsState, ackEvent, isAckable, diskPct, toggleEventDetail, toggleCleanup,
+        errorsState, loadErrors, applyErrorFilter, filterErrorStage, clearErrorFilter, errorSourceLabel, ERROR_SOURCE, fileErrorsLink, stageLabel, plainError, ingestErrorLabel,
+        peek, expanded, errorModal, openErrorModal, ERROR_DETAIL_BLOCKS, errorDetailRest, errorBlockText, copyErrorReport,
+        riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines, riskDirty, riskChanged, riskFieldErr, resetRiskForm, riskGroupLabel, loadRiskConfig, RISK_SEVERITIES, RISK_THRESHOLD_LABEL,
+        usersState, isLastAdmin, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
+        auditState, AUDIT_ACTIONS, auditActionLabel, shortUserAgent, loadAudit, applyAuditFilter, clearAuditFilter, exportAuditCSV
       };
     }
   }).mount('#app');

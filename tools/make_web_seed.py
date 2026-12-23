@@ -41,11 +41,12 @@ emit("INSERT INTO risk_config_version(version,status,content,content_sha256,crea
           "policies": {"PUB-MGMT": {"severity": "critical"}},
           "scoring": {"weights": {"Critical": 20, "High": 10, "Medium": 6, "Low": 2, "Info": 1},
                       "bands": {"medium_min": 20, "high_min": 40, "critical_min": 70}}})
-     + ",repeat('0',64),'seed',now());")
+     + ",repeat('0',64),'seed',now()) ON CONFLICT (version) DO UPDATE SET status=EXCLUDED.status, content=EXCLUDED.content,"
+     " content_sha256=EXCLUDED.content_sha256, created_by=EXCLUDED.created_by, activated_at=EXCLUDED.activated_at;")  # web đã tự tạo v1 khi khởi động (D-259)
 for code, grp, sev in [("PUB-MGMT", "exposure", "critical"), ("PUB-SVC", "exposure", "medium"),
                        ("NO-FINAL-DROP", "chain_host", "high"), ("DUPLICATE", "anomaly", "low"),
                        ("SHADOWED", "anomaly", "low"), ("CAPTURE-INCOMPLETE", "ops", "info")]:
-    emit(f"INSERT INTO policy_def(policy_code,default_severity,\"group\") VALUES ({q(code)},{q(sev)},{q(grp)});")
+    emit(f"INSERT INTO policy_def(policy_code,default_severity,\"group\") VALUES ({q(code)},{q(sev)},{q(grp)}) ON CONFLICT (policy_code) DO UPDATE SET default_severity=EXCLUDED.default_severity, \"group\"=EXCLUDED.\"group\";")  # migration 0007 đã điền nhóm (D-278)
 
 # Đợt
 emit("INSERT INTO ingest_batch(batch_id,status,submitted_at,started_at,completed_at,finished_at,source_kind,files_total,loaded) VALUES "

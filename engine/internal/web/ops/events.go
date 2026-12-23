@@ -44,6 +44,16 @@ var eventTexts = map[string]string{
 	"server_purged":                "Server đã bị xoá sau thời hạn lưu",
 	"server_reactivated":           "Server hoạt động trở lại",
 	"worker_crashed":               "Worker thoát bất thường",
+	"eval_failed":                  "Đánh giá lỗi ngoài Engine (bug hoặc dữ liệu)",
+	"batch_close_failed":           "Chốt đợt lỗi, đợt sẽ thử chốt lại",
+	"batch_scan_failed":            "Quét header của đợt lỗi, đợt sẽ thử quét lại",
+	"worker_memory_exceeded":       "Worker vượt giới hạn RAM",
+}
+
+// messageKeys là các khoá payload được ghép vào thông điệp, kèm nhãn tiếng Việt (bước lỗi xem ở chi tiết, không ghép).
+var messageKeys = []struct{ key, label string }{
+	{"server", "server"}, {"file_name", "file"}, {"by", "bởi"}, {"count", "số lượng"},
+	{"files_failed", "file lỗi"}, {"evals_failed", "lần đánh giá lỗi"}, {"reason", "lý do"},
 }
 
 // eventMessage dựng thông điệp hiển thị từ kind, đợt và payload.
@@ -61,11 +71,10 @@ func eventMessage(kind string, batch *string, payload []byte) string {
 		msg += " (đợt " + *batch + ")"
 	}
 	if len(p) > 0 {
-		keys := []string{"server", "by", "count", "files_failed", "evals_failed", "reason"}
 		var parts []string
-		for _, k := range keys {
-			if v, found := p[k]; found {
-				parts = append(parts, fmt.Sprintf("%s=%v", k, v))
+		for _, k := range messageKeys {
+			if v, found := p[k.key]; found {
+				parts = append(parts, fmt.Sprintf("%s %v", k.label, v))
 			}
 		}
 		if len(parts) > 0 {

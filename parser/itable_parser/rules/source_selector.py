@@ -6,6 +6,7 @@ import re
 from ..reader import RawSection, RawSnapshot
 from ..registry import SectionRegistry
 from ..sections.generic import MultiFileSplitter
+from ..stages import stage
 from .iptables_adapter import IptablesSaveAdapter
 from .ipset import parse_ipset
 from .nft_adapter import NftJsonAdapter
@@ -61,9 +62,16 @@ class SourceSelector:
         if snap.header.status == "COLLECTION_FAILED":
             return []
         ctx = _Context(self.registry, snap)
-        v4 = self._runtime_v4(ctx) or self._runtime_nft(ctx)
-        out = [r for r in (v4, self._runtime_v6(ctx)) if r]
-        out += self._persistent(ctx)
+        with stage("parse.rulesets:IPTABLES_SAVE"):
+            v4 = self._runtime_v4(ctx)
+        if not v4:
+            with stage("parse.rulesets:NFTABLES"):
+                v4 = self._runtime_nft(ctx)
+        with stage("parse.rulesets:IP6TABLES_SAVE"):
+            v6 = self._runtime_v6(ctx)
+        out = [r for r in (v4, v6) if r]
+        with stage("parse.rulesets:PERSISTENT"):
+            out += self._persistent(ctx)
         return out
 
     # Lấy section usable (ok hoặc truncated) theo mã, ngược lại None.

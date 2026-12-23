@@ -10,6 +10,7 @@ import (
 	"itablev2/engine/internal/web/audit"
 	"itablev2/engine/internal/web/auth"
 	"itablev2/engine/internal/web/batch"
+	"itablev2/engine/internal/web/errlog"
 	"itablev2/engine/internal/web/finding"
 	"itablev2/engine/internal/web/graph"
 	"itablev2/engine/internal/web/host"
@@ -28,7 +29,8 @@ func Build(cfg server.Config, pool *pgxpool.Pool, now func() time.Time) *server.
 		now = time.Now
 	}
 	svc := &auth.Service{Store: &auth.Store{Pool: pool}, Now: now}
-	srv := server.New(cfg, server.Deps{Pool: pool, Sessions: svc, Audit: &audit.Writer{Pool: pool}, Now: now})
+	rec := &errlog.Recorder{Pool: pool}
+	srv := server.New(cfg, server.Deps{Pool: pool, Sessions: svc, Audit: &audit.Writer{Pool: pool}, Now: now, ErrorLog: rec.Record})
 	svc.Cfg = srv.Cfg
 	auth.Register(srv, svc)
 	core := &webcore.Store{Pool: pool}
@@ -42,5 +44,6 @@ func Build(cfg server.Config, pool *pgxpool.Pool, now func() time.Time) *server.
 	riskcfg.Register(srv)
 	assets.Register(srv, now)
 	reanalyze.Register(srv, core)
+	errlog.Register(srv, core)
 	return srv
 }

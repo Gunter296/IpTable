@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ItableV2 — luồng chạy frontend (D-253)</title>
+<title>ItableV2 — luồng chạy frontend (D-253, gộp các luồng sửa trang D-277)</title>
 <style>
   :root { --bg:#f8fafc; --card:#fff; --bd:#e2e8f0; --tx:#0f172a; --mu:#64748b; --ac:#4f46e5; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --card:#121826; --bd:#263148; --tx:#e5e9f2; --mu:#94a3b8; --ac:#818cf8; } }
@@ -26,7 +26,7 @@
 <body>
 <main>
   <h1>Luồng chạy frontend ItableV2</h1>
-  <p class="sub">Theo D-253, giao diện v1 theo D-260. Frontend là trang tĩnh Vue 3 do <code>itable-web</code> phục vụ; mọi dữ liệu đi qua <code>/api/*</code> (cookie phiên + CSRF).</p>
+  <p class="sub">Theo D-253, giao diện v1 theo D-260; các trang đã sửa theo D-263…D-276, gộp chung một branch theo D-277; sửa sau khi chạy thật trong sandbox theo D-278, ghi chú điểm host tính cả finding phụ theo D-279; chịu tải 500 server theo D-280 (đổi route thì đóng hộp thoại; Graph toàn cảnh đếm server/nút theo cụm); nhật ký lỗi có cấu trúc theo D-281 (trang <code>#/errors</code>, mã tra cứu cho lỗi 500). Frontend là trang tĩnh Vue 3 do <code>itable-web</code> phục vụ; mọi dữ liệu đi qua <code>/api/*</code> (cookie phiên + CSRF).</p>
 
   <h2>1. Khởi động và đăng nhập</h2>
   <div class="flow">
@@ -40,7 +40,8 @@
   <div class="flex">
     <div class="box"><b>FWA_API (api-client.js)</b>fetch, cookie, header <code>X-CSRF-Token</code>, <code>ApiError</code>, upload <code>form</code></div><div class="arrow">→</div>
     <div class="box"><b>app.js (Vue setup, prototype)</b>Trạng thái từng màn, <code>loadCurrentPage()</code>, role guard, đợt đang chọn (<code>?batch=</code>)</div><div class="arrow">→</div>
-    <div class="box"><b>components.js</b>Biểu đồ, bảng, Cytoscape/WebGL graph, ô truy vấn tô màu (<code>query-parser.js</code>)</div>
+    <div class="box"><b>theme.css, theme-b.css, i18n-en.js</b>Giao diện và lớp dịch DOM vi→en, nạp trước app.js (D-282)</div>
+    <div class="box"><b>components.js</b>Biểu đồ, bảng, graph lân cận SVG 3 cột và toàn cảnh canvas 2 tầng (D-282), ô truy vấn tô màu (<code>query-parser.js</code>)</div>
   </div>
 
   <h2>3. Dữ liệu nạp khi vào app và khi đổi đợt (<code>loadCore</code>, chạy song song)</h2>
@@ -49,26 +50,31 @@
     <tr><td>Tổng quan</td><td><code>GET /api/batches/{id}/summary</code></td><td>Dashboard (KPI, phân bổ hạng, xu hướng, top host)</td></tr>
     <tr><td>Host</td><td><code>GET /api/hosts</code></td><td>Danh sách host, palette, chọn host ở Forensic/Graph/Diff</td></tr>
     <tr><td>Finding</td><td><code>GET /api/findings</code></td><td>Findings, tổng quan host, biểu đồ policy</td></tr>
-    <tr><td>Anomaly</td><td><code>GET /api/anomalies/by-shadower</code></td><td>Anomaly, cây chain unreachable</td></tr>
-    <tr><td>Whitelist</td><td><code>GET /api/exceptions</code></td><td>Whitelist</td></tr>
+    <tr><td>Anomaly</td><td><code>GET /api/findings?group=anomaly</code> + <code>GET /api/anomalies/by-shadower</code> (song song, <code>loadAnomaly</code>)</td><td>Anomaly (D-272): mặc định "Theo finding" chia đôi + <code>finding-inspector</code>, chọn nhiều → ngoại lệ; "Theo rule che" mở/đóng, severity cao nhất; "Chain không được gọi"; "Theo rule che" nhận tối đa 300 nhóm lớn nhất × 20 finding và <code>total_groups</code> (D-280)</td></tr>
+    <tr><td>Ngoại lệ (D-263)</td><td><code>GET /api/exceptions</code></td><td>Danh sách + lọc trạng thái Hiệu lực / Sắp hết hạn / Hết hạn / Đã thu hồi, thu hồi (admin)</td></tr>
     <tr><td>Cấu hình rủi ro</td><td><code>GET /api/risk-config</code></td><td>Cấu hình rủi ro, cổng nhạy cảm</td></tr>
-    <tr><td>Vận hành <span class="tag">operator+</span></td><td><code>GET /api/ops/events</code>, <code>/api/ops/status</code></td><td>Giám sát, chuông cảnh báo; nút "Chi tiết" mở kind, đợt, host, raw payload (D-259)</td></tr>
+    <tr><td>Vận hành <span class="tag">operator+</span></td><td><code>GET /api/ops/events</code>, <code>/api/ops/status</code></td><td>Giám sát, chuông cảnh báo; nút "Chi tiết" mở kind, đợt, host, raw payload (D-259); chỉ sự kiện High/Medium có nút Xác nhận, worker hiện việc/24h, đĩa inbox đổi màu ≥80%/90% (D-271)</td></tr>
   </table>
 
   <h2>4. Dữ liệu nạp khi mở từng màn (<code>loadRoute</code>)</h2>
   <table>
     <tr><th>Route</th><th>Endpoint</th><th>Ghi chú</th></tr>
-    <tr><td><code>#/host/&lt;tên&gt;[/tab]</code></td><td><code>GET /api/hosts/{h}</code>, <code>/tab/{tab}</code>, <code>POST /reveal</code>, <code>POST /api/hosts/reanalyze</code></td><td>27 tab: overview (Findings + Hệ thống &amp; Kernel, backend và dịch vụ firewall; như prototype), rules (lọc + phân trang), mỗi bảng inventory một tab, bấm dòng mở modal chi tiết; thao tác rủi ro (đóng cưỡng bức, thu hồi ngoại lệ, requeue tất cả, đặt lại mật khẩu, vô hiệu hoá user) qua modal xác nhận dùng chung (sysctl, interfaces, routes, listen, units, packages, docker, cron, processes, users, sudo, ssh_keys…), snapshots, parselog. Mọi bảng 15 dòng/trang (<code>page_size=15</code> hoặc cắt phía client).</td></tr>
-    <tr><td><code>#/rule/&lt;host&gt;/&lt;fp&gt;</code></td><td><code>GET /api/hosts/{h}/rules/{fp}</code></td><td>Whitelist từ <code>findings</code> của rule</td></tr>
-    <tr><td><code>#/search</code></td><td><code>GET /api/rules/search?q=&amp;page=</code></td><td>400 <code>query_syntax</code> hiện kèm vị trí ký tự</td></tr>
-    <tr><td><code>#/forensic</code></td><td><code>POST /api/trace</code></td><td>Ghép <code>src=… AND dst=… AND proto=… AND dport=… [AND host=…]</code></td></tr>
-    <tr><td><code>#/graph</code></td><td><code>GET /api/graph/neighborhood</code></td><td>Chế độ Lân cận; Toàn cảnh chưa làm</td></tr>
-    <tr><td><code>#/diff/&lt;host&gt;</code></td><td><code>GET /api/hosts/{h}/tab/snapshots</code>, <code>/diff</code></td><td>Mặc định hai snapshot gần nhất</td></tr>
-    <tr><td><code>#/ingest</code> <span class="tag">operator+</span></td><td><code>POST /api/uploads</code>, <code>GET /api/batches/{id}/files</code>, <code>POST …/requeue</code>, <code>…/force-close</code>, <code>POST /api/collect-script</code></td><td>Upload nhiều file một request</td></tr>
-    <tr><td><code>#/risk-config</code></td><td><code>PUT /api/risk-config/draft</code>, <code>POST …/apply</code></td><td>Sửa: admin</td></tr>
-    <tr><td><code>#/users</code>, <code>#/audit</code> <span class="tag">admin</span></td><td><code>/api/users…</code>, <code>GET /api/audit</code>, <code>POST /api/audit/export</code></td><td>Mật khẩu tạm chỉ hiện một lần; CSV dựng ở server</td></tr>
+    <tr><td><code>#/host/&lt;tên&gt;[/tab]</code></td><td><code>GET /api/hosts/{h}</code>, <code>/tab/{tab}</code>, <code>POST /reveal</code>, <code>POST /api/hosts/reanalyze</code></td><td>5 nhóm, 27 tab con (D-282); trước đó 9 tab nhóm (D-198, D-263): Tổng quan (Findings + Hệ thống &amp; Kernel), Rules (lọc + phân trang), Mạng, Dịch vụ, Container, Tài khoản &amp; truy cập, Duy trì &amp; hoạt động, Snapshots, Parse log. Mỗi tab nhóm gọi song song các <code>/tab/{nguồn}</code> (interfaces, routes, listen, docker, users, cron…) và xếp thành khối bảng dọc; đường dẫn tab cũ tự đổi sang tab nhóm. Bấm dòng mở modal chi tiết; thao tác rủi ro qua modal xác nhận dùng chung. Mọi bảng 15 dòng/trang (<code>page_size=15</code> hoặc cắt phía client).</td></tr>
+    <tr><td><code>#/hosts[?band&amp;group&amp;data&amp;q]</code></td><td><code>GET /api/hosts</code> (+ <code>POST /api/hosts/reanalyze</code>)</td><td>Danh sách host (D-121, D-266): bộ lọc hạng/nhãn/trạng thái dữ liệu/tên-IP nhận từ URL (vd. thẻ Tổng quan) và đồng bộ khi đổi; ô Nhãn lấy từ nhãn thật của host trong đợt (<code>GET /api/hosts</code> 200 dòng); hiện khoảng dòng "a–b / tổng", nút Xoá lọc; badge Partial / Vắng mặt / Đang phân tích… / Đã phân tích lại HH:MM; chọn nhiều host (bỏ host đang phân tích) → Phân tích lại, báo host bị bỏ qua.</td></tr>
+    <tr><td><code>#/findings</code></td><td><code>GET /api/findings</code> (6 lần: danh sách + 5 số đếm severity, <code>page_size=1</code>), <code>GET /api/risk-config</code> (danh mục mã policy)</td><td>D-267: chia đôi danh sách/chi tiết; lọc severity, nhóm, <b>mã policy</b> (optgroup theo nhóm), vòng đời, host; số đếm theo severity là tổng mọi trang.</td></tr>
+    <tr><td><code>#/search</code></td><td><code>GET /api/rules/search?q=&amp;page=</code></td><td>400 <code>query_syntax</code> hiện kèm vị trí ký tự và xoá bảng/biểu đồ cũ (D-267); không <code>IN</code> (D-214); 15 dòng/trang</td></tr>
+    <tr><td><code>#/host/&lt;host&gt;/rules/&lt;fp&gt;</code></td><td><code>GET /api/hosts/{h}/rules/{fp}</code></td><td>D-269: thuộc tính rule (action, severity, policy, proto, src, dst, cổng, origin); chuỗi Jump dạng bậc thang; Findings kèm Bằng chứng (<code>evidence</code>); rule che / bị che bấm mở được; byte dễ đọc; dải lịch sử nhãn -7…nay; Whitelist từ <code>findings</code> của rule</td></tr>
+    <tr><td><code>#/forensic</code></td><td><code>POST /api/trace</code></td><td>Ghép <code>src=… AND dst=… AND proto=… AND dport=… [AND host=…]</code><br>Kết quả single/multi chuẩn hoá bằng <code>fmtNat / fmtOnHost / fmtRecentFile / fmtFlow</code> (backend trả object); bấm dòng multi dựng lại truy vấn từ <code>query_params</code> (D-270)</td></tr>
+    <tr><td><code>#/graph</code></td><td><code>GET /api/hosts</code> (ô chọn host), <code>GET /api/graph/neighborhood</code>, <code>GET /api/graph/overview</code>, <code>POST …/overview/relayout</code></td><td>Lân cận (host trung tâm nổi bật, Inspector tên host + hiệu lực cạnh) và Toàn cảnh (vẽ đủ cạnh, khớp khung nhìn theo toạ độ cụm; D-276)</td></tr>
+    <tr><td><code>#/diff/&lt;host&gt;</code></td><td><code>GET /api/hosts/{h}/tab/snapshots</code>, <code>/diff</code></td><td>Mã snapshot lấy từ tab Snapshots (không gắn cứng); bỏ from/to thì backend chọn hai snapshot gần nhất và trả lại cặp đã chọn; host chưa đủ snapshot hiện thông báo thay vì lỗi (D-274)</td></tr>
+    <tr><td><code>#/ingest</code> <span class="tag">operator+</span></td><td><code>GET /api/batches</code> (danh sách đợt), <code>GET /api/assets</code>, <code>POST /api/uploads</code>, <code>GET /api/batches/{id}/files</code> (+2 lệnh page_size=1 đếm tiến độ, D-271), <code>POST …/requeue</code>, <code>…/force-close</code>, <code>POST /api/collect-script</code></td><td>Upload nhiều file một request; chọn đợt; lọc trạng thái/loại lỗi/server (debounce); nhãn trạng thái tiếng Việt Sau khi tải thư mục, trang hỏi lại <code>GET /api/batches</code> mỗi 3 giây tới khi đợt đóng (tối đa 2 giờ, dừng khi rời trang) và hiện dòng "đang nạp và đánh giá" (D-280). D-281: nút "Nhật ký lỗi của đợt" mở <code>#/errors?batch=…</code>; file lỗi có link "Nhật ký" mở <code>#/errors?source=ingest_file&amp;job_id=…</code>.</td></tr>
+    <tr><td><code>#/errors[?batch&amp;source&amp;stage&amp;server&amp;q&amp;job_id]</code> <span class="tag">operator+</span> (D-281)</td><td><code>GET /api/errors</code> (danh sách + đếm theo bước), <code>GET /api/errors/{id}</code> (chi tiết)</td><td>Mỗi lần nạp file, quét header, đánh giá engine, chốt đợt hoặc lỗi 500 của web là một dòng: Nguồn, Bước (vd <code>scan.header</code>, <code>parse.section:…</code>, <code>load.tier3</code>, <code>engine.config</code>, <code>engine.policy:…</code>, <code>batch.close.score</code>, <code>web:GET /api/…</code>), host/file, loại lỗi và thông điệp, lần thử. Chip bước lọc nhanh; ô "Nội dung lỗi hoặc mã tra cứu" tìm cả <code>request_id</code>. Bấm dòng mở hộp chi tiết: traceback Python / stack Go, log cuối của engine (stderr), lệnh đã chạy, ngữ cảnh khác, nút "Sao chép toàn bộ". Trang Vận hành: sự kiện có <code>error_id</code> có nút "Xem nhật ký lỗi".</td></tr>
+    <tr><td><code>#/risk-config</code></td><td><code>GET /api/risk-config</code>, <code>PUT …/draft</code>, <code>POST …/apply</code></td><td>Viewer chỉ xem, admin sửa (D-275). 26 policy theo nhóm (Exposure, Chain/host, Anomaly, Vận hành), port nhạy cảm, tunnel, ngưỡng, trọng số, mốc hạng. Dòng đổi so với bản đang dùng được tô; "Áp dụng" tự lưu nháp rồi áp dụng (tránh 409 <code>no_draft</code>); lỗi <code>validation_error</code> có <code>field</code> tô vào đúng ô; lỗi tải hiện khối "Thử lại".</td></tr>
+    <tr><td><code>#/users</code>, <code>#/audit</code> <span class="tag">admin</span></td><td><code>/api/users…</code>, <code>GET /api/audit</code>, <code>POST /api/audit/export</code></td><td>Mật khẩu tạm chỉ hiện một lần; CSV dựng ở server. D-274: Khoá/đổi vai trò bị vô hiệu với admin cuối, lỗi <code>last_admin</code>/<code>username_taken</code> hiện tiếng Việt, nút Audit mở <code>#/audit?actor=</code></td></tr>
+    <tr><td><code>#/users</code> <span class="tag">admin</span></td><td><code>/api/users…</code></td><td>Mật khẩu tạm chỉ hiện một lần</td></tr>
+    <tr><td><code>#/audit</code> <span class="tag">admin</span> (D-276)</td><td><code>GET /api/audit</code>, <code>POST /api/audit/export</code></td><td>Lọc người/hành động/đối tượng/kết quả/từ–đến ngày, nạp sẵn từ URL <code>#/audit?actor=…</code>; ô gõ chờ 300ms; xuất CSV theo đúng bộ lọc; hiện lỗi và trạng thái rỗng</td></tr>
     <tr><td><code>#/change-password</code></td><td><code>POST /api/me/password</code>, <code>POST /api/logout</code></td><td>Trang toàn màn: mật khẩu cũ, mới (≥12), nhập lại; thành công thì nạp đợt và vào Tổng quan</td></tr>
-    <tr><td><code>#/account</code></td><td><code>POST /api/logout</code></td><td>Nút mở trang đổi mật khẩu; hiện đăng nhập gần đây từ <code>/api/me</code></td></tr>
+    <tr><td><code>#/account</code></td><td><code>GET /api/me</code> (mỗi lần vào trang), <code>POST /api/logout</code></td><td>Thông tin tài khoản (họ tên, vai trò, đăng nhập lần cuối), nút đổi mật khẩu, 10 lần đăng nhập gần nhất kèm kết quả thật (ok/denied/error); <code>POST /api/login</code> không trả danh sách này nên phải nạp lại từ <code>/api/me</code></td></tr>
   </table>
 
   <h2>5a. Hai phiên bản giao diện (D-261)</h2>
@@ -87,11 +93,13 @@
   <p class="sub">Luồng dữ liệu và API ở các mục 1–4 và 6 không đổi.</p>
 
   <h2>6. Xử lý lỗi</h2>
+  <p class="sub">Luồng ghi lỗi phía sau (D-281): parser/loader/ingest gắn tên bước vào exception → <code>ErrorReport</code> (bước, loại, thông điệp, traceback) → một dòng <code>error_log</code> mỗi lần lỗi (không ghi đè khi thử lại) + <code>ops_event</code> trỏ <code>error_id</code>. Engine in log JSON ra stderr, dòng cuối <code>{"msg":"run failed","stage":…}</code>; worker đọc dòng đó thành bước <code>engine.&lt;stage&gt;</code> và giữ 40 dòng cuối stderr.</p>
   <div class="flow">
     <div class="box"><b>401</b>Về màn đăng nhập</div>
     <div class="box"><b>403 must_change_password</b>Mở trang đổi mật khẩu (<code>#/change-password</code>)</div>
     <div class="box"><b>400 query_syntax</b>Hiện thông báo + vị trí (Tìm rule, Forensic)</div>
     <div class="box"><b>Lỗi khác</b>Toast; lỗi khi nạp dữ liệu chung gom vào banner "Thử lại"</div>
+    <div class="box"><b>500 (D-281)</b>Thông báo kèm "Mã tra cứu: &lt;request_id&gt;" (header <code>X-Request-ID</code>); lỗi gốc nằm trong log JSON của itable-web và bảng <code>error_log</code>, tra lại ở <code>#/errors?q=&lt;mã&gt;</code>. Request bị trình duyệt huỷ không tính là lỗi.</div>
   </div>
 </main>
 </body>
