@@ -116,7 +116,7 @@ func (h *Handler) files(w http.ResponseWriter, r *http.Request) {
 // fileItems đọc một trang file.
 func (h *Handler) fileItems(ctx context.Context, cond string, args []any, pg server.Page) ([]fileItem, error) {
 	args = append(args, pg.Size, pg.Offset())
-	rows, err := h.Core.Pool.Query(ctx, `SELECT f.file_id, coalesce(nullif(s.dcim_name,''), nullif(f.header_hostname,''), ''), coalesce(host(f.server_ip),''),
+	rows, err := h.Core.Pool.Query(ctx, `SELECT f.file_id, coalesce(nullif(s.dcim_name,''), nullif(f.header_hostname,''), f.file_name, ''), coalesce(host(f.server_ip),''),
 		f.status, f.attempts, `+errExpr+`, coalesce(f.error, f.fail_reason)`+fileFrom+`WHERE `+cond+
 		fmt.Sprintf(` ORDER BY f.file_id LIMIT $%d OFFSET $%d`, len(args)-1, len(args)), args...)
 	if err != nil {

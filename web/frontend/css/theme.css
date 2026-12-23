@@ -1,0 +1,282 @@
+/* ==========================================================================
+   ItableV2 — giao diện dễ đọc (bản thử trên sandbox)
+   Nạp sau ui-kit.css: đổi token màu/chữ và khung (sidebar có chữ, topbar phẳng),
+   không đổi logic. Màu rực chỉ dành cho severity; mọi thứ khác dùng xám và xanh mực.
+   ========================================================================== */
+
+:root {
+  --font-sans: 'Be Vietnam Pro', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --bg: #EEF1F4;
+  --surface: #FFFFFF;
+  --surface-2: #F5F7F9;
+  --surface-hover: #F0F3F6;
+  --glass: #FFFFFF;
+  --rail-bg: #FFFFFF;
+
+  --text: #17202A;
+  --text-2: #36414E;
+  --muted: #5F6B78;
+
+  --border: #DCE1E6;
+  --border-strong: #C3CAD2;
+  --sheen: none;
+
+  --accent: #1E4A7A;
+  --accent-2: #1E4A7A;
+  --accent-hover: #163A61;
+  --accent-soft: #E6EEF7;
+  --accent-softer: #F1F5FA;
+  --accent-border: #B9CBE0;
+  --accent-fg: #FFFFFF;
+
+  --crit-bg: #FBE9EA; --crit-fg: #A3191F; --crit-bd: #F2C2C5; --crit-dot: #C62828;
+  --high-bg: #FDEEE6; --high-fg: #A63A0B; --high-bd: #F6CDB6; --high-dot: #E0571B;
+  --med-bg:  #FBF3E1; --med-fg:  #8A5A0B; --med-bd:  #EED9A8; --med-dot:  #C98A12;
+  --low-bg:  #E8F0F9; --low-fg:  #24588F; --low-bd:  #C3D6EC; --low-dot:  #3474B8;
+  --ok-bg:   #E6F4EC; --ok-fg:   #23683F; --ok-bd:   #BEDFCB; --ok-dot:   #2F855A;
+  --info-bg: #EEF1F4; --info-fg: #4B5563; --info-bd: #D7DCE2; --info-dot: #7A8593;
+
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-hover: none;
+  --shadow-float: 0 12px 32px -8px rgba(23, 32, 42, 0.22);
+
+  --sidebar-w: 232px;
+}
+
+html.dark {
+  --bg: #0F1419;
+  --surface: #161D24;
+  --surface-2: #1C252E;
+  --surface-hover: #212B35;
+  --glass: #161D24;
+  --rail-bg: #131920;
+
+  --text: #E5EAF0;
+  --text-2: #C2CBD5;
+  --muted: #8E9AA7;
+
+  --border: #26313C;
+  --border-strong: #35414E;
+
+  --accent: #8DB3E8;
+  --accent-2: #8DB3E8;
+  --accent-hover: #AECBF2;
+  --accent-soft: rgba(141, 179, 232, 0.14);
+  --accent-softer: rgba(141, 179, 232, 0.07);
+  --accent-border: rgba(141, 179, 232, 0.32);
+  --accent-fg: #0F1D2E;
+
+  --crit-bg: rgba(198, 40, 40, 0.22);  --crit-fg: #F7B4B6; --crit-bd: rgba(239, 83, 80, 0.45);  --crit-dot: #EF5350;
+  --high-bg: rgba(224, 87, 27, 0.18);  --high-fg: #F6B48E; --high-bd: rgba(224, 87, 27, 0.4);   --high-dot: #F07C42;
+  --med-bg:  rgba(201, 138, 18, 0.18); --med-fg:  #EBC77A; --med-bd:  rgba(201, 138, 18, 0.4);  --med-dot:  #E0A830;
+  --low-bg:  rgba(52, 116, 184, 0.2);  --low-fg:  #A9C8EA; --low-bd:  rgba(52, 116, 184, 0.45); --low-dot:  #5B96D6;
+  --ok-bg:   rgba(47, 133, 90, 0.2);   --ok-fg:   #9ED5B4; --ok-bd:   rgba(47, 133, 90, 0.45);  --ok-dot:   #48B07A;
+  --info-bg: rgba(122, 133, 147, 0.18);--info-fg: #C2CBD5; --info-bd: rgba(122, 133, 147, 0.35);--info-dot: #8E9AA7;
+
+  --shadow-float: 0 16px 40px -10px rgba(0, 0, 0, 0.6);
+}
+
+html { font-size: 16px; }
+body { font-size: 0.94rem; line-height: 1.5; }
+
+@layer components {
+  /* ---------- Khung: sidebar cố định có chữ ---------- */
+  .app-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--sidebar-w);
+    background: var(--rail-bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    z-index: 45;
+  }
+  .app-brand {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .app-brand-mark {
+    width: 30px; height: 30px;
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  .nav-group-title {
+    padding: 0 20px;
+    margin: 16px 0 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .rail-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    height: 38px;
+    padding: 0 12px;
+    margin: 1px 10px;
+    border-radius: 7px;
+    color: var(--text-2);
+    font-size: 0.92rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    position: relative;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .rail-item:hover { background: var(--surface-2); color: var(--text); transform: none; }
+  .rail-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; box-shadow: none; }
+  .rail-item.active::before {
+    content: "";
+    position: absolute;
+    left: -10px; top: 8px; bottom: 8px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--accent);
+  }
+  .nav-count {
+    margin-left: auto;
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-align: center;
+    background: var(--surface-2);
+    color: var(--text-2);
+    border: 1px solid var(--border);
+  }
+  .nav-count.alert { background: var(--crit-bg); color: var(--crit-fg); border-color: var(--crit-bd); }
+
+  .app-main { min-height: 100vh; padding-left: var(--sidebar-w); }
+
+  /* ---------- Topbar phẳng ---------- */
+  .app-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 28px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .batch-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .batch-picker:hover { border-color: var(--border-strong); background: var(--surface-2); }
+  .batch-picker .label { color: var(--muted); }
+  .batch-picker .value { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .app-content { max-width: 1480px; margin: 0 auto; padding: 24px 28px 48px; }
+  .app-content > main > section > h1:first-child,
+  .page-title { font-size: 1.5rem !important; font-weight: 650 !important; letter-spacing: -0.01em; }
+
+  /* ---------- Thẻ, nút, ô nhập phẳng ---------- */
+  .ui-card { border-radius: 10px; box-shadow: none; }
+  .ui-card-interactive:hover { transform: none; border-color: var(--border-strong); box-shadow: none; }
+  .ui-glass { background: var(--surface); border-radius: 10px; backdrop-filter: none; }
+
+  .ui-btn { border-radius: 7px; font-weight: 550; padding: 7px 13px; font-size: 0.88rem; }
+  .ui-btn:not(.ui-btn-primary):hover:not(:disabled) { transform: none; }
+  .ui-btn:active:not(:disabled) { transform: none; }
+  .ui-btn-primary { background: var(--accent); color: var(--accent-fg); box-shadow: none; border-color: var(--accent); }
+  .ui-btn-primary:hover:not(:disabled) { background: var(--accent-hover); filter: none; transform: none; box-shadow: none; }
+
+  .ui-input { border-radius: 7px; background: var(--surface); border-color: var(--border-strong); font-size: 0.9rem; }
+  .ui-input:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  .ui-badge { border-radius: 6px; padding: 2px 8px; font-size: 0.8rem; font-weight: 600; }
+
+  /* ---------- Bảng: tiêu đề chữ thường, dòng thoáng, vạch màu severity bên trái ---------- */
+  .data-grid thead th {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--muted);
+    padding: 10px 14px;
+    background: var(--surface-2);
+  }
+  .data-grid tbody td { padding: 11px 14px; font-size: 0.9rem; }
+  .data-grid tbody tr:hover td { background: var(--surface-hover); }
+  .data-grid tbody tr:has(.b-crit) td:first-child { box-shadow: inset 3px 0 0 var(--crit-dot); }
+  .data-grid tbody tr:has(.b-high) td:first-child { box-shadow: inset 3px 0 0 var(--high-dot); }
+  .data-grid tbody tr:has(.b-med) td:first-child  { box-shadow: inset 3px 0 0 var(--med-dot); }
+
+  .seg-tabs { border-radius: 8px; }
+  .seg-tab { border-radius: 6px; font-size: 0.86rem; padding: 6px 12px; }
+  .seg-tab.active { color: var(--accent); }
+
+  .query-bar { border-radius: 8px; }
+  .code-box { border-radius: 8px; }
+
+  /* Tooltip phẳng */
+  .tip-bubble { background: var(--text); color: var(--surface); border: none; backdrop-filter: none; border-radius: 6px; }
+
+  @media (max-width: 900px) {
+    :root { --sidebar-w: 64px; }
+    .app-sidebar .nav-text, .app-sidebar .nav-group-title, .app-sidebar .nav-count, .app-brand-text { display: none; }
+    .app-topbar, .app-content { padding-left: 16px; padding-right: 16px; }
+  }
+}
+
+@layer components {
+  /* ---------- Dải số liệu Tổng quan ---------- */
+  .stat-strip { display: flex; flex-wrap: wrap; align-items: stretch; padding: 4px; }
+  .stat-cell {
+    flex: 1 1 140px;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 14px 16px;
+    border-radius: 8px;
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    color: var(--text);
+  }
+  .stat-cell:hover { background: var(--surface-2); }
+  .stat-label { font-size: 0.84rem; color: var(--muted); }
+  .stat-value { font-size: 1.75rem; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .stat-value.sm { font-size: 1.35rem; }
+  .stat-cell.warn .stat-value { color: var(--med-fg); }
+  .stat-divider { width: 1px; margin: 12px 6px; background: var(--border); }
+  .section-title { font-size: 1rem; font-weight: 600; }
+}
+
+@layer components {
+  .stat-cell.selected { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+  .stat-cell.sev-Critical .stat-label::before, .stat-cell.sev-High .stat-label::before,
+  .stat-cell.sev-Medium .stat-label::before, .stat-cell.sev-Low .stat-label::before, .stat-cell.sev-Info .stat-label::before {
+    content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 7px; vertical-align: 1px;
+  }
+  .stat-cell.sev-Critical .stat-label::before { background: var(--crit-dot); }
+  .stat-cell.sev-High .stat-label::before { background: var(--high-dot); }
+  .stat-cell.sev-Medium .stat-label::before { background: var(--med-dot); }
+  .stat-cell.sev-Low .stat-label::before { background: var(--low-dot); }
+  .stat-cell.sev-Info .stat-label::before { background: var(--info-dot); }
+  /* Mã kỹ thuật trong bảng (policy, chain, fingerprint) nhỏ hơn chữ thường một chút */
+  .data-grid tbody td.font-mono, .data-grid tbody td .font-mono { font-size: 0.84rem; }
+}

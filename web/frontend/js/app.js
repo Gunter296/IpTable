@@ -69,12 +69,24 @@
       // hostOptions là danh sách host (tối đa 200) của đợt đang xem cho ô chọn host ở So sánh và Graph.
       const hostOptions = ref([]);
       let hostOptionsBatch = null;
-      const loadHostOptions = async () => {
-        if (hostOptionsBatch === currentBatchId.value) return;
-        hostOptionsBatch = currentBatchId.value;
-        if (!currentBatchId.value) { hostOptions.value = []; return; }
-        try { hostOptions.value = (await API.request('GET', '/api/hosts', { query: { batch: currentBatchId.value, page: 1, page_size: 200 } })).items; }
-        catch (_) { hostOptions.value = []; }
+      // loadHostOptions nạp toàn bộ host của đợt (API trả tối đa 200 mỗi trang); gọi trùng thì dùng chung một lượt nạp.
+      let hostOptionsLoad = null;
+      const loadHostOptions = () => {
+        const batch = currentBatchId.value;
+        if (hostOptionsBatch === batch) return hostOptionsLoad;
+        hostOptionsBatch = batch;
+        hostOptionsLoad = (async () => {
+          const all = [];
+          try {
+            for (let page = 1; batch; page++) {
+              const r = await API.request('GET', '/api/hosts', { query: { batch, page, page_size: 200 } });
+              all.push(...r.items);
+              if (!r.items.length || all.length >= r.total) break;
+            }
+            hostOptions.value = all;
+          } catch (_) { hostOptions.value = []; hostOptionsBatch = null; }
+        })();
+        return hostOptionsLoad;
       };
       const isLatestBatch = computed(() => !!currentBatch.value?.is_latest);
 
@@ -135,16 +147,16 @@
         }
         adminGroup.push({ id: 'risk-config', label: 'Cấu hình rủi ro', icon: 'sliders-horizontal' });
         if (isAdmin.value) {
-          adminGroup.push({ id: 'users', label: 'Tài khoản', icon: 'users' });
-          adminGroup.push({ id: 'audit', label: 'Audit', icon: 'file-clock' });
+          adminGroup.push({ id: 'users', label: 'Người dùng', icon: 'users' });
+          adminGroup.push({ id: 'audit', label: 'Nhật ký thao tác', icon: 'file-clock' });
         }
         return [
           {
             title: 'Chung',
             items: [
               { id: 'overview', label: 'Tổng quan', icon: 'layout-dashboard' },
-              { id: 'hosts', label: 'Danh sách host', icon: 'server' },
-              { id: 'findings', label: 'Findings', icon: 'shield-alert', badge: openFindingsCount.value },
+              { id: 'hosts', label: 'Host', icon: 'server' },
+              { id: 'findings', label: 'Findings', icon: 'shield-alert' },
               { id: 'anomaly', label: 'Anomaly', icon: 'git-branch' },
               { id: 'search', label: 'Tìm rule', icon: 'terminal' }
             ]
@@ -273,22 +285,25 @@
       const loadOverview = async () => {
         overview.value = await API.request('GET', `/api/batches/${currentBatchId.value}/summary`);
       };
+      // CHART_FONT là font chữ của biểu đồ, cùng font giao diện.
+      const CHART_FONT = "'Source Sans 3', system-ui, sans-serif";
       const overviewBandsChart = computed(() => {
         const sb = overview.value?.score_bands || { low: 0, medium: 0, high: 0, critical: 0 };
         const txt = dark.value ? '#CBD5E1' : '#334155';
         return {
           backgroundColor: 'transparent',
           tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-          grid: { left: 95, right: 28, top: 12, bottom: 24 },
+          textStyle: { fontFamily: CHART_FONT },
+          grid: { left: 70, right: 48, top: 12, bottom: 24 },
           xAxis: { type: 'value', axisLabel: { color: txt, fontSize: 11 }, splitLine: { lineStyle: { color: dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9' } } },
-          yAxis: { type: 'category', inverse: true, data: ['Critical (≥70)', 'High (40–69)', 'Medium (20–39)', 'Low (<20)'], axisLabel: { color: txt, fontSize: 11, fontWeight: 600 }, axisLine: { show: false }, axisTick: { show: false } },
+          yAxis: { type: 'category', inverse: true, data: ['Critical', 'High', 'Medium', 'Low'], axisLabel: { color: txt, fontSize: 12 }, axisLine: { show: false }, axisTick: { show: false } },
           series: [{
-            type: 'bar', barWidth: 20,
+            type: 'bar', barWidth: 18, label: { show: true, position: 'right', color: txt, fontSize: 12 },
             data: [
-              { value: sb.critical, itemStyle: { color: '#E11D48', borderRadius: [0, 7, 7, 0] } },
-              { value: sb.high, itemStyle: { color: '#F43F5E', borderRadius: [0, 7, 7, 0] } },
-              { value: sb.medium, itemStyle: { color: '#D97706', borderRadius: [0, 7, 7, 0] } },
-              { value: sb.low, itemStyle: { color: '#10B981', borderRadius: [0, 7, 7, 0] } }
+              { value: sb.critical, itemStyle: { color: '#C62828', borderRadius: [0, 4, 4, 0] } },
+              { value: sb.high, itemStyle: { color: '#E0571B', borderRadius: [0, 4, 4, 0] } },
+              { value: sb.medium, itemStyle: { color: '#C98A12', borderRadius: [0, 4, 4, 0] } },
+              { value: sb.low, itemStyle: { color: '#7A8593', borderRadius: [0, 4, 4, 0] } }
             ]
           }]
         };
@@ -299,13 +314,14 @@
         return {
           backgroundColor: 'transparent',
           tooltip: { trigger: 'axis' },
-          legend: { top: 0, right: 0, textStyle: { color: txt, fontSize: 11 } },
+          textStyle: { fontFamily: CHART_FONT },
+          legend: { top: 0, right: 0, textStyle: { color: txt, fontSize: 12 } },
           grid: { left: 42, right: 14, top: 32, bottom: 24 },
           xAxis: { type: 'category', data: tr.map(x => x.batch), axisLabel: { color: txt, fontSize: 11 }, axisLine: { show: false }, axisTick: { show: false } },
           yAxis: { type: 'value', axisLabel: { color: txt, fontSize: 11 }, splitLine: { lineStyle: { color: dark.value ? 'rgba(148,163,184,0.1)' : '#F1F5F9' } } },
           series: [
-            { name: 'Host Critical', type: 'line', smooth: true, data: tr.map(x => x.critical_hosts), itemStyle: { color: '#E11D48' }, areaStyle: { color: 'rgba(225,29,72,0.12)' } },
-            { name: 'Host High', type: 'line', smooth: true, data: tr.map(x => x.high_hosts), itemStyle: { color: '#D97706' }, areaStyle: { color: 'rgba(217,119,6,0.08)' } }
+            { name: 'Host Critical', type: 'line', data: tr.map(x => x.critical_hosts), itemStyle: { color: '#C62828' }, lineStyle: { width: 2 } },
+            { name: 'Host High', type: 'line', data: tr.map(x => x.high_hosts), itemStyle: { color: '#E0571B' }, lineStyle: { width: 2 } }
           ]
         };
       });
@@ -322,8 +338,6 @@
       const hostLabelOptions = computed(() => [...new Set(hostOptions.value.flatMap(h => h.labels || []))].sort());
       // hostsFiltered cho biết có bộ lọc nào đang bật (để hiện nút "Xoá lọc").
       const hostsFiltered = computed(() => !!(hostsState.q || hostsState.band || hostsState.group || hostsState.data));
-      // hostsRange là khoảng dòng đang hiển thị, ví dụ "1–15".
-      const hostsRange = computed(() => hostsState.total ? `${(hostsState.page - 1) * PAGE_SIZE + 1}–${(hostsState.page - 1) * PAGE_SIZE + hostsState.items.length}` : '0');
       // loadHosts nạp một trang host theo bộ lọc; fromRoute=true nhận band/group/data/q từ URL (vd. từ Tổng quan) và về trang 1.
       const loadHosts = async (fromRoute = false) => {
         if (fromRoute) {
@@ -362,27 +376,30 @@
       };
 
       /* ==================== 4. HOST DETAIL 9 TABS, DIFF, RULE DETAIL (Task 5) ==================== */
-      // HOST_TABS: 9 tab theo nhóm của D-198 [khoá, nhãn, các tab nguồn của API]; mỗi tab nguồn thành một khối bảng dọc.
-      const HOST_TABS = [
-        ['overview', 'Tổng quan', ['overview']],
-        ['rules', 'Rules', ['rules']],
-        ['network', 'Mạng', ['interfaces', 'routes', 'iprules', 'vrrp', 'sysctl']],
-        ['services', 'Dịch vụ', ['listen', 'flows', 'units']],
-        ['containers', 'Container', ['docker', 'exposure']],
-        ['access', 'Tài khoản & truy cập', ['users', 'groups', 'sudo', 'sshd', 'pam', 'ssh_keys']],
-        ['activity', 'Duy trì & hoạt động', ['persistence', 'cron', 'packages', 'processes', 'logins', 'recentfiles', 'hostitems']],
-        ['snapshots', 'Snapshots', ['snapshots']],
-        ['parselog', 'Parse log', ['parselog']]
+      // HOST_TAB_GROUPS: 5 nhóm, mỗi tab con là một tab nguồn của API (giữ deep-link #/host/<h>/<tab>).
+      const HOST_TAB_GROUPS = [
+        ['Overview & Firewall', [['overview', 'Overview'], ['rules', 'Rules'], ['exposure', 'Published ports'], ['snapshots', 'Snapshots'], ['parselog', 'Parse log']]],
+        ['Network & Connections', [['interfaces', 'Interfaces'], ['routes', 'Routes'], ['iprules', 'Policy routing'], ['listen', 'Listening ports'], ['flows', 'Connections'], ['vrrp', 'VRRP']]],
+        ['System & Services', [['sysctl', 'Sysctl'], ['units', 'Systemd'], ['docker', 'Containers'], ['processes', 'Processes'], ['packages', 'Packages']]],
+        ['Access & Security', [['users', 'Accounts'], ['groups', 'Groups'], ['sudo', 'Sudo'], ['pam', 'PAM'], ['sshd', 'SSHD & login.defs'], ['ssh_keys', 'SSH keys'], ['logins', 'Logins']]],
+        ['Persistence & Changes', [['persistence', 'Persistence'], ['cron', 'Cron'], ['recentfiles', 'Changed files'], ['hostitems', 'Other host items']]]
       ];
-      // HOST_TAB_ALIAS đổi đường dẫn tab chi tiết cũ (từng bảng riêng) sang tab nhóm chứa bảng đó.
-      const HOST_TAB_ALIAS = Object.fromEntries(HOST_TABS.flatMap(([key, , srcs]) => [[key, key], ...srcs.map(s => [s, key])]));
+      const HOST_TABS = HOST_TAB_GROUPS.flatMap(([, tabs]) => tabs.map(([key, label]) => [key, label, [key]]));
+      // HOST_TAB_ALIAS đổi đường dẫn tab gộp cũ sang tab con đầu tiên tương ứng.
+      const HOST_TAB_ALIAS = Object.fromEntries([...HOST_TABS.map(([k]) => [k, k]),
+        ['network', 'interfaces'], ['services', 'listen'], ['containers', 'docker'], ['access', 'users'], ['activity', 'persistence']]);
       // rowModal: hộp thoại xem đủ các trường của một dòng bảng inventory (giá trị dài như cmdline, args).
       const rowModal = reactive({ open: false, title: '', columns: [], row: [] });
+      // BLOCK_TEXT_COLS là cột của bảng inventory hiển thị chữ thường (còn lại là giá trị kỹ thuật, dùng font mono).
+      const BLOCK_TEXT_COLS = new Set(['Thuộc tính', 'Giá trị', 'Severity', 'Nhóm', 'Trạng thái', 'Mô tả', 'Ghi chú', 'Tên']);
+      const blockCellIsCode = (col) => !BLOCK_TEXT_COLS.has(col);
       const openRowModal = (blk, row) => Object.assign(rowModal, { open: true, title: blk.title, columns: blk.columns, row: row.slice(0, blk.columns.length) });
       const hostDetail = reactive({
         info: null, tab: 'overview', blocks: [], rules: [], ruleGroupFilter: '', revealed: {},
         ruleQ: '', ruleSeverity: '', ruleAction: '', rulePage: 1, blockQ: {}, blockPage: {}
       });
+      // activeHostGroup là nhóm chứa tab đang mở.
+      const activeHostGroup = computed(() => HOST_TAB_GROUPS.find(([, tabs]) => tabs.some(([k]) => k === hostDetail.tab)) || HOST_TAB_GROUPS[0]);
       // hostRulesFiltered lọc bảng rule theo nhóm, severity, action và từ khoá (chain/raw/policy).
       const hostRulesFiltered = computed(() => {
         const q = hostDetail.ruleQ.trim().toLowerCase();
@@ -746,18 +763,23 @@
         onlyHigh: false,
         onlyNat: false,
         neighborhood: { nodes: [], edges: [], truncated: false },
+        centerInfo: null,
         overview: { total_nodes: 0, nodes: [], edges: [] }
       });
       const loadGraph = async () => {
         if (route.query.host) graphState.host = route.query.host;
         if (route.query.tab) graphState.tab = route.query.tab;
-        loadHostOptions();
+        await loadHostOptions();
         if (graphState.tab === 'neighborhood') {
-          if (!graphState.host) graphState.host = await firstHostName();
+          loadAssets().catch(() => {});
+          if (!graphState.host) graphState.host = hostOptions.value[0]?.host || await firstHostName();
           if (!graphState.host) return;
           graphState.neighborhood = await API.request('GET', '/api/graph/neighborhood', {
             query: { host: graphState.host, depth: graphState.depth, only_high: graphState.onlyHigh, only_nat: graphState.onlyNat, batch: currentBatchId.value }
           });
+          // Số Critical/High của host trung tâm lấy từ danh sách host (nút graph không tách Critical).
+          const found = await API.request('GET', '/api/hosts', { query: { batch: currentBatchId.value, q: graphState.host, page: 1, page_size: 20 } });
+          graphState.centerInfo = found.items.find(h => h.host === graphState.host || h.ip === graphState.host) || null;
         } else {
           graphState.overview = await API.request('GET', '/api/graph/overview', { query: { batch: currentBatchId.value } });
         }
@@ -968,6 +990,55 @@
       // ERROR_SOURCE ánh xạ nguồn lỗi (error_log.source) sang nhãn tiếng Việt.
       const ERROR_SOURCE = { ingest_file: 'Nạp file', eval_queue: 'Đánh giá (engine)', worker: 'Worker / chốt đợt', web: 'Web' };
       const errorSourceLabel = (s) => ERROR_SOURCE[s] || s;
+      // STAGE_LABEL đổi mã bước lỗi (error_log.stage) sang lời dễ hiểu; mã nhóm dùng khi không có mã chi tiết.
+      const STAGE_LABEL = {
+        'scan': 'Quét đợt', 'scan.header': 'Đọc đầu file', 'scan.duplicate': 'Trùng server trong đợt',
+        'parse': 'Đọc file', 'parse.read': 'Mở file', 'parse.meta': 'Đọc thông tin máy', 'parse.classify': 'Chia mục trong file',
+        'parse.rulesets': 'Đọc bộ rule', 'parse.assemble': 'Ghép dữ liệu',
+        'load': 'Ghi vào DB', 'load.commit': 'Lưu vào DB', 'load.batch': 'Ghi đợt', 'load.collected_at': 'Kiểm tra giờ thu thập',
+        'load.server': 'Ghi server', 'load.warnings': 'Ghi cảnh báo', 'load.ingest_file': 'Cập nhật trạng thái file',
+        'load.enqueue_eval': 'Xếp lịch đánh giá', 'load.snapshot': 'Ghi snapshot', 'load.tier2': 'Ghi rule',
+        'load.manifest': 'Ghi danh sách mục', 'load.ruleset_meta': 'Ghi thông tin bộ rule', 'load.tier3': 'Ghi thông tin hệ thống',
+        'load.aux': 'Ghi dữ liệu phụ',
+        'engine': 'Engine', 'engine.args': 'Engine: tham số', 'engine.start': 'Engine: không chạy được', 'engine.timeout': 'Engine: quá thời gian',
+        'engine.output': 'Engine: kết quả hỏng', 'engine.db.open': 'Engine: kết nối DB', 'engine.config': 'Engine: đọc cấu hình rủi ro',
+        'engine.input': 'Engine: đọc dữ liệu host', 'engine.db.snapshot': 'Engine: đọc snapshot', 'engine.db.last_run': 'Engine: đọc lần chạy trước',
+        'engine.reuse.write': 'Engine: dùng lại kết quả cũ', 'engine.reuse.counts': 'Engine: dùng lại kết quả cũ',
+        'engine.evaluate': 'Engine: đánh giá', 'engine.reach': 'Engine: tính đường đi gói tin', 'engine.postprocess': 'Engine: tổng hợp',
+        'engine.edges': 'Engine: tính cạnh graph', 'engine.write': 'Engine: ghi kết quả',
+        'eval': 'Sau đánh giá', 'eval.reactivate': 'Mở lại host', 'eval.collection_failed': 'Ghi host thu thập lỗi',
+        'eval.config_version': 'Đọc phiên bản cấu hình', 'eval.done': 'Đánh dấu xong', 'eval.lifecycle.finding': 'Cập nhật vòng đời finding',
+        'eval.lifecycle.edge': 'Cập nhật cạnh graph', 'eval.incomplete': 'Ghi cảnh báo thiếu dữ liệu',
+        'batch.close': 'Chốt đợt', 'batch.close.image': 'Chốt đợt: lưu ảnh đợt', 'batch.close.absent': 'Chốt đợt: đánh dấu host vắng',
+        'batch.close.summary': 'Chốt đợt: tổng hợp', 'batch.close.score': 'Chốt đợt: chấm điểm host', 'batch.close.complete': 'Chốt đợt: hoàn tất',
+        'batch.maintenance': 'Dọn dẹp sau đợt',
+        'worker.crash': 'Worker dừng đột ngột', 'worker.memory': 'Worker vượt bộ nhớ', 'supervisor': 'Điều phối worker'
+      };
+      // stageLabel trả tên bước dễ hiểu; mã có tham số (vd parse.section:IPTABLES, engine.policy:SHADOWED, web:GET /api/x) ghép tên kèm tham số.
+      const stageLabel = (code) => {
+        if (!code) return '—';
+        if (STAGE_LABEL[code]) return STAGE_LABEL[code];
+        const [base, arg] = [code.split(':')[0], code.slice(code.indexOf(':') + 1)];
+        if (base === 'parse.section') return 'Đọc mục ' + arg;
+        if (base === 'parse.rulesets') return 'Đọc bộ rule ' + arg;
+        if (base === 'engine.policy') return 'Engine: chạy policy ' + arg;
+        if (base === 'web') return 'Trang web (' + arg + ')';
+        const prefix = Object.keys(STAGE_LABEL).filter(k => code.startsWith(k + '.')).sort((a, b) => b.length - a.length)[0];
+        return prefix ? STAGE_LABEL[prefix] : code;
+      };
+      // plainError bỏ tiền tố "[bước] Kiểu: " của chuỗi lỗi, thay bằng tên bước dễ hiểu; limit>0 thì cắt bớt.
+      const plainError = (text, limit = 0) => {
+        const m = /^\[([^\]]+)\]\s+[^:\s]+:\s*([\s\S]*)$/.exec(String(text || ''));
+        const out = m ? `${stageLabel(m[1])}: ${m[2]}` : String(text || '');
+        return limit && out.length > limit ? out.slice(0, limit) + '…' : out;
+      };
+      // INGEST_ERROR_LABEL đổi mã lý do lỗi của file nạp sang lời dễ hiểu.
+      const INGEST_ERROR_LABEL = {
+        header_missing: 'Thiếu thông tin đầu file', duplicate_server_in_batch: 'Trùng server trong đợt', batch_force_closed: 'Đợt bị đóng ngay',
+        permanent: 'Lỗi không thử lại', transient: 'Lỗi tạm, sẽ thử lại', failed: 'Lỗi', rejected_stale: 'Snapshot cũ hơn bản đã có',
+        collection_failed: 'Thu thập trên máy lỗi'
+      };
+      const ingestErrorLabel = (t) => INGEST_ERROR_LABEL[t] || t;
       // ERROR_FILTER_KEYS là các bộ lọc đọc được từ query của hash, để trang khác mở thẳng đúng lỗi (#/errors?batch=..).
       const ERROR_FILTER_KEYS = ['batch', 'source', 'stage', 'server', 'q', 'job_id'];
       const errorsState = reactive({ batch: '', source: '', stage: '', server: '', q: '', job_id: '', page: 1,
@@ -1000,6 +1071,8 @@
       const fileErrorsLink = (f) => '#/errors?source=ingest_file&job_id=' + String(f.id).replace(/^BF-/, '');
 
       // errorModal: hộp xem đủ một lỗi (bước, traceback/stack, stderr của engine, lệnh chạy) để sửa lỗi.
+      const peek = ref(null);
+      const expanded = ref(null);
       const errorModal = reactive({ open: false, loading: false, item: null });
       // openErrorModal tải GET /api/errors/{id} (id dạng ERR-<n> hoặc số) rồi mở hộp.
       const openErrorModal = async (id) => {
@@ -1032,6 +1105,9 @@
       // Tên hiển thị của nhóm policy (D-119).
       const RISK_GROUP_LABEL = { exposure: 'Exposure', chain_host: 'Chain/host', anomaly: 'Anomaly', ops: 'Vận hành' };
       const RISK_SEVERITIES = ['Critical', 'High', 'Medium', 'Low', 'Info'];
+      // RISK_THRESHOLD_LABEL là tên dễ hiểu của các ngưỡng trong cấu hình rủi ro (mã gốc hiện khi rê chuột).
+      const RISK_THRESHOLD_LABEL = { pub_wide_prefix: 'Prefix public coi là rộng', broad_prefix: 'Prefix coi là dải rộng',
+        broad_iprange: 'Số IP coi là dải rộng', max_ports_per_source: 'Số port tối đa mỗi nguồn', stale_snapshot_hours: 'Snapshot cũ sau (giờ)' };
       const riskCfg = reactive({ activeVersion: 0, activeMeta: null, activeContent: null, draft: null, form: null,
         showDiff: false, confirmApply: false, loadError: '', fieldError: null, busy: false });
       const cloneJSON = (o) => JSON.parse(JSON.stringify(o));
@@ -1170,6 +1246,28 @@
         'export_audit_csv', 'create_exception', 'revoke_exception', 'reveal_secret', 'forensic_trace', 'reanalyze_hosts',
         'graph_relayout', 'save_risk_draft', 'apply_risk_config', 'load_assets', 'upload_snapshots', 'force_close_batch',
         'requeue_files', 'ack_event', 'generate_collect_script', 'toggle_cleanup'];
+      // AUDIT_ACTION_LABEL là tên tiếng Việt của từng hành động audit; mã gốc vẫn hiện ở tooltip và trong CSV.
+      const AUDIT_ACTION_LABEL = {
+        login: 'Đăng nhập', logout: 'Đăng xuất', change_password: 'Đổi mật khẩu', create_user: 'Tạo tài khoản',
+        update_user: 'Sửa tài khoản', reset_password: 'Đặt lại mật khẩu', unlock_user: 'Mở khoá tài khoản',
+        export_audit_csv: 'Xuất CSV nhật ký', create_exception: 'Tạo ngoại lệ', revoke_exception: 'Thu hồi ngoại lệ',
+        reveal_secret: 'Xem giá trị bị che', forensic_trace: 'Chạy forensic', reanalyze_hosts: 'Phân tích lại host',
+        graph_relayout: 'Dựng lại graph', save_risk_draft: 'Lưu nháp cấu hình rủi ro', apply_risk_config: 'Áp dụng cấu hình rủi ro',
+        load_assets: 'Nạp danh bạ IP', upload_snapshots: 'Tải lên snapshot', force_close_batch: 'Đóng đợt',
+        requeue_files: 'Nạp lại file', ack_event: 'Xác nhận sự kiện', generate_collect_script: 'Tạo lệnh thu thập',
+        toggle_cleanup: 'Bật/tắt dọn dữ liệu'
+      };
+      // auditActionLabel đổi mã hành động sang tên dễ đọc, mã lạ thì giữ nguyên.
+      const auditActionLabel = (code) => AUDIT_ACTION_LABEL[code] || code;
+      // shortUserAgent rút chuỗi User-Agent dài thành "Trình duyệt bản, hệ điều hành".
+      const shortUserAgent = (ua) => {
+        if (!ua) return '—';
+        const m = ua.match(/(Edg|OPR|Firefox|HeadlessChrome|Chrome|Safari)\/(\d+)/);
+        const names = { Edg: 'Edge', OPR: 'Opera', HeadlessChrome: 'Chrome (headless)' };
+        const os = /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : '';
+        if (!m) return ua.split(' ')[0];
+        return (names[m[1]] || m[1]) + ' ' + m[2] + (os ? ', ' + os : '');
+      };
       const AUDIT_FILTERS = ['actor', 'action', 'result', 'object', 'from', 'to'];
       const auditState = reactive({ items: [], total: 0, page: 1, actor: '', action: '', result: '', object: '', from: '', to: '', loading: false, error: '' });
       // auditFilter gom các bộ lọc đang có giá trị (dùng chung cho danh sách và xuất CSV).
@@ -1299,8 +1397,8 @@
         toasts, notify, copyText, unackedEventsCount, pageError, loadCurrentPage,
         loginForm, doLogin, doLogout, pwForm, changeMyPassword, accountState, loadAccount, ROLE_LABELS,
         overview, overviewBandsChart, overviewTrendChart,
-        hostsState, hostLabelOptions, hostsFiltered, hostsRange, applyHostFilter, clearHostFilter, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
-        HOST_TABS, rowModal, openRowModal, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
+        hostsState, hostLabelOptions, hostsFiltered, applyHostFilter, clearHostFilter, loadHosts, toggleSelectAllHosts, reanalyzeSelectedHosts,
+        HOST_TAB_GROUPS, activeHostGroup, HOST_TABS, rowModal, openRowModal, blockCellIsCode, hostDetail, hostRulesFiltered, hostRuleActions, blockRowsFiltered, loadHostDetail, reanalyzeSingleHost, revealCell,
         diffState, loadDiff, diffTotals, ruleDetail, fmtBytes,
         PAGE_SIZE, pageOf, excPage, confirmDlg, answerConfirm,
         findState, catalogByGroup, loadFindings, activeFinding, findingCounts, hoverFinding,
@@ -1312,11 +1410,11 @@
         graphState, expandGraphNode, relayoutOverview,
         ingestState, loadIngest, loadIngestDebounced, selectIngestBatch, ingestStatusOptions, ingestStatusLabel, onFolderSelect, assetsState, onAssetsSelect, forceCloseBatch, selectAllRequeueable, requeueSelected, genCollectScript,
         opsState, ackEvent, isAckable, diskPct, toggleEventDetail, toggleCleanup,
-        errorsState, loadErrors, applyErrorFilter, filterErrorStage, clearErrorFilter, errorSourceLabel, ERROR_SOURCE, fileErrorsLink,
-        errorModal, openErrorModal, ERROR_DETAIL_BLOCKS, errorDetailRest, errorBlockText, copyErrorReport,
-        riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines, riskDirty, riskChanged, riskFieldErr, resetRiskForm, riskGroupLabel, loadRiskConfig, RISK_SEVERITIES,
+        errorsState, loadErrors, applyErrorFilter, filterErrorStage, clearErrorFilter, errorSourceLabel, ERROR_SOURCE, fileErrorsLink, stageLabel, plainError, ingestErrorLabel,
+        peek, expanded, errorModal, openErrorModal, ERROR_DETAIL_BLOCKS, errorDetailRest, errorBlockText, copyErrorReport,
+        riskCfg, saveRiskDraft, applyRiskConfig, riskDiffLines, riskDirty, riskChanged, riskFieldErr, resetRiskForm, riskGroupLabel, loadRiskConfig, RISK_SEVERITIES, RISK_THRESHOLD_LABEL,
         usersState, isLastAdmin, createUser, updateUserRole, toggleLockUser, resetUserPw, closeOneTimePw,
-        auditState, AUDIT_ACTIONS, loadAudit, applyAuditFilter, clearAuditFilter, exportAuditCSV
+        auditState, AUDIT_ACTIONS, auditActionLabel, shortUserAgent, loadAudit, applyAuditFilter, clearAuditFilter, exportAuditCSV
       };
     }
   }).mount('#app');

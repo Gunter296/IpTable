@@ -135,12 +135,12 @@ window.FWA_COMPONENTS = (function () {
       return { totalPages, from, to };
     },
     template: `
-      <div class="px-4 py-2.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span class="text-[var(--muted)] tabular-nums">Hiển thị <strong>{{ from }}–{{ to }}</strong> / <strong>{{ total }}</strong> bản ghi</span>
+      <div class="px-4 py-2.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span class="text-[var(--muted)] tabular-nums">{{ from.toLocaleString('vi') }}–{{ to.toLocaleString('vi') }} trên {{ total.toLocaleString('vi') }}</span>
         <div class="flex items-center gap-1.5">
-          <button class="ui-btn !py-1 !px-2.5" :disabled="page <= 1" @click="$emit('update:page', page - 1)">← Trước</button>
-          <span class="px-2 font-mono font-semibold tabular-nums">Trang {{ page }} / {{ totalPages }}</span>
-          <button class="ui-btn !py-1 !px-2.5" :disabled="page >= totalPages" @click="$emit('update:page', page + 1)">Sau →</button>
+          <button class="ui-btn !py-1 !px-2.5" :disabled="page <= 1" @click="$emit('update:page', page - 1)" aria-label="Trang trước"><app-icon name="chevron-left" :size="15"></app-icon></button>
+          <span class="px-2 tabular-nums">Trang {{ page.toLocaleString('vi') }} / {{ totalPages.toLocaleString('vi') }}</span>
+          <button class="ui-btn !py-1 !px-2.5" :disabled="page >= totalPages" @click="$emit('update:page', page + 1)" aria-label="Trang sau"><app-icon name="chevron-right" :size="15"></app-icon></button>
         </div>
       </div>
     `
@@ -170,24 +170,24 @@ window.FWA_COMPONENTS = (function () {
             @input="$emit('update:modelValue', $event.target.value)"
             :placeholder="placeholder"
             spellcheck="false"
-            class="flex-1 bg-transparent border-0 outline-none font-mono text-xs sm:text-sm text-[var(--text)]">
-          <button v-if="modelValue" type="button" @click="$emit('update:modelValue', ''); $emit('submit')" class="ui-btn !py-1 !px-2 text-xs">Xóa</button>
+            class="flex-1 bg-transparent border-0 outline-none font-mono text-sm text-[var(--text)]">
+          <button v-if="modelValue" type="button" @click="$emit('update:modelValue', ''); $emit('submit')" class="ui-btn !py-1 !px-2 text-sm">Xoá</button>
           <button type="submit" class="ui-btn ui-btn-primary !py-1.5">{{ buttonText }}</button>
         </form>
 
         <!-- Highlighted Token Preview / Exact Error Character Underline (Review Focus 3!) -->
-        <div v-if="modelValue" class="px-3 py-1.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] font-mono text-xs flex flex-wrap items-center gap-2">
-          <span class="text-[10px] uppercase font-sans font-bold text-[var(--muted)]">{{ error ? 'Vị trí lỗi:' : 'Cú pháp:' }}</span>
+        <div v-if="modelValue && error" class="px-3 py-1.5 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] font-mono text-xs flex flex-wrap items-center gap-2">
+          <span class="text-sm font-sans text-[var(--muted)]">Vị trí lỗi:</span>
           <span v-html="previewHtml" class="break-all"></span>
         </div>
 
-        <div v-if="error" class="px-3 py-2 rounded-xl b-high text-xs flex items-center gap-2">
+        <div v-if="error" class="px-3 py-2 rounded-lg b-high text-sm flex items-center gap-2">
           <app-icon name="alert-circle" :size="14"></app-icon>
           <span><strong>Lỗi cú pháp<template v-if="error.pos !== null && error.pos !== undefined"> (ký tự {{ error.pos + 1 }})</template>:</strong> {{ error.message }}</span>
         </div>
 
         <div v-if="presets.length" class="flex flex-wrap items-center gap-1.5">
-          <span class="text-[11px] text-[var(--muted)] mr-1">Gợi ý nhanh:</span>
+          <span class="text-sm text-[var(--muted)] mr-1">Mẫu:</span>
           <button
             v-for="p in presets"
             :key="p"
@@ -220,9 +220,9 @@ window.FWA_COMPONENTS = (function () {
     },
     template: `
       <div class="space-y-2.5">
-        <div class="flex items-center justify-between text-xs">
-          <span class="font-bold">Lịch sử 8 đợt gần nhất</span>
-          <div class="flex items-center gap-2 text-[10px] text-[var(--muted)]">
+        <div class="flex items-center justify-between text-sm">
+          <span class="font-semibold">8 đợt gần nhất</span>
+          <div class="flex items-center gap-3 text-sm text-[var(--muted)]">
             <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-rose-500"></span>Mở</span>
             <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-emerald-500/50"></span>Đóng</span>
             <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-amber-500"></span>Ngoại lệ</span>
@@ -232,16 +232,16 @@ window.FWA_COMPONENTS = (function () {
           <div
             v-for="(c, idx) in cells.slice(0, 8)"
             :key="idx"
-            class="h-7 rounded-lg flex items-center justify-center text-[10px] font-mono font-bold transition hover:scale-105"
+            class="h-8 rounded-md flex items-center justify-center text-xs tabular-nums font-medium"
             :class="cellClass(c)"
             :title="batchLabels[idx] + ': ' + cellTitle(c)">
             {{ batchLabels[idx] }}
           </div>
         </div>
-        <ul v-if="events && events.length" class="space-y-1 text-xs text-[var(--muted)] pt-1">
+        <ul v-if="events && events.length" class="space-y-1 text-sm text-[var(--muted)] pt-1">
           <li v-for="(ev, i) in events.slice(0, 3)" :key="i" class="flex items-start gap-2">
-            <span class="font-mono text-[11px] text-[var(--text-2)] shrink-0">{{ ev.at }}</span>
-            <span>— {{ ev.text }}</span>
+            <span class="tabular-nums text-[var(--text-2)] shrink-0">{{ ev.at }}</span>
+            <span>{{ ev.text }}</span>
           </li>
         </ul>
       </div>
@@ -249,19 +249,22 @@ window.FWA_COMPONENTS = (function () {
   };
 
   /* ---------- 9. EvidenceView (D-111: Auto-renders by keys in `data`) ---------- */
+  // EVIDENCE_ROLE là nhãn tiếng Việt của vai trò bằng chứng; vai trò lạ giữ nguyên mã.
+  const EVIDENCE_ROLE = { primary_cover: 'Rule che', covered_rule: 'Rule bị che', address: 'Địa chỉ', port: 'Cổng', rule: 'Rule' };
   const EvidenceView = {
     components: { StatusPill },
     props: { items: { type: Array, default: () => [] } },
+    setup() { return { EVIDENCE_ROLE }; },
     template: `
       <div class="space-y-3.5">
-        <div v-for="(ev, idx) in items" :key="idx" class="p-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)]/60 space-y-2.5">
+        <div v-for="(ev, idx) in items" :key="idx" class="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold">{{ ev.label }}</span>
-            <span class="ui-badge b-info font-mono !text-[10px]">{{ ev.role }}</span>
+            <span class="text-sm font-medium font-mono break-all">{{ ev.label }}</span>
+            <span class="ui-badge b-info shrink-0">{{ EVIDENCE_ROLE[ev.role] || ev.role }}</span>
           </div>
 
           <!-- 1) data.step -> Step list -->
-          <ol v-if="ev.data && ev.data.step" class="relative border-l-2 border-[var(--border-strong)] ml-2 pl-4 space-y-2">
+          <ol v-if="ev.data && Array.isArray(ev.data.step)" class="relative border-l-2 border-[var(--border-strong)] ml-2 pl-4 space-y-2">
             <li v-for="(st, sIdx) in ev.data.step" :key="sIdx" class="relative">
               <span class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-[var(--accent)]"></span>
               <div class="flex items-center gap-1.5 mb-0.5">
@@ -271,6 +274,9 @@ window.FWA_COMPONENTS = (function () {
               <div class="code-box !py-1.5 !px-2.5 !text-[11px]">{{ st.raw }}</div>
             </li>
           </ol>
+
+          <!-- 1b) data.step là số: vị trí của rule trong chain (vd rule che ở SHADOWED) -->
+          <div v-else-if="ev.data && typeof ev.data.step === 'number'" class="text-sm text-[var(--muted)]">Rule thứ {{ ev.data.step }} trong chain</div>
 
           <!-- 2) data.side -> Left/Right comparison -->
           <div v-else-if="ev.data && ev.data.side" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -307,7 +313,7 @@ window.FWA_COMPONENTS = (function () {
           <!-- 5) data.key -> Key-value pairs -->
           <dl v-else-if="ev.data && ev.data.key" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <div v-for="(val, k) in ev.data.key" :key="k" class="p-2 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-              <dt class="text-[10px] uppercase font-mono text-[var(--muted)]">{{ k }}</dt>
+              <dt class="text-sm text-[var(--muted)]">{{ k }}</dt>
               <dd class="font-mono font-semibold mt-0.5 break-all">{{ val }}</dd>
             </div>
           </dl>
@@ -470,643 +476,333 @@ window.FWA_COMPONENTS = (function () {
     }
   };
 
-  /* ---------- 12. NeighborhoodGraph (Task 9: Cytoscape.js + test3.1 controls) ---------- */
+  /* ---------- 12. NeighborhoodGraph: luồng 3 cột cố định (nguồn đã gộp → host → cổng đích) ---------- */
+  const SEV_RANK = { Critical: 4, High: 3, Medium: 2, Low: 1 };
+  // sevColor đổi severity của cạnh sang màu: đỏ = Critical/High, cam = Medium, xám xanh = bình thường.
+  const sevColor = (s) => SEV_RANK[s] >= 3 ? '#C62828' : s === 'Medium' ? '#D9760B' : '#7C9AA0';
+  // worst trả severity nặng nhất của một tập cạnh.
+  const worst = (edges) => edges.reduce((w, e) => (SEV_RANK[e.severity] || 0) > (SEV_RANK[w] || 0) ? e.severity : w, '');
+  // net16 gộp địa chỉ IPv4 theo /16; dải rộng hơn /16 giữ nguyên.
+  const net16 = (cidr) => {
+    const [ip, len] = String(cidr).split('/');
+    const p = ip.split('.');
+    if (p.length !== 4 || (len !== undefined && Number(len) < 16)) return cidr;
+    return `${p[0]}.${p[1]}.0.0/16`;
+  };
+  // ipNum đổi IPv4 sang số để so khớp danh bạ với dải mạng.
+  const ipNum = (ip) => ip.split('.').reduce((a, x) => a * 256 + Number(x), 0);
+  // serviceOf tìm tên service của một IP hoặc dải theo danh bạ /api/assets.
+  const serviceOf = (cidr, assets) => {
+    const [ip, len = '32'] = String(cidr).split('/');
+    const size = 2 ** (32 - Number(len)), base = Math.floor(ipNum(ip) / size) * size;
+    const names = new Set((assets || []).filter(a => { const n = ipNum(a.ip); return n >= base && n < base + size; }).map(a => a.service_name || a.service_code));
+    return names.size === 1 ? [...names][0] : names.size ? 'Multiple services' : 'Not in directory';
+  };
+
   const NeighborhoodGraph = {
     components: { AppIcon, SeverityPill },
     props: {
-      nodes: { type: Array, default: () => [] },
-      edges: { type: Array, default: () => [] },
-      truncated: { type: Boolean, default: false },
-      hostList: { type: Array, default: () => [] },
-      centerHost: { type: String, default: 'ctl-hn-01' },
-      depth: { type: Number, default: 1 },
-      onlyHigh: Boolean,
-      onlyNat: Boolean,
-      dark: Boolean
+      nodes: { type: Array, default: () => [] }, edges: { type: Array, default: () => [] },
+      truncated: Boolean, hostList: { type: Array, default: () => [] }, assets: { type: Array, default: () => [] },
+      centerInfo: { type: Object, default: null }, centerHost: { type: String, default: '' },
+      depth: { type: Number, default: 1 }, onlyHigh: Boolean, onlyNat: Boolean, dark: Boolean
     },
-    emits: ['update:centerHost', 'update:depth', 'update:onlyHigh', 'update:onlyNat', 'open-host', 'expand-node'],
-    setup(props, { emit }) {
-      const cyRef = ref(null);
-      const layoutName = ref('circle');
-      const hovered = ref(null);
-      const pinned = ref(null);
-      const activeInspector = computed(() => hovered.value || pinned.value);
-      let cy = null;
-
-      // hostName lấy tên host từ nhãn nút ("tên\nIP"); nút dải mạng trả về id.
-      const hostName = (d) => d.kind === 'host' ? String(d.label || d.id).split('\n')[0] : d.id;
-      // isCenter cho biết nút là host trung tâm (centerHost có thể là tên hoặc IP).
-      const isCenter = (d) => d.kind === 'host' && (d.ip === props.centerHost || hostName(d) === props.centerHost);
-      // centerValue chuẩn hoá centerHost về tên host trong danh sách để ô chọn luôn khớp một option.
-      const centerValue = computed(() => {
-        const h = props.hostList.find(x => x.host === props.centerHost || x.ip === props.centerHost);
-        return h ? h.host : props.centerHost;
-      });
-      // hostChoices là danh sách host cho ô chọn; thêm host hiện tại nếu nằm ngoài 200 host đầu.
-      const hostChoices = computed(() => props.hostList.some(h => h.host === centerValue.value) || !centerValue.value
+    emits: ['update:centerHost', 'update:depth', 'update:onlyHigh', 'update:onlyNat', 'open-host'],
+    setup(props) {
+      const groupBy = ref('net');
+      const opened = ref(null);
+      const picked = ref(null); // { type: 'group'|'member'|'port', key }
+      const name = (n) => n ? String(n.label || n.id).split('\n')[0] : '';
+      const center = computed(() => props.nodes.find(n => n.kind === 'host' && (n.ip === props.centerHost || name(n) === props.centerHost)) || null);
+      const centerValue = computed(() => center.value ? name(center.value) : props.centerHost);
+      const hostChoices = computed(() => !centerValue.value || props.hostList.some(h => h.host === centerValue.value)
         ? props.hostList : [{ host: centerValue.value }, ...props.hostList]);
+      const nodeById = computed(() => new Map(props.nodes.map(n => [n.id, n])));
+      const inbound = computed(() => center.value ? props.edges.filter(e => e.target === center.value.id) : []);
+      const outbound = computed(() => center.value ? props.edges.filter(e => e.source === center.value.id) : []);
+      const further = computed(() => props.edges.length - inbound.value.length - outbound.value.length);
 
-      const buildStyle = () => {
-        const txt = props.dark ? '#F1F5F9' : '#0F172A';
-        const bgLbl = props.dark ? '#121826' : '#FFFFFF';
-        return [
-          {
-            selector: 'node[kind = "host"]',
-            style: {
-              'shape': 'ellipse',
-              'background-color': ele => ele.data('high') > 0 ? '#E11D48' : (props.dark ? '#38BDF8' : '#4F46E5'),
-              'width': ele => 36 + Math.min(24, ele.data('high') * 5),
-              'height': ele => 36 + Math.min(24, ele.data('high') * 5),
-              'label': 'data(label)',
-              'color': txt, 'font-family': 'Plus Jakarta Sans, sans-serif', 'font-size': 11, 'font-weight': 600,
-              'text-valign': 'bottom', 'text-margin-y': 7, 'text-wrap': 'wrap',
-              'border-width': 3, 'border-color': bgLbl
-            }
-          },
-          // Host trung tâm: viền accent dày để nhận ra điểm bắt đầu của lân cận (D-206).
-          { selector: 'node.center', style: { 'border-width': 5, 'border-color': props.dark ? '#38BDF8' : '#4F46E5' } },
-          {
-            // Task 9: Network range node (`kind: range`) drawn as gray rectangle!
-            selector: 'node[kind = "range"]',
-            style: {
-              'shape': 'round-rectangle',
-              'background-color': props.dark ? '#475569' : '#94A3B8',
-              'width': 78, 'height': 34,
-              'label': 'data(label)',
-              'color': txt, 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 600,
-              'text-valign': 'bottom', 'text-margin-y': 6, 'text-wrap': 'wrap',
-              'border-width': 2, 'border-color': bgLbl
-            }
-          },
-          {
-            selector: 'edge',
-            style: {
-              'width': ele => ['Critical', 'High'].includes(ele.data('severity')) ? 2.8 : 1.8,
-              'line-color': ele => ['Critical', 'High'].includes(ele.data('severity')) ? '#E11D48' : ele.data('severity') === 'Medium' ? '#D97706' : (props.dark ? '#64748B' : '#94A3B8'),
-              'target-arrow-color': ele => ['Critical', 'High'].includes(ele.data('severity')) ? '#E11D48' : ele.data('severity') === 'Medium' ? '#D97706' : (props.dark ? '#64748B' : '#94A3B8'),
-              'target-arrow-shape': 'triangle',
-              'curve-style': 'bezier',
-              'label': 'data(label)',
-              'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'color': txt,
-              'text-background-color': bgLbl, 'text-background-opacity': 0.88, 'text-background-padding': 3,
-              'line-style': ele => ele.data('nat') ? 'dashed' : 'solid'
-            }
-          },
-          { selector: '.faded', style: { 'opacity': 0.24 } },
-          { selector: '.highlighted', style: { 'border-width': 4, 'border-color': '#38BDF8' } }
-        ];
+      // collect gom cạnh theo khoá và sắp theo severity rồi số cạnh.
+      const collect = (edges, keyOf) => {
+        const map = new Map();
+        edges.forEach(e => { const k = keyOf(e); if (!map.has(k)) map.set(k, []); map.get(k).push(e); });
+        return [...map].map(([key, list]) => ({
+          key, edges: list, sev: worst(list), nat: list.some(e => e.nat),
+          members: [...new Set(list.map(e => e.source))], ports: [...new Set(list.map(e => e.label))]
+        })).sort((a, b) => (SEV_RANK[b.sev] || 0) - (SEV_RANK[a.sev] || 0) || b.edges.length - a.edges.length);
       };
+      const groups = computed(() => collect(inbound.value, e => {
+        const n = nodeById.value.get(e.source), cidr = n && n.kind === 'host' ? n.ip : e.source;
+        return groupBy.value === 'net' ? net16(cidr) : serviceOf(cidr, props.assets);
+      }));
+      const MAX_PORTS = 14;
+      const allPorts = computed(() => [
+        ...collect(inbound.value, e => e.label),
+        ...collect(outbound.value, e => '→ ' + name(nodeById.value.get(e.target)) + ' ' + e.label)
+      ]);
+      const ports = computed(() => {
+        const top = allPorts.value.slice(0, MAX_PORTS), rest = allPorts.value.slice(MAX_PORTS);
+        if (rest.length) {
+          const edges = rest.flatMap(p => p.edges);
+          top.push({ key: `Other ports (${rest.length})`, edges, sev: worst(edges), nat: edges.some(e => e.nat), rest: rest.map(p => p.key) });
+        }
+        return top;
+      });
 
-      const mountCy = () => {
-        if (!cyRef.value || !window.cytoscape) return;
-        if (cy) cy.destroy();
-        const elements = [
-          ...props.nodes.map(n => ({ data: { ...n }, classes: isCenter(n) ? 'center' : '' })),
-          ...props.edges.map(e => ({ data: { ...e } }))
-        ];
-        cy = window.cytoscape({
-          container: cyRef.value,
-          elements,
-          style: buildStyle(),
-          layout: { name: layoutName.value, padding: 60, animate: true, animationDuration: 320 }
-        });
-
-        let lastTapTime = 0;
-        let lastTapId = null;
-
-        cy.on('mouseover', 'node', (evt) => {
-          const n = evt.target;
-          cy.elements().addClass('faded');
-          n.closedNeighborhood().removeClass('faded');
-          n.addClass('highlighted');
-          hovered.value = { kind: 'node', data: n.data() };
-        });
-        cy.on('mouseout', 'node', () => { cy.elements().removeClass('faded highlighted'); hovered.value = null; });
-
-        cy.on('mouseover', 'edge', (evt) => {
-          const e = evt.target;
-          cy.elements().addClass('faded');
-          e.connectedNodes().union(e).removeClass('faded');
-          hovered.value = { kind: 'edge', data: e.data() };
-        });
-        cy.on('mouseout', 'edge', () => { cy.elements().removeClass('faded highlighted'); hovered.value = null; });
-
-        cy.on('tap', 'node', (evt) => {
-          const d = evt.target.data();
-          const now = Date.now();
-          // Double-click expands +1 depth!
-          if (lastTapId === d.id && now - lastTapTime < 350) {
-            emit('expand-node', d.id);
-          } else {
-            pinned.value = { kind: 'node', data: d };
-          }
-          lastTapId = d.id;
-          lastTapTime = now;
-        });
-        cy.on('tap', (evt) => { if (evt.target === cy) pinned.value = null; });
-      };
-
-      const runLayout = (name) => {
-        if (name) layoutName.value = name;
-        if (cy) cy.layout({ name: layoutName.value, padding: 60, animate: true, animationDuration: 340 }).run();
-      };
-      const zoomBy = (f) => cy && cy.zoom({ level: cy.zoom() * f, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
-      const fitGraph = () => cy && cy.fit(undefined, 54);
-
-      onMounted(() => nextTick(mountCy));
-      watch(() => [props.nodes, props.edges, props.dark, props.centerHost], () => nextTick(mountCy), { deep: true });
-      onUnmounted(() => cy && cy.destroy());
-
-      return { cyRef, layoutName, pinned, activeInspector, runLayout, zoomBy, fitGraph, hostName, centerValue, hostChoices };
+      // rows là cột trái: nhóm, và các địa chỉ con khi nhóm đang mở.
+      const rows = computed(() => groups.value.flatMap(g => {
+        const head = { type: 'group', key: g.key, g, edges: g.edges, sev: g.sev };
+        if (opened.value !== g.key) return [head];
+        return [head, ...collect(g.edges, e => e.source).map(m => ({ type: 'member', key: m.key, g: m, edges: m.edges, sev: m.sev }))];
+      }));
+      const ROW = 54;
+      const height = computed(() => Math.max(560, Math.max(rows.value.length, ports.value.length) * ROW + 20));
+      const centerY = computed(() => Math.min(height.value / 2, 300));
+      // links nối mỗi dòng trái vào host và host sang mỗi cổng đích.
+      const links = computed(() => {
+        const curve = (x1, y1, x2, y2) => `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
+        const left = rows.value.map((r, i) => opened.value === r.key && r.type === 'group' ? null : {
+          d: curve(290, i * ROW + 32, 400, centerY.value), color: sevColor(r.sev), nat: r.edges.some(e => e.nat),
+          on: picked.value && picked.value.key === r.key, w: 1.2 + Math.min(4, Math.log2(r.edges.length + 1) / 1.6)
+        }).filter(Boolean);
+        const right = ports.value.map((p, i) => ({
+          d: curve(600, centerY.value, 710, i * ROW + 32), color: sevColor(p.sev), nat: p.nat,
+          on: picked.value && picked.value.key === p.key, w: 1.2 + Math.min(4, Math.log2(p.edges.length + 1) / 1.6)
+        }));
+        return [...left, ...right];
+      });
+      const selected = computed(() => {
+        const p = picked.value;
+        if (!p) return null;
+        const list = p.type === 'port' ? ports.value : rows.value;
+        const hit = list.find(x => x.key === p.key);
+        if (!hit) return null;
+        const edges = hit.edges;
+        return { type: p.type, key: p.key, sev: worst(edges), edges,
+          sources: [...new Set(edges.map(e => e.source))], ports: [...new Set(edges.map(e => e.label))] };
+      });
+      const pickRow = (r) => { picked.value = { type: r.type, key: r.key }; if (r.type === 'group') opened.value = opened.value === r.key ? null : r.key; };
+      const reset = () => { picked.value = null; opened.value = null; };
+      watch(() => [props.nodes, groupBy.value], reset);
+      return { groupBy, opened, picked, center, centerValue, hostChoices, rows, ports, links, height, centerY, ROW, further, inbound, selected, pickRow, reset, sevColor, name };
     },
     template: `
-      <div class="canvas-stage">
-        <!-- Review Focus 4: Truncated > 2,000 nodes warning banner -->
-        <div v-if="truncated" class="absolute top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-2.5 rounded-2xl b-med shadow-lg flex items-center gap-2 text-xs font-bold">
-          <app-icon name="alert-triangle" :size="16"></app-icon>
-          <span>Đồ thị vượt trần 2.000 nút (truncated) — Vui lòng thu hẹp bộ lọc hoặc giảm độ sâu!</span>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <aside class="lg:col-span-2 ui-card p-4 space-y-4 text-sm">
+          <label class="block space-y-1"><span class="text-[var(--muted)]">Center host</span>
+            <select :value="centerValue" @change="$emit('update:centerHost', $event.target.value)" class="ui-input w-full">
+              <option v-for="h in hostChoices" :key="h.host" :value="h.host">{{ h.host }}</option>
+            </select></label>
+          <label class="block space-y-1"><span class="text-[var(--muted)]">Depth</span>
+            <select :value="depth" @change="$emit('update:depth', Number($event.target.value))" class="ui-input w-full">
+              <option v-for="d in [1,2,3,4,5,6]" :key="d" :value="d">{{ d }}</option>
+            </select></label>
+          <label class="flex items-center gap-2"><input type="checkbox" :checked="onlyHigh" @change="$emit('update:onlyHigh', !onlyHigh)"> High and Critical only</label>
+          <label class="flex items-center gap-2"><input type="checkbox" :checked="onlyNat" @change="$emit('update:onlyNat', !onlyNat)"> DNAT only</label>
+          <div class="space-y-1"><div class="text-[var(--muted)]">Group sources by</div>
+            <div class="seg-tabs"><button class="seg-tab" :class="{ active: groupBy === 'net' }" @click="groupBy = 'net'">/16 network</button>
+              <button class="seg-tab" :class="{ active: groupBy === 'service' }" @click="groupBy = 'service'">Service</button></div></div>
+          <button class="ui-btn w-full" @click="reset">Reset selection</button>
+          <div class="space-y-1.5 pt-3 border-t border-[var(--border)]">
+            <div class="flex items-center gap-2"><span class="w-5 h-1" style="background:#C62828"></span>Critical / High</div>
+            <div class="flex items-center gap-2"><span class="w-5 h-1" style="background:#D9760B"></span>Medium</div>
+            <div class="flex items-center gap-2"><span class="w-5 h-1" style="background:#7C9AA0"></span>Normal</div>
+            <div class="flex items-center gap-2"><span class="w-5 border-t-2 border-dashed border-[var(--text)]"></span>Through NAT</div>
+          </div>
+        </aside>
+
+        <div class="lg:col-span-7 ui-card overflow-auto" style="height:640px">
+          <div v-if="truncated" class="p-2 b-med text-sm">Graph was truncated. Reduce depth or filter.</div>
+          <div v-if="!inbound.length && !ports.length" class="p-8 text-center text-[var(--muted)]">No connections match these filters.</div>
+          <svg v-else :viewBox="'0 0 1000 ' + height" width="100%" style="display:block" role="img" aria-label="Traffic flow into the center host">
+            <path v-for="(l, i) in links" :key="i" :d="l.d" fill="none" :stroke="l.color" :stroke-width="l.on ? l.w + 2 : l.w" :stroke-dasharray="l.nat ? '7 5' : null" :opacity="picked && !l.on ? 0.25 : 0.85"></path>
+            <g v-for="(r, i) in rows" :key="r.type + r.key" :transform="'translate(' + (r.type === 'member' ? 34 : 10) + ',' + (i * ROW + 10) + ')'" @click="pickRow(r)" style="cursor:pointer">
+              <rect :width="r.type === 'member' ? 256 : 280" height="44" rx="4" :style="{ fill: picked && picked.key === r.key ? 'var(--accent-soft)' : 'var(--surface)', stroke: 'var(--border-strong)' }"></rect>
+              <rect width="5" height="44" :fill="sevColor(r.sev)"></rect>
+              <text x="14" y="19" style="fill:var(--text);font-size:15px;font-weight:600">{{ r.type === 'group' ? (opened === r.key ? '▾ ' : '▸ ') : '' }}{{ r.key }}</text>
+              <text x="14" y="36" style="fill:var(--muted);font-size:13px">{{ r.type === 'group' ? 'Sources: ' + r.g.members.length + '. ' : '' }}{{ r.g.ports.slice(0, 2).join(', ') }}{{ r.g.ports.length > 2 ? ' +' + (r.g.ports.length - 2) : '' }}</text>
+            </g>
+            <g v-if="center" :transform="'translate(400,' + (centerY - 44) + ')'" @click="reset" style="cursor:pointer">
+              <rect width="200" height="88" rx="6" style="fill:var(--surface);stroke:var(--accent);stroke-width:2.5"></rect>
+              <text x="100" y="36" text-anchor="middle" style="fill:var(--text);font-size:19px;font-weight:700">{{ centerValue }}</text>
+              <text x="100" y="62" text-anchor="middle" style="fill:var(--muted);font-size:14px">{{ center.ip }}</text>
+            </g>
+            <g v-for="(p, i) in ports" :key="p.key" :transform="'translate(710,' + (i * ROW + 10) + ')'" @click="picked = { type: 'port', key: p.key }" style="cursor:pointer">
+              <rect width="280" height="44" rx="4" :style="{ fill: picked && picked.key === p.key ? 'var(--accent-soft)' : 'var(--surface)', stroke: 'var(--border-strong)' }"></rect>
+              <rect x="275" width="5" height="44" :fill="sevColor(p.sev)"></rect>
+              <text x="12" y="19" style="fill:var(--text);font-size:15px;font-weight:600">{{ p.key }}</text>
+              <text x="12" y="36" style="fill:var(--muted);font-size:13px">Connections: {{ p.edges.length }}{{ p.nat ? ', NAT' : '' }}</text>
+            </g>
+          </svg>
         </div>
 
-        <div ref="cyRef" class="w-full h-full"></div>
-
-        <!-- Floating Top-Left Controls (exact test3.1 look + Host & Depth 1..6) -->
-        <div class="ui-glass absolute top-4 left-4 z-10 rounded-2xl p-3.5 w-72 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold flex items-center gap-1.5">
-              <app-icon name="network" :size="14" class="text-[var(--accent)]"></app-icon> Đồ thị Lân cận
-            </span>
-            <button @click="runLayout()" class="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer">Dựng lại</button>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2">
-            <div class="col-span-2">
-              <label class="block text-[10px] font-bold text-[var(--muted)] mb-1">Host trung tâm</label>
-              <select :value="centerValue" @change="$emit('update:centerHost', $event.target.value)" class="ui-input w-full !py-1 !px-2 text-xs font-mono">
-                <option v-for="h in hostChoices" :key="h.host" :value="h.host">{{ h.host }}</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold text-[var(--muted)] mb-1">Độ sâu (1–6)</label>
-              <select :value="depth" @change="$emit('update:depth', Number($event.target.value))" class="ui-input w-full !py-1 !px-2 text-xs font-mono">
-                <option v-for="d in [1,2,3,4,5,6]" :key="d" :value="d">{{ d }}</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="space-y-1">
-            <div class="text-[10px] font-bold text-[var(--muted)]">Bố cục</div>
-            <div class="grid grid-cols-3 gap-1">
-              <button v-for="l in ['circle','breadthfirst','concentric']" :key="l" @click="runLayout(l)" class="ui-btn !py-1 !px-2 !text-[11px]" :class="{ 'ui-btn-primary': layoutName === l }">
-                {{ l === 'circle' ? 'Vòng' : l === 'breadthfirst' ? 'Phân cấp' : 'Đồng tâm' }}
-              </button>
-            </div>
-          </div>
-
-          <div class="flex gap-1.5">
-            <button @click="$emit('update:onlyHigh', !onlyHigh)" class="ui-btn flex-1 !py-1 !text-[11px]" :class="{ 'ui-btn-primary': onlyHigh }">Chỉ High</button>
-            <button @click="$emit('update:onlyNat', !onlyNat)" class="ui-btn flex-1 !py-1 !text-[11px]" :class="{ 'ui-btn-primary': onlyNat }">Chỉ NAT</button>
-          </div>
-
-          <div class="pt-2 border-t border-[var(--border)] flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[var(--muted)]">
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>High/Crit</span>
-            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Med</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-2 rounded-xs bg-slate-400"></span>Dải mạng</span>
-          </div>
-        </div>
-
-        <!-- Zoom Controls -->
-        <div class="ui-glass absolute bottom-4 left-4 z-10 rounded-xl p-1 flex items-center gap-1">
-          <button @click="zoomBy(1.2)" class="ui-btn !p-1.5 !border-0"><app-icon name="zoom-in" :size="15"></app-icon></button>
-          <button @click="zoomBy(0.82)" class="ui-btn !p-1.5 !border-0"><app-icon name="zoom-out" :size="15"></app-icon></button>
-          <button @click="fitGraph" class="ui-btn !p-1.5 !border-0"><app-icon name="maximize-2" :size="15"></app-icon></button>
-        </div>
-
-        <!-- Floating Right Host/Edge Inspector (Task 9 fields!) -->
-        <transition name="hover-card" mode="out-in">
-          <div v-if="activeInspector" :key="activeInspector.data.id" class="ui-glass absolute top-4 right-4 z-10 rounded-2xl p-4 w-72 space-y-3">
-            <template v-if="activeInspector.kind === 'node'">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <div class="font-bold text-sm">{{ activeInspector.data.kind === 'range' ? 'Dải mạng' : hostName(activeInspector.data) }}</div>
-                  <div class="font-mono text-xs text-[var(--muted)]">
-                    {{ activeInspector.data.ip }} · {{ (activeInspector.data.labels || []).join(', ') }}
-                  </div>
-                </div>
-                <button v-if="pinned" @click="pinned = null" class="ui-btn !p-1"><app-icon name="x" :size="13"></app-icon></button>
-              </div>
-              <div v-if="activeInspector.data.kind === 'host'" class="space-y-3">
-                <div class="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div class="p-2 rounded-xl bg-[var(--surface-2)]"><div class="text-[var(--muted)]">High</div><div class="font-bold text-rose-500">{{ activeInspector.data.high }}</div></div>
-                  <div class="p-2 rounded-xl bg-[var(--surface-2)]"><div class="text-[var(--muted)]">Med</div><div class="font-bold text-amber-500">{{ activeInspector.data.med }}</div></div>
-                  <div class="p-2 rounded-xl bg-[var(--surface-2)]"><div class="text-[var(--muted)]">Rules</div><div class="font-bold">{{ activeInspector.data.rules }}</div></div>
-                </div>
-                <div class="flex items-center justify-between text-xs px-1">
-                  <span class="text-[var(--muted)]">Dữ liệu:</span>
-                  <span class="font-semibold inline-flex items-center gap-1.5">
-                    <span class="w-2 h-2 rounded-full" :class="activeInspector.data.data === 'full' ? 'bg-emerald-500' : 'bg-amber-500'"></span>
-                    {{ activeInspector.data.data === 'full' ? 'Đủ' : 'Partial' }}
-                  </span>
-                </div>
-                <button @click="$emit('open-host', activeInspector.data.id)" class="ui-btn ui-btn-primary w-full">
-                  Mở chi tiết host <app-icon name="arrow-right" :size="14"></app-icon>
-                </button>
-              </div>
-            </template>
-            <template v-else>
-              <div class="text-xs space-y-2">
-                <div class="font-mono font-bold">{{ activeInspector.data.source }} → {{ activeInspector.data.target }}</div>
-                <div class="flex justify-between"><span class="text-[var(--muted)]">Proto/Port</span><span class="font-mono font-bold">{{ activeInspector.data.label }}</span></div>
-                <div class="flex justify-between"><span class="text-[var(--muted)]">Severity cạnh</span><severity-pill :value="activeInspector.data.severity || ''"></severity-pill></div>
-                <div class="flex justify-between"><span class="text-[var(--muted)]">Hiệu lực</span><span class="font-mono font-bold">{{ activeInspector.data.effectiveness || '—' }}</span></div>
-                <div v-if="activeInspector.data.rule_fp" class="flex justify-between"><span class="text-[var(--muted)]">Rule</span><span class="font-mono">{{ String(activeInspector.data.rule_fp).slice(0, 12) }}</span></div>
-                <div class="flex justify-between"><span class="text-[var(--muted)]">Qua NAT</span><span>{{ activeInspector.data.nat ? 'Có (nét đứt)' : 'Không' }}</span></div>
-              </div>
-            </template>
-          </div>
-          <div v-else key="hint" class="ui-glass absolute bottom-4 right-4 z-10 rounded-xl px-3.5 py-2 text-xs text-[var(--muted)]">
-            Bấm đúp nút để mở rộng thêm 1 tầng · Rê chuột để xem nhanh Inspector
-          </div>
-        </transition>
+        <aside class="lg:col-span-3 ui-card p-4 space-y-3 text-sm" style="max-height:640px;overflow:auto">
+          <template v-if="selected">
+            <div class="font-semibold text-base break-all">{{ selected.key }}</div>
+            <severity-pill v-if="selected.sev" :value="selected.sev"></severity-pill>
+            <div>Connections: {{ selected.edges.length }}. Sources: {{ selected.sources.length }}.</div>
+            <div><div class="text-[var(--muted)]">Ports</div><div class="font-mono break-all">{{ selected.ports.slice(0, 12).join(', ') }}<span v-if="selected.ports.length > 12"> +{{ selected.ports.length - 12 }}</span></div></div>
+            <div><div class="text-[var(--muted)]">Source addresses</div>
+              <div v-for="s in selected.sources.slice(0, 40)" :key="s" class="font-mono">{{ s }}</div>
+              <div v-if="selected.sources.length > 40">+{{ selected.sources.length - 40 }} more</div></div>
+          </template>
+          <template v-else-if="center">
+            <div class="font-semibold text-base">{{ centerValue }}</div>
+            <div class="font-mono text-[var(--muted)]">{{ center.ip }}</div>
+            <dl class="grid grid-cols-3 gap-2">
+              <div><dt class="text-[var(--muted)]">Critical</dt><dd class="text-xl font-bold" style="color:var(--crit-fg)">{{ centerInfo ? centerInfo.critical : '—' }}</dd></div>
+              <div><dt class="text-[var(--muted)]">High</dt><dd class="text-xl font-bold">{{ centerInfo ? centerInfo.high : '—' }}</dd></div>
+              <div><dt class="text-[var(--muted)]">Rules</dt><dd class="text-xl font-bold">{{ center.rules }}</dd></div>
+            </dl>
+            <div>Data: {{ center.data === 'full' ? 'Full' : 'Partial' }}</div>
+            <div v-if="further" class="text-[var(--muted)]">{{ further }} connections between other nodes at this depth are not drawn.</div>
+          </template>
+          <button v-if="center" class="ui-btn ui-btn-primary w-full" @click="$emit('open-host', centerValue)">Open host details</button>
+        </aside>
       </div>
     `
   };
 
-  /* ---------- 13. OverviewGraph20k (2-Level Cluster Drill-Down — Zero Overlapping Labels!) ---------- */
+  /* ---------- 13. OverviewGraph20k: tầng 1 là các vòng cụm tách rời, tầng 2 là một cụm ---------- */
   const OverviewGraph20k = {
     components: { AppIcon },
-    props: {
-      graphData: { type: Object, required: true }, // { nodes[19840], clusters[], edges[] }
-      onlyHigh: Boolean,
-      canRelayout: Boolean,
-      dark: Boolean
-    },
+    props: { graphData: { type: Object, required: true }, onlyHigh: Boolean, canRelayout: Boolean, dark: Boolean },
     emits: ['update:onlyHigh', 'relayout', 'open-neighborhood', 'open-host'],
     setup(props) {
       const canvasRef = ref(null);
-      const activeCluster = ref(null); // null = Level 1 (All 5 clusters), string = Level 2 (Single cluster drill-down)
-      const hoveredNode = ref(null);
+      const active = ref(null);
+      const hovered = ref(null);
       const selected = ref(null);
-      const cam = reactive({ x: 0, y: 0, zoom: 0.78 });
-      let dragging = false;
-      let moved = false;
-      let lastX = 0, lastY = 0;
+      const cam = reactive({ x: 0, y: 0, zoom: 1 });
+      let drag = null, moved = false, shown = [], circles = [];
+      // Tên nhóm backend trả bằng tiếng Việt.
+      const LABEL = { 'Dải mạng': 'External ranges', 'Khác': 'Monitored servers' };
+      const label = (n) => LABEL[n] || n;
+      // clusters tự đếm lại theo từng cụm, không tin tổng số nút backend gắn vào cụm.
+      const clusters = computed(() => (props.graphData.clusters || []).map(c => {
+        const members = (props.graphData.nodes || []).filter(n => n.cluster === c.name);
+        return { name: c.name, members, total: members.length, high: members.filter(n => n.high > 0).length };
+      }));
+      const current = computed(() => clusters.value.find(c => c.name === active.value) || null);
+      const topHosts = computed(() => current.value ? current.value.members.filter(n => n.named || n.high > 0).sort((a, b) => b.high - a.high).slice(0, 12) : []);
 
-      const visibleClusters = computed(() => props.graphData?.clusters || []);
-      // namedServerCount: số server thật (nút có tên host) — các nút còn lại là dải mạng/IP ngoài.
-      const namedServerCount = computed(() => (props.graphData?.nodes || []).filter(n => n.named).length);
-      const currentClusterObj = computed(() => visibleClusters.value.find(c => c.name === activeCluster.value) || null);
-      const clusterTopHosts = computed(() => {
-        if (!activeCluster.value || !props.graphData?.nodes) return [];
-        return props.graphData.nodes
-          .filter(n => n.cluster === activeCluster.value && (n.named || n.high > 0))
-          .sort((a, b) => (b.named ? 1 : 0) - (a.named ? 1 : 0) || b.high - a.high)
-          .slice(0, 8);
-      });
-
-      const focusCluster = (clusterName) => {
-        activeCluster.value = clusterName;
-        selected.value = null;
-        hoveredNode.value = null;
-        const c = visibleClusters.value.find(x => x.name === clusterName);
-        if (c) {
-          cam.zoom = 1.55;
-          cam.x = -c.cx * cam.zoom;
-          cam.y = -c.cy * cam.zoom;
-        } else fitAll();
-        requestAnimationFrame(draw);
-      };
-
-      // fitAll đặt camera để thấy trọn mọi cụm theo toạ độ bố cục tính sẵn (thay vì zoom cố định).
-      const fitAll = () => {
-        const cs = visibleClusters.value, cvs = canvasRef.value;
-        if (!cs.length || !cvs) { cam.x = 0; cam.y = 0; cam.zoom = 0.78; return; }
-        const r = cvs.parentElement.getBoundingClientRect();
-        const x0 = Math.min(...cs.map(c => c.cx - c.r - 16)), x1 = Math.max(...cs.map(c => c.cx + c.r + 16));
-        const y0 = Math.min(...cs.map(c => c.cy - c.r - 16)), y1 = Math.max(...cs.map(c => c.cy + c.r + 16));
-        cam.zoom = Math.min(8, Math.max(0.05, Math.min(r.width / (x1 - x0), r.height / (y1 - y0)) * 0.9));
-        cam.x = -((x0 + x1) / 2) * cam.zoom; cam.y = -((y0 + y1) / 2) * cam.zoom;
-      };
-
+      // draw vẽ tầng 1 bằng toạ độ màn hình (không chồng nhau), tầng 2 co toạ độ cụm vừa khung.
       const draw = () => {
         const cvs = canvasRef.value;
-        if (!cvs || !props.graphData?.nodes) return;
-        const rect = cvs.parentElement.getBoundingClientRect();
-        const dpr = window.devicePixelRatio || 1;
-        cvs.width = rect.width * dpr;
-        cvs.height = rect.height * dpr;
-        const ctx = cvs.getContext('2d');
-        ctx.save();
+        if (!cvs) return;
+        const rect = cvs.parentElement.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+        if (rect.width < 200 || rect.height < 200) return; // khung đang ẩn
+        cvs.width = rect.width * dpr; cvs.height = rect.height * dpr;
+        const ctx = cvs.getContext('2d'), css = getComputedStyle(document.documentElement);
+        const color = (v) => css.getPropertyValue(v).trim();
         ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, rect.width, rect.height);
-
-        ctx.translate(rect.width / 2 + cam.x, rect.height / 2 + cam.y);
-        ctx.scale(cam.zoom, cam.zoom);
-
-        const nodes = props.graphData.nodes;
-        const filterCluster = activeCluster.value;
-
-        // Draw edges
-        ctx.lineWidth = 0.7 / cam.zoom;
-        const nodeMap = new Map();
-        for (const n of nodes) nodeMap.set(n.id, n);
-        for (const e of (props.graphData.edges || [])) {
-          if (props.onlyHigh && e.severity !== 'High' && e.severity !== 'Critical') continue;
-          const a = nodeMap.get(e.source);
-          const b = nodeMap.get(e.target);
-          if (!a || !b) continue;
-          if (filterCluster && a.cluster !== filterCluster && b.cluster !== filterCluster) continue;
-          ctx.strokeStyle = (e.severity === 'High' || e.severity === 'Critical') ? 'rgba(225,29,72,0.34)' : (props.dark ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.14)');
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.stroke();
-        }
-
-        // Cluster boundary halos in Level 1 (or active cluster ring in Level 2)
-        for (const c of visibleClusters.value) {
-          if (filterCluster && c.name !== filterCluster) continue;
-          ctx.save();
-          ctx.strokeStyle = props.dark ? 'rgba(56, 189, 248, 0.25)' : 'rgba(79, 70, 229, 0.2)';
-          ctx.fillStyle = props.dark ? 'rgba(56, 189, 248, 0.04)' : 'rgba(79, 70, 229, 0.03)';
-          ctx.lineWidth = 1.6 / cam.zoom;
-          ctx.beginPath();
-          ctx.arc(c.cx, c.cy, c.r + 12, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // Batched normal dots
-        ctx.fillStyle = props.dark ? 'rgba(56, 189, 248, 0.45)' : 'rgba(79, 70, 229, 0.42)';
-        if (!props.onlyHigh) {
-          ctx.beginPath();
-          const rNorm = Math.max(1.2, (filterCluster ? 2.4 : 1.8) / Math.sqrt(cam.zoom));
-          for (let i = 0; i < nodes.length; i++) {
-            const n = nodes[i];
-            if (n.high > 0) continue;
-            if (filterCluster && n.cluster !== filterCluster) continue;
-            ctx.rect(n.x - rNorm / 2, n.y - rNorm / 2, rNorm, rNorm);
+        const font = (px, w = 600) => `${w} ${px}px "Source Sans 3", sans-serif`;
+        ctx.textAlign = 'center';
+        if (!current.value) {
+          const list = clusters.value, max = Math.max(1, ...list.map(c => c.total)), slot = rect.width / Math.max(1, list.length);
+          const rMax = Math.min(slot / 2 - 30, rect.height / 2 - 50);
+          circles = list.map((c, i) => ({ name: c.name, x: slot * (i + 0.5), y: rect.height / 2, r: rMax * (0.55 + 0.45 * Math.sqrt(c.total / max)), c }));
+          for (const k of circles) {
+            ctx.beginPath(); ctx.arc(k.x, k.y, k.r, 0, Math.PI * 2);
+            ctx.fillStyle = color('--accent-softer'); ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = color('--accent'); ctx.stroke();
+            ctx.fillStyle = color('--text'); ctx.font = font(18, 700); ctx.fillText(label(k.name), k.x, k.y - 18);
+            ctx.font = font(32, 700); ctx.fillText(k.c.total.toLocaleString('en-US'), k.x, k.y + 18);
+            ctx.font = font(15); ctx.fillStyle = k.c.high ? '#C62828' : color('--muted');
+            ctx.fillText(`${k.c.high.toLocaleString('en-US')} with High or Critical`, k.x, k.y + 44);
           }
-          ctx.fill();
+          return;
         }
-
-        // Batched High/Critical dots
-        ctx.fillStyle = '#E11D48';
-        ctx.beginPath();
-        const rHigh = Math.max(2.4, (filterCluster ? 4.0 : 3.2) / Math.sqrt(cam.zoom));
-        for (let i = 0; i < nodes.length; i++) {
-          const n = nodes[i];
-          if (n.high <= 0) continue;
-          if (filterCluster && n.cluster !== filterCluster) continue;
-          ctx.moveTo(n.x + rHigh, n.y);
-          ctx.arc(n.x, n.y, rHigh, 0, Math.PI * 2);
+        const nodes = current.value.members.filter(n => !props.onlyHigh || n.high > 0);
+        let x0, x1, y0, y1;
+        // Khung nhìn lấy phân vị 1–99% để vài nút lạc xa không ép cụm thành một chấm.
+        const span = (k) => { const v = current.value.members.map(n => n[k]).sort((a, b) => a - b); return [v[Math.floor(v.length * 0.01)], v[Math.ceil(v.length * 0.99) - 1]]; };
+        [x0, x1] = span('x'); [y0, y1] = span('y');
+        const s = Math.min((rect.width - 60) / (x1 - x0 || 1), (rect.height - 60) / (y1 - y0 || 1)) * 0.86 * cam.zoom;
+        shown = nodes.map(n => ({ n, x: rect.width / 2 + cam.x + (n.x - (x0 + x1) / 2) * s, y: rect.height / 2 + cam.y + (n.y - (y0 + y1) / 2) * s }));
+        const r = current.value.total > 5000 ? 1.6 : 4;
+        for (const p of shown) {
+          ctx.fillStyle = p.n.high > 0 ? '#C62828' : color('--accent');
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.n.high > 0 ? r : r * 0.8, 0, Math.PI * 2); ctx.fill();
         }
-        ctx.fill();
-
-        // LEVEL 1: Crisp Cluster Name Badges (ZERO overlapping node text!)
-        if (!filterCluster) {
-          const placed = []; // khung nhãn đã vẽ: cụm có tâm gần nhau thì đẩy nhãn sau xuống dưới để không đè chữ
-          for (const c of visibleClusters.value) {
-            const label = `${c.name} (${(c.count ?? 0).toLocaleString('vi')})`; // count = số nút của cụm; totalNodes là tổng toàn đồ thị
-            const sub = `${c.highCount} High · Nhấn để mở cụm`;
-            const fs = 13 / cam.zoom;
-            const fsSub = 10 / cam.zoom;
-            ctx.font = `700 ${fs}px "Plus Jakarta Sans", sans-serif`;
-            const w = Math.max(ctx.measureText(label).width, 130 / cam.zoom) + 22 / cam.zoom;
-            const h = 38 / cam.zoom;
-            const bx = c.cx - w / 2;
-            let by = c.cy - h / 2;
-            while (placed.some(r => bx < r.x + r.w && r.x < bx + w && by < r.y + r.h && r.y < by + h)) by += h + 6 / cam.zoom;
-            placed.push({ x: bx, y: by, w, h });
-            ctx.fillStyle = props.dark ? 'rgba(18, 24, 38, 0.92)' : 'rgba(255, 255, 255, 0.94)';
-            ctx.strokeStyle = props.dark ? 'rgba(148, 163, 184, 0.35)' : 'rgba(15, 23, 42, 0.16)';
-            ctx.lineWidth = 1.2 / cam.zoom;
-            ctx.beginPath();
-            ctx.roundRect(bx, by, w, h, 10 / cam.zoom);
-            ctx.fill();
-            ctx.stroke();
-
-            ctx.fillStyle = props.dark ? '#F1F5F9' : '#0F172A';
-            ctx.textAlign = 'center';
-            ctx.fillText(label, c.cx, by + 16 / cam.zoom);
-            ctx.font = `600 ${fsSub}px "Plus Jakarta Sans", sans-serif`;
-            ctx.fillStyle = '#E11D48';
-            ctx.fillText(sub, c.cx, by + 30 / cam.zoom);
-            ctx.textAlign = 'left';
-          }
-        } else {
-          // LEVEL 2: Inside Cluster — Draw ONLY clean non-overlapping labels for named hosts + hovered/selected!
-          const toLabel = nodes.filter(n => n.cluster === filterCluster && n.named).slice(0, 6);
-          if (hoveredNode.value && !toLabel.includes(hoveredNode.value)) toLabel.push(hoveredNode.value);
-          if (selected.value && !toLabel.includes(selected.value)) toLabel.push(selected.value);
-
-          ctx.font = `600 ${11 / cam.zoom}px "JetBrains Mono", monospace`;
-          for (const n of toLabel) {
-            const padX = 6 / cam.zoom;
-            const tw = ctx.measureText(n.id).width;
-            const th = 16 / cam.zoom;
-            const lx = n.x + 7 / cam.zoom;
-            const ly = n.y - th / 2;
-            ctx.fillStyle = props.dark ? 'rgba(18, 24, 38, 0.92)' : 'rgba(255, 255, 255, 0.94)';
-            ctx.strokeStyle = n === selected.value || n === hoveredNode.value ? '#38BDF8' : (props.dark ? 'rgba(148,163,184,0.3)' : 'rgba(15,23,42,0.16)');
-            ctx.lineWidth = 1 / cam.zoom;
-            ctx.beginPath();
-            ctx.roundRect(lx, ly, tw + padX * 2, th, 5 / cam.zoom);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = props.dark ? '#F1F5F9' : '#0F172A';
-            ctx.fillText(n.id, lx + padX, n.y + 3.5 / cam.zoom);
-          }
+        ctx.textAlign = 'left'; ctx.font = font(14);
+        for (const n of new Set([selected.value, hovered.value])) {
+          const p = n && shown.find(q => q.n === n);
+          if (!p) continue;
+          const w = ctx.measureText(n.id).width + 16;
+          ctx.fillStyle = color('--surface'); ctx.strokeStyle = color('--accent'); ctx.lineWidth = 1.5;
+          ctx.fillRect(p.x + 9, p.y - 13, w, 26); ctx.strokeRect(p.x + 9, p.y - 13, w, 26);
+          ctx.fillStyle = color('--text'); ctx.fillText(n.id, p.x + 17, p.y + 5);
+          ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke();
         }
-
-        // Highlight selected/hovered node ring
-        const ringNode = selected.value || hoveredNode.value;
-        if (ringNode && (!filterCluster || ringNode.cluster === filterCluster)) {
-          ctx.strokeStyle = '#38BDF8';
-          ctx.lineWidth = 2.5 / cam.zoom;
-          ctx.beginPath();
-          ctx.arc(ringNode.x, ringNode.y, 7 / cam.zoom, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.restore();
       };
-
-      const screenToWorld = (e) => {
-        const cvs = canvasRef.value;
-        const rect = cvs.getBoundingClientRect();
-        return {
-          wx: (e.clientX - rect.left - rect.width / 2 - cam.x) / cam.zoom,
-          wy: (e.clientY - rect.top - rect.height / 2 - cam.y) / cam.zoom
-        };
-      };
-
-      const findNodeAt = (wx, wy) => {
-        let best = null;
-        let bestDist = (14 / cam.zoom) ** 2;
-        for (const n of props.graphData.nodes) {
-          if (activeCluster.value && n.cluster !== activeCluster.value) continue;
-          if (props.onlyHigh && n.high <= 0) continue;
-          const d2 = (n.x - wx) ** 2 + (n.y - wy) ** 2;
-          if (d2 < bestDist) { bestDist = d2; best = n; }
-        }
-        return best;
-      };
-
-      const onWheel = (e) => {
-        e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.18 : 0.85;
-        cam.zoom = Math.min(8, Math.max(0.05, cam.zoom * factor));
-        requestAnimationFrame(draw);
-      };
-      const onDown = (e) => { dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY; };
-      const onMove = (e) => {
-        if (dragging) {
-          const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      const redraw = () => requestAnimationFrame(draw);
+      const focus = (name) => { active.value = name; selected.value = hovered.value = null; cam.x = cam.y = 0; cam.zoom = 1; redraw(); };
+      const at = (ev) => { const b = canvasRef.value.getBoundingClientRect(); return { x: ev.clientX - b.left, y: ev.clientY - b.top }; };
+      const hit = (pt) => shown.reduce((best, p) => { const d = (p.x - pt.x) ** 2 + (p.y - pt.y) ** 2; return d < best.d ? { d, n: p.n } : best; }, { d: 64, n: null }).n;
+      const onDown = (ev) => { drag = { x: ev.clientX, y: ev.clientY }; moved = false; };
+      const onMove = (ev) => {
+        if (!active.value) return;
+        if (drag) {
+          const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
           if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
-          cam.x += dx; cam.y += dy;
-          lastX = e.clientX; lastY = e.clientY;
-          requestAnimationFrame(draw);
-          return;
+          cam.x += dx; cam.y += dy; drag = { x: ev.clientX, y: ev.clientY }; redraw(); return;
         }
-        // In Level 2, smoothly hover-label single node under cursor!
-        if (activeCluster.value) {
-          const { wx, wy } = screenToWorld(e);
-          const hit = findNodeAt(wx, wy);
-          if (hit !== hoveredNode.value) {
-            hoveredNode.value = hit;
-            requestAnimationFrame(draw);
-          }
-        }
+        const n = hit(at(ev));
+        if (n !== hovered.value) { hovered.value = n; redraw(); }
       };
-      const onUp = () => { dragging = false; };
-
-      const onClick = (e) => {
+      const onUp = () => { drag = null; };
+      const onClick = (ev) => {
         if (moved) return;
-        const { wx, wy } = screenToWorld(e);
-
-        // Level 1: Clicking any cluster drills down cleanly into that cluster!
-        if (!activeCluster.value) {
-          for (const c of visibleClusters.value) {
-            const d = Math.hypot(wx - c.cx, wy - c.cy);
-            if (d <= c.r + 16) {
-              focusCluster(c.name);
-              return;
-            }
-          }
+        const pt = at(ev);
+        if (!active.value) {
+          const c = circles.find(k => (k.x - pt.x) ** 2 + (k.y - pt.y) ** 2 <= k.r ** 2);
+          if (c) focus(c.name);
           return;
         }
-
-        // Level 2: Clicking a node selects it in Inspector
-        selected.value = findNodeAt(wx, wy);
-        requestAnimationFrame(draw);
+        selected.value = hit(pt); redraw();
       };
-
-      const zoomBy = (f) => { cam.zoom = Math.min(8, Math.max(0.05, cam.zoom * f)); requestAnimationFrame(draw); };
-      const resetCam = () => focusCluster(activeCluster.value);
-
-      onMounted(() => { nextTick(() => { if (!activeCluster.value) fitAll(); draw(); }); window.addEventListener('resize', draw); });
-      watch(() => props.graphData, () => nextTick(() => { if (!activeCluster.value) fitAll(); draw(); }));
-      watch(() => [props.onlyHigh, props.dark], () => nextTick(draw));
-      onUnmounted(() => window.removeEventListener('resize', draw));
-
-      return {
-        canvasRef, activeCluster, visibleClusters, currentClusterObj, namedServerCount, clusterTopHosts,
-        selected, cam, focusCluster, onWheel, onDown, onMove, onUp, onClick, zoomBy, resetCam
-      };
+      const zoomBy = (f) => { cam.zoom = Math.max(0.5, Math.min(12, cam.zoom * f)); redraw(); };
+      const onWheel = (ev) => { if (active.value) { ev.preventDefault(); zoomBy(ev.deltaY < 0 ? 1.15 : 0.87); } };
+      watch(() => [props.graphData, props.onlyHigh, props.dark], () => nextTick(redraw));
+      onMounted(() => { nextTick(redraw); document.fonts.ready.then(redraw); window.addEventListener('resize', redraw); });
+      onUnmounted(() => window.removeEventListener('resize', redraw));
+      return { canvasRef, active, selected, clusters, current, topHosts, focus, label, zoomBy, onDown, onMove, onUp, onClick, onWheel, pick: (h) => { selected.value = h; redraw(); } };
     },
     template: `
-      <div class="canvas-stage select-none">
-        <canvas
-          ref="canvasRef"
-          class="w-full h-full cursor-pointer active:cursor-grabbing block"
-          @wheel="onWheel"
-          @mousedown="onDown"
-          @mousemove="onMove"
-          @mouseup="onUp"
-          @mouseleave="onUp"
-          @click="onClick">
-        </canvas>
-
-        <!-- Floating Top-Left: Breadcrumb + Cluster Switcher -->
-        <div class="ui-glass absolute top-4 left-4 z-10 rounded-2xl p-3.5 w-76 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold">
-              {{ activeCluster ? ('Cụm ' + activeCluster) : ('Toàn cảnh ' + namedServerCount.toLocaleString('vi') + ' server · ' + (graphData.total_nodes || 0).toLocaleString('vi') + ' nút') }}
-            </span>
-            <button v-if="activeCluster" @click="focusCluster(null)" class="ui-btn !py-0.5 !px-2 !text-[11px] text-[var(--accent)]">
-              ← Toàn cảnh {{ visibleClusters.length }} cụm
-            </button>
-            <span v-else class="ui-badge b-accent font-mono">{{ visibleClusters.length }} cụm</span>
-          </div>
-
-          <p class="text-[11px] text-[var(--muted)] leading-relaxed">
-            {{ activeCluster
-              ? 'Đang xem riêng cụm ' + activeCluster + ' (' + (currentClusterObj?.count || 0).toLocaleString('vi') + ' nút). Rê chuột vào điểm để xem tên mà không bị chồng chữ.'
-              : 'Nhấn trực tiếp vào 1 cụm trên bản đồ (hoặc chọn bên dưới) để mở toàn cảnh cụm đó.' }}
-          </p>
-
-          <!-- Quick Cluster Pills -->
-          <div class="flex flex-wrap gap-1">
-            <button
-              v-for="c in visibleClusters"
-              :key="c.name"
-              @click="focusCluster(activeCluster === c.name ? null : c.name)"
-              class="query-chip !text-[11px]"
-              :class="{ '!bg-[var(--accent)] !text-[var(--accent-fg)] !border-transparent': activeCluster === c.name }">
-              {{ c.name }} ({{ c.count }} nút · {{ c.highCount }} High)
-            </button>
-          </div>
-
-          <div class="flex gap-1.5 pt-1">
-            <button @click="$emit('update:onlyHigh', !onlyHigh)" class="ui-btn flex-1 !py-1 !text-[11px]" :class="{ 'ui-btn-primary': onlyHigh }">Chỉ High/Crit</button>
-            <button v-if="canRelayout" @click="$emit('relayout')" class="ui-btn flex-1 !py-1 !text-[11px]">
-              <app-icon name="refresh-cw" :size="12"></app-icon> Dựng lại
-            </button>
-          </div>
-        </div>
-
-        <!-- Zoom Controls -->
-        <div class="ui-glass absolute bottom-4 left-4 z-10 rounded-xl p-1 flex items-center gap-1">
-          <button @click="zoomBy(1.35)" class="ui-btn !p-1.5 !border-0"><app-icon name="zoom-in" :size="15"></app-icon></button>
-          <button @click="zoomBy(0.74)" class="ui-btn !p-1.5 !border-0"><app-icon name="zoom-out" :size="15"></app-icon></button>
-          <button @click="resetCam" class="ui-btn !p-1.5 !border-0"><app-icon name="maximize-2" :size="15"></app-icon></button>
-          <span class="px-2 font-mono text-[10px] text-[var(--muted)]">{{ cam.zoom.toFixed(1) }}x</span>
-        </div>
-
-        <!-- Right Panel: Selected Node Inspector OR Cluster Top Hosts List -->
-        <div v-if="selected" class="ui-glass absolute top-4 right-4 z-10 rounded-2xl p-4 w-72 space-y-3">
-          <div class="flex justify-between items-start">
-            <div>
-              <div class="font-bold text-sm">{{ selected.id }}</div>
-              <div class="font-mono text-xs text-[var(--muted)]">{{ selected.ip }} · {{ (selected.labels || []).join(', ') }}</div>
-            </div>
-            <button @click="selected = null" class="ui-btn !p-1"><app-icon name="x" :size="13"></app-icon></button>
-          </div>
-          <div class="grid grid-cols-3 gap-2 text-center text-xs">
-            <div class="p-2 rounded-xl bg-[var(--surface-2)]"><div class="text-[var(--muted)]">High</div><div class="font-bold text-rose-500">{{ selected.high }}</div></div>
-            <div class="p-2 rounded-xl bg-[var(--surface-2)]"><div class="text-[var(--muted)]">Med</div><div class="font-bold text-amber-500">{{ selected.med }}</div></div>
-            <div class="p-2 rounded-xl bg-[var(--surface-2)]"><div class="text-[var(--muted)]">Rules</div><div class="font-bold">{{ selected.rules }}</div></div>
-          </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <aside class="lg:col-span-3 ui-card p-4 space-y-3 text-sm" style="max-height:640px;overflow:auto">
+          <button v-if="active" class="ui-btn w-full" @click="focus(null)">← Back to full map</button>
+          <button v-for="c in clusters" :key="c.name" @click="focus(c.name)" class="w-full text-left p-3 border rounded"
+                  :class="active === c.name ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)]'">
+            <div class="font-semibold">{{ label(c.name) }}</div>
+            <div class="flex justify-between"><span>{{ c.total.toLocaleString('en-US') }} {{ c.name === 'Dải mạng' ? 'ranges' : 'nodes' }}</span><span style="color:var(--crit-fg)">{{ c.high.toLocaleString('en-US') }} High/Crit</span></div>
+          </button>
           <div class="flex gap-2">
-            <button @click="$emit('open-neighborhood', selected.id)" class="ui-btn ui-btn-primary flex-1">
-              Mở lân cận
-            </button>
-            <button @click="$emit('open-host', selected.id)" class="ui-btn">Chi tiết</button>
+            <button class="ui-btn flex-1" :class="{ 'ui-btn-primary': onlyHigh }" @click="$emit('update:onlyHigh', !onlyHigh)">High/Crit only</button>
+            <button v-if="canRelayout" class="ui-btn flex-1" @click="$emit('relayout')">Rebuild</button>
           </div>
-        </div>
-
-        <div v-else-if="activeCluster && clusterTopHosts.length" class="ui-glass absolute top-4 right-4 z-10 rounded-2xl p-3.5 w-72 space-y-2">
-          <div class="text-xs font-bold">Host tiêu biểu trong cụm {{ activeCluster }}</div>
-          <div class="space-y-1 max-h-64 overflow-y-auto">
-            <button
-              v-for="h in clusterTopHosts"
-              :key="h.id"
-              @click="selected = h"
-              class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-2)] text-xs text-left cursor-pointer transition">
-              <span class="font-mono font-semibold truncate">{{ h.id }}</span>
-              <span v-if="h.high" class="ui-badge b-high !py-0 !text-[10px]">{{ h.high }} High</span>
-              <span v-else class="ui-badge b-ok !py-0 !text-[10px]">OK</span>
-            </button>
+          <div v-if="selected" class="pt-3 border-t border-[var(--border)] space-y-2">
+            <div class="font-mono font-semibold break-all">{{ selected.id }}</div>
+            <div>{{ selected.high }} High/Crit, {{ selected.rules }} rules</div>
+            <div v-if="selected.named" class="flex gap-2">
+              <button class="ui-btn ui-btn-primary flex-1" @click="$emit('open-neighborhood', selected.ip)">Open neighborhood</button>
+              <button class="ui-btn" @click="$emit('open-host', selected.id)">Details</button>
+            </div>
+            <div v-else class="text-[var(--muted)]">External range, no host page.</div>
+          </div>
+          <div v-if="current && topHosts.length" class="pt-3 border-t border-[var(--border)]">
+            <div class="text-[var(--muted)] mb-1">Highest-risk hosts</div>
+            <button v-for="h in topHosts" :key="h.id" @click="pick(h)" class="w-full flex justify-between py-1.5 px-2 rounded hover:bg-[var(--surface-2)]">
+              <span class="font-mono">{{ h.id }}</span><span>{{ h.high }} High/Crit</span></button>
+          </div>
+        </aside>
+        <div class="lg:col-span-9 ui-card relative overflow-hidden" style="height:640px">
+          <canvas ref="canvasRef" class="w-full h-full cursor-pointer" @wheel="onWheel" @mousedown="onDown" @mousemove="onMove" @mouseup="onUp" @mouseleave="onUp" @click="onClick"></canvas>
+          <div v-if="active" class="ui-card absolute bottom-3 left-3 p-1 flex gap-1">
+            <button class="ui-btn !p-2" aria-label="Zoom in" @click="zoomBy(1.3)"><app-icon name="zoom-in" :size="15"></app-icon></button>
+            <button class="ui-btn !p-2" aria-label="Zoom out" @click="zoomBy(0.76)"><app-icon name="zoom-out" :size="15"></app-icon></button>
+            <button class="ui-btn !p-2" aria-label="Fit" @click="focus(active)"><app-icon name="maximize-2" :size="15"></app-icon></button>
           </div>
         </div>
       </div>
